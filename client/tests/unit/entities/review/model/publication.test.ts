@@ -48,7 +48,9 @@ describe('hasUnpublishedChanges', () => {
 
 describe('describeProblem', () => {
   it('explains each problem and falls back to the server message', () => {
-    expect(describeProblem({ code: 'empty_body', message: '' })).toBe('Write the review text.');
+    expect(describeProblem({ code: 'empty_body', message: '' })).toBe(
+      'Add post text or fill in the tech part.',
+    );
     expect(describeProblem({ code: 'no_cover', message: '' })).toBe('Select a cover.');
     expect(describeProblem({ code: 'no_public_cover_url', message: '' })).toMatch(/link preview/);
     expect(describeProblem({ code: 'too_long', message: 'Too long' })).toBe('Too long');

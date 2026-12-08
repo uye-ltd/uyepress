@@ -30,6 +30,7 @@ The client's TipTap editor and the server share this ProseMirror JSON shape; `se
   3. enabled link slots with a URL, labeled `apple // spotify // yandex // youtube // bandcamp`, each label a `text_link`.
 - Surrounding whitespace of the whole text is stripped and entities are clipped to it.
 - Length and entity offsets count UTF-16 code units, as the Bot API does: `len(text.encode("utf-16-le")) // 2` (an emoji outside the BMP counts 2).
+- A post may consist entirely of the tech part. The `empty_body` problem applies when the full rendered text is empty.
 - Limits: a photo caption is 1024; a text message is 4096. `problems[]` reports `too_long`, `empty_body`, `no_cover`, and `no_public_cover_url` (text mode needs a cover with a public URL); rendering never raises for them, and any problem blocks publish, schedule, test send, and update.
 
 ## Sending

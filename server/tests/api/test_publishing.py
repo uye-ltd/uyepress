@@ -137,6 +137,21 @@ def test_publish_and_update(client: TestClient, telegram: FakeTelegramGateway) -
     assert client.get(f"/api/v1/reviews/{review_id}").json()["publication"]["message_id"] == 101
 
 
+def test_publish_with_tech_part_only(client: TestClient, telegram: FakeTelegramGateway) -> None:
+    review_id = ready_review(client)
+    tech = {**TECH, "tags": ["experimental"]}
+    assert client.patch(
+        f"/api/v1/reviews/{review_id}", json={"body": None, "tech": tech}
+    ).is_success
+    channel_id = channel(client)
+
+    response = client.post(f"/api/v1/reviews/{review_id}/publish", json={"channel_id": channel_id})
+
+    assert response.status_code == 200
+    assert telegram.names == ["send_photo"]
+    assert telegram.calls[0][1]["text"] == "A\nB\n\n#experimental"
+
+
 def test_publish_lists_blocking_problems(client: TestClient) -> None:
     review_id = create(client)
     channel_id = channel(client)
@@ -146,7 +161,7 @@ def test_publish_lists_blocking_problems(client: TestClient) -> None:
     assert_problem(response, 422)
     problem = response.json()
     assert problem["type"] == "urn:uyepress:problem:post-not-publishable"
-    assert [item["code"] for item in problem["errors"]] == ["empty_body", "no_cover"]
+    assert [item["code"] for item in problem["errors"]] == ["no_cover"]
 
 
 def test_telegram_errors_are_problems(client: TestClient, telegram: FakeTelegramGateway) -> None:

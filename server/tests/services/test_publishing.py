@@ -157,7 +157,7 @@ async def test_publish_refuses_problems_published_reviews_and_unknown_channels(
     world.edit(cover_id=None, body=None)
     with pytest.raises(PublishBlockedError) as blocked:
         await world.service.publish("r1", "ch", silent=False)
-    assert [problem.code for problem in blocked.value.problems] == ["empty_body", "no_cover"]
+    assert [problem.code for problem in blocked.value.problems] == ["no_cover"]
 
     world.edit(cover_id="c1", body=BODY)
     with pytest.raises(ChannelNotFoundError):
@@ -251,7 +251,7 @@ async def test_update_post_refusals(world: World) -> None:
     with pytest.raises(ConflictError, match="published as caption"):
         await world.service.update_post("r1")
 
-    world.edit(post_mode="caption", body=None)
+    world.edit(post_mode="caption", body=None, tech=initial_tech("", ""))
     with pytest.raises(PublishBlockedError):
         await world.service.update_post("r1")
 
@@ -285,7 +285,7 @@ async def test_schedule_validation(world: World) -> None:
     with pytest.raises(InvalidInputError, match="future"):
         await world.service.schedule("r1", "ch", START, silent=False)
 
-    world.edit(body=None)
+    world.edit(body=None, tech=initial_tech("", ""))
     with pytest.raises(PublishBlockedError):
         await world.service.schedule("r1", "ch", START + GRACE, silent=False)
 

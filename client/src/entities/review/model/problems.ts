@@ -14,7 +14,7 @@ export function describeProblem(
         ? `The post is ${String(post.length - post.limit)} characters over the ${String(post.limit)}-character caption limit. Shorten it or switch to a text post.`
         : `The post is ${String(post.length - post.limit)} characters over the ${String(post.limit)}-character message limit. Shorten it.`;
     case 'empty_body':
-      return 'Write the review text.';
+      return 'Add post text or fill in the tech part.';
     case 'no_cover':
       return 'Select a cover.';
     case 'no_public_cover_url':

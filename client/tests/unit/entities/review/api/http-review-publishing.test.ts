@@ -5,6 +5,7 @@ import { createHttpReviewRepository } from '@/entities/review/api/http-review-re
 import { createApiClient } from '@/shared/api';
 import { createHandlers, createPublishingDb, createReviewsDb } from '@/shared/mocks';
 import { server } from '@tests/support';
+import { makeTech } from '@tests/support/review';
 
 const BODY = {
   type: 'doc' as const,
@@ -107,10 +108,11 @@ describe('createHttpReviewRepository publishing', () => {
   it('maps blocked posts to their problems', async () => {
     const { repository, id, channelId } = await setup({ body: false });
 
+    await repository.update(id, { tech: makeTech({ artist: '', title: '' }) });
     const error = await failure(repository.publish(id, { channelId, silent: false }));
 
     expect(error.reason).toBe('blocked');
-    expect(error.problems).toEqual([{ code: 'empty_body', message: 'The review text is empty' }]);
+    expect(error.problems).toEqual([{ code: 'empty_body', message: 'The rendered post is empty' }]);
   });
 
   it('maps Telegram failures', async () => {
@@ -187,12 +189,12 @@ describe('publishing validation', () => {
 });
 
 describe('publication prerequisites', () => {
-  it('cannot schedule or send a test with an empty body', async () => {
+  it('schedules and sends a test with the tech part alone', async () => {
     const { repository, id, channelId } = await setup({ body: false });
     await expect(
       repository.schedule(id, { channelId, silent: false, at: '2050-01-01T12:00:00Z' }),
-    ).rejects.toMatchObject({ reason: 'blocked' });
-    await expect(repository.testSend(id, channelId)).rejects.toMatchObject({ reason: 'blocked' });
+    ).resolves.toMatchObject({ status: 'scheduled' });
+    await expect(repository.testSend(id, channelId)).resolves.toMatchObject({ kind: 'test' });
   });
 
   it('reports flood control for test messages even for a chat with no public message link', async () => {

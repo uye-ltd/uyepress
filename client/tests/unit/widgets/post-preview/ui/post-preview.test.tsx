@@ -49,7 +49,7 @@ describe('PostPreview', () => {
     expect(within(preview).getByText('Text with link preview')).toBeVisible();
     expect(within(preview).getByLabelText('Link preview')).toHaveTextContent('No cover');
     const problems = within(preview).getByRole('list');
-    expect(problems).toHaveTextContent('Write the review text.');
+    expect(within(problems).getAllByRole('listitem')).toHaveLength(1);
     expect(problems).toHaveTextContent('Select a cover.');
   });
 

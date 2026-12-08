@@ -93,7 +93,7 @@ describe('publishing errors', () => {
       new PublishError('blocked', 'Post invalid', {
         problems: [{ code: 'empty_body', message: 'Empty body' }],
       }),
-      'review',
+      'tech part',
     ],
     [new PublishError('telegram', 'Bot error'), 'Bot error'],
     [new PublishError('conflict', 'State changed'), 'State changed'],

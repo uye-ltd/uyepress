@@ -208,12 +208,7 @@ function trim(text: string, entities: readonly PostEntity[]): [string, PostEntit
   ];
 }
 
-function problemsOf(
-  blocks: readonly MockNode[],
-  mode: PostMode,
-  cover: Cover | null,
-  length: number,
-): PostProblem[] {
+function problemsOf(mode: PostMode, cover: Cover | null, length: number): PostProblem[] {
   const problems: PostProblem[] = [];
   const limit = LIMITS[mode];
   if (length > limit) {
@@ -223,8 +218,8 @@ function problemsOf(
       message: `The post is ${String(length)} characters; a ${noun} allows ${String(limit)}`,
     });
   }
-  if (blocks.every(isBlank)) {
-    problems.push({ code: 'empty_body', message: 'The review text is empty' });
+  if (length === 0) {
+    problems.push({ code: 'empty_body', message: 'The rendered post is empty' });
   }
   if (cover === null) {
     problems.push({ code: 'no_cover', message: 'Select a cover' });
@@ -270,6 +265,6 @@ export function renderPostMock(
     length: text.length,
     limit: LIMITS[mode],
     mode,
-    problems: problemsOf(blocks, mode, cover, text.length),
+    problems: problemsOf(mode, cover, text.length),
   };
 }

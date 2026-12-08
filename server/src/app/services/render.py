@@ -214,7 +214,6 @@ def entity_sort_key(entity: Entity) -> tuple[int, int, int]:
 
 
 def check(
-    body: Doc | None,
     mode: PostMode,
     cover: Cover | None,
     length: int,
@@ -227,8 +226,8 @@ def check(
         problems.append(
             Problem("too_long", f"The post is {length} characters; a {noun} allows {limit}"),
         )
-    if body is None or all(block.is_blank for block in body.content):
-        problems.append(Problem("empty_body", "The review text is empty"))
+    if length == 0:
+        problems.append(Problem("empty_body", "The rendered post is empty"))
     if cover is None:
         problems.append(Problem("no_cover", "Select a cover"))
     elif mode == "text" and not cover.public_url:
@@ -265,5 +264,5 @@ def render_post(
         length=length,
         limit=LIMITS[mode],
         mode=mode,
-        problems=check(body, mode, cover, length),
+        problems=check(mode, cover, length),
     )
