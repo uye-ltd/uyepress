@@ -1,15 +1,27 @@
 import {
+  ApiError,
+  apiSchemas,
+  getErrorMessage,
+  getProblemType,
   isApiError,
+  renderPreview,
   reviewsCreate,
   reviewsDelete,
   reviewsList,
   reviewsLookup,
+  reviewsPublish,
   reviewsRead,
+  reviewsSchedule,
   reviewsTagSuggestions,
+  reviewsTestSend,
+  reviewsUnschedule,
   reviewsUpdate,
+  reviewsUpdatePost,
 } from '@/shared/api';
 import type { ApiClient, Review as ReviewDto } from '@/shared/api';
 
+import { PublishError } from '../model/publication';
+import type { PostProblem, PublishFailure } from '../model/publication';
 import type { ReviewRepository } from '../model/repository';
 import { LookupInProgressError, ReviewNotFoundError } from '../model/review';
 import type { Review, ReviewBody } from '../model/review';
@@ -25,6 +37,42 @@ async function mapErrors<T>(id: string, request: Promise<T>): Promise<T> {
       throw new LookupInProgressError();
     }
     throw error;
+  }
+}
+
+const FAILURES: Readonly<Record<string, PublishFailure>> = {
+  'telegram-not-configured': 'not_configured',
+  'channel-access': 'channel_access',
+  'telegram-rate-limited': 'rate_limited',
+  'post-not-publishable': 'blocked',
+  'telegram-error': 'telegram',
+  'telegram-rejected': 'telegram',
+  'telegram-unavailable': 'telegram',
+};
+
+function postProblems(error: ApiError): PostProblem[] {
+  return (error.problem?.errors ?? []).flatMap((item) => {
+    const problem = apiSchemas.zPostProblem.safeParse(item);
+    return problem.success ? [problem.data] : [];
+  });
+}
+
+/** Turns API errors of the publishing endpoints into `PublishError`. */
+async function mapPublishErrors<T>(request: Promise<T>): Promise<T> {
+  try {
+    return await request;
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+    const type = getProblemType(error);
+    const reason =
+      (type === undefined ? undefined : FAILURES[type]) ??
+      (error.status === 409 ? 'conflict' : 'other');
+    throw new PublishError(reason, getErrorMessage(error), {
+      problems: postProblems(error),
+      retryAfter: error.retryAfter,
+    });
   }
 }
 
@@ -88,6 +136,60 @@ export function createHttpReviewRepository(client: ApiClient): ReviewRepository 
         reviewsTagSuggestions({ client, path: { review_id: id }, throwOnError: true }),
       );
       return data;
+    },
+    render: async (draft) => {
+      const { data } = await renderPreview({
+        client,
+        // The generated body type allows any JSON object for the document.
+        body: draft as Parameters<typeof renderPreview>[0]['body'],
+        throwOnError: true,
+      });
+      return data;
+    },
+    publish: async (id, { channelId, silent }) => {
+      const { data } = await mapPublishErrors(
+        reviewsPublish({
+          client,
+          path: { review_id: id },
+          body: { channel_id: channelId, silent },
+          throwOnError: true,
+        }),
+      );
+      return toReview(data);
+    },
+    schedule: async (id, { channelId, silent, at }) => {
+      const { data } = await mapPublishErrors(
+        reviewsSchedule({
+          client,
+          path: { review_id: id },
+          body: { channel_id: channelId, silent, at },
+          throwOnError: true,
+        }),
+      );
+      return toReview(data);
+    },
+    unschedule: async (id) => {
+      const { data } = await mapPublishErrors(
+        reviewsUnschedule({ client, path: { review_id: id }, throwOnError: true }),
+      );
+      return toReview(data);
+    },
+    testSend: async (id, channelId) => {
+      const { data } = await mapPublishErrors(
+        reviewsTestSend({
+          client,
+          path: { review_id: id },
+          body: { channel_id: channelId },
+          throwOnError: true,
+        }),
+      );
+      return data;
+    },
+    updatePost: async (id) => {
+      const { data } = await mapPublishErrors(
+        reviewsUpdatePost({ client, path: { review_id: id }, throwOnError: true }),
+      );
+      return toReview(data);
     },
   };
 }

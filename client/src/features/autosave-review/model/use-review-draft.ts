@@ -20,6 +20,8 @@ export interface ReviewDraftHandle {
   readonly updateTech: (change: (tech: TechPart) => TechPart) => void;
   readonly setPostMode: (mode: PostMode) => void;
   readonly retry: () => void;
+  /** Saves pending changes now; resolves to whether the server has every edit. */
+  readonly flush: () => Promise<boolean>;
 }
 
 /**
@@ -74,6 +76,11 @@ export function useReviewDraft(review: Review): ReviewDraftHandle {
     },
     retry: () => {
       void saver.flush(id);
+    },
+    flush: async () => {
+      await saver.flush(id);
+      const current = useDraftStore.getState().drafts[id];
+      return current === undefined || (current.dirty.length === 0 && current.status !== 'error');
     },
   };
 }

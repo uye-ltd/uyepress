@@ -1,4 +1,4 @@
-import { ApiError, NetworkError } from './errors';
+import { ApiError, NetworkError, parseRetryAfter } from './errors';
 import { createClient, createConfig } from './generated/client';
 import type { Client } from './generated/client';
 import { zProblem } from './generated/zod.gen';
@@ -49,6 +49,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       response.status,
       problem.success ? problem.data : undefined,
       request?.headers.get(REQUEST_ID_HEADER) ?? undefined,
+      parseRetryAfter(response.headers.get('Retry-After')),
     );
   });
 

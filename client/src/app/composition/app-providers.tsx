@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
+import { ChannelRepositoryProvider } from '@/entities/channel';
 import { CoverRepositoryProvider } from '@/entities/cover';
 import { DossierRepositoryProvider } from '@/entities/dossier';
 import { ReviewRepositoryProvider } from '@/entities/review';
@@ -23,9 +24,11 @@ export function AppProviders({
         <ReviewRepositoryProvider value={dependencies.reviewRepository}>
           <DossierRepositoryProvider value={dependencies.dossierRepository}>
             <CoverRepositoryProvider value={dependencies.coverRepository}>
-              <TooltipProvider>
-                <ToastProvider>{children}</ToastProvider>
-              </TooltipProvider>
+              <ChannelRepositoryProvider value={dependencies.channelRepository}>
+                <TooltipProvider>
+                  <ToastProvider>{children}</ToastProvider>
+                </TooltipProvider>
+              </ChannelRepositoryProvider>
             </CoverRepositoryProvider>
           </DossierRepositoryProvider>
         </ReviewRepositoryProvider>

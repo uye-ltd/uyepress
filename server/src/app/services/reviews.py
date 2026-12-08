@@ -6,6 +6,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Final, Literal, Protocol, final
 
+import structlog
+
 from app.services.body import parse_body
 from app.services.covers import Cover, CoverRepository, CoverStore
 from app.services.errors import ConflictError, InvalidInputError, NotFoundError
@@ -167,6 +169,14 @@ class JobQueue(Protocol):
         ...
 
 
+class CoverCollection(Protocol):
+    """Download the cover candidates of a lookup and attach them to a review."""
+
+    async def collect(self, review_id: str, candidates: Sequence[CoverCandidate]) -> None:
+        """Store the candidates as covers; never raise for a candidate that cannot be fetched."""
+        ...
+
+
 class Clock(Protocol):
     """Tell the current time."""
 
@@ -200,10 +210,11 @@ def matches(summary: ReviewSummary, query: str) -> bool:
 
 
 @final
+@final
 class ReviewService:
     """Use cases of reviews, their reference lookup, and their covers."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 - one injected port or collaborator per concern
         self,
         *,
         unit_of_work: Callable[[], ReviewUnitOfWork],
@@ -211,12 +222,14 @@ class ReviewService:
         jobs: JobQueue,
         covers: CoverStore,
         clock: Clock,
+        collector: CoverCollection | None = None,
     ) -> None:
         self._unit_of_work = unit_of_work
         self._lookup = lookup
         self._jobs = jobs
         self._covers = covers
         self._clock = clock
+        self._collector = collector
 
     async def create(self, artist: str, album: str) -> Review:
         """Create a draft and queue its reference lookup."""
@@ -318,6 +331,10 @@ class ReviewService:
             await self._record_failure(review_id, str(exc) or type(exc).__name__)
             raise
 
+        try:
+            await self._collect_covers(review_id, result.cover_candidates)
+        except Exception:  # noqa: BLE001 - artwork is optional and the dossier is still usable
+            structlog.get_logger().exception("lookup_cover_collection_failed", review_id=review_id)
         auto = derive_tech(result, review.artist_query, review.album_query)
         dossier = StoredDossier(
             payload=result.dossier_json,
@@ -342,10 +359,10 @@ class ReviewService:
                 ),
             )
             await uow.commit()
-        await self._collect_covers(review_id, result.cover_candidates)
 
     async def _collect_covers(self, review_id: str, candidates: Sequence[CoverCandidate]) -> None:
-        """Download cover candidates; deadwax v0.3.0 offers none, a later stage fills this in."""
+        if self._collector is not None and candidates:
+            await self._collector.collect(review_id, candidates)
 
     async def _record_failure(self, review_id: str, message: str) -> None:
         async with self._unit_of_work() as uow:

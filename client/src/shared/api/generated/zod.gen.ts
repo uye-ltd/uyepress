@@ -10,10 +10,17 @@ import * as z from 'zod';
 export const zArtistType = z.enum(['person', 'group', 'orchestra', 'choir', 'character', 'other']);
 
 /**
+ * ArtworkKind
+ *
+ * What an image shows.
+ */
+export const zArtworkKind = z.enum(['front', 'back', 'artist', 'other']);
+
+/**
  * Body_covers-upload
  */
 export const zBodyCoversUpload = z.object({
-  file: z.string(),
+  file: z.instanceof(Blob),
 });
 
 /**
@@ -426,6 +433,21 @@ export const zScheduleRequest = z.object({
 export const zScope = z.enum(['recording', 'work', 'release', 'release_group', 'artist', 'label']);
 
 /**
+ * Artwork
+ *
+ * Image of the record, such as its front cover, or of an artist or label.
+ */
+export const zArtwork = z.object({
+  height: z.int().gt(0).nullish(),
+  kind: zArtworkKind,
+  scope: zScope,
+  sources: z.array(zProvenance),
+  thumbnail_url: z.string().nullish(),
+  url: z.string(),
+  width: z.int().gt(0).nullish(),
+});
+
+/**
  * Credit
  *
  * Person or group with their role on the record.
@@ -470,6 +492,7 @@ export const zSimilarityObservation = z.object({
 export const zSourceAccess = z.object({
   api: z.boolean().optional().default(false),
   browser_headless: z.boolean().nullish(),
+  browser_hidden: z.boolean().optional().default(false),
   headed_fallback: z.boolean().optional().default(false),
   html_transports: z.array(z.string()).optional(),
 });
@@ -900,6 +923,7 @@ export const zRelation = z.object({
  * Everything known about one record, with the source of every fact.
  */
 export const zDossier = z.object({
+  artwork: z.array(zArtwork).optional().default([]),
   credits: z.array(zCredit).optional().default([]),
   errors: z.array(zAdapterError).optional().default([]),
   generated_at: z.iso.datetime(),

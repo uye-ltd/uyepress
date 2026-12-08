@@ -9,6 +9,7 @@ import { createApiClient } from '@/shared/api';
 import { APP_NAME } from '@/shared/config';
 import { createNoopLogger } from '@/shared/lib/logger';
 import { createTestQueryClient } from '@tests/support';
+import { createFakeChannelRepository } from '@tests/support/channel';
 import { createFakeCoverRepository } from '@tests/support/cover';
 import { createFakeDossierRepository, makeDossier } from '@tests/support/dossier';
 import { createFakeReviewRepository, makeReview, makeTech } from '@tests/support/review';
@@ -29,6 +30,7 @@ function renderApp(path: string): void {
     reviewRepository: createFakeReviewRepository([first, second]),
     dossierRepository: createFakeDossierRepository({ r1: makeDossier(), r2: makeDossier() }),
     coverRepository: createFakeCoverRepository({ r1: [], r2: [] }),
+    channelRepository: createFakeChannelRepository(),
   };
   render(
     <App dependencies={dependencies} history={createMemoryHistory({ initialEntries: [path] })} />,
@@ -56,6 +58,8 @@ describe('App', () => {
       expect(document.title).toBe(`Review · ${APP_NAME}`);
     });
     expect(screen.getByRole('link', { name: /Lustmord/ })).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByRole('region', { name: 'Post preview' })).toBeVisible();
+    await userEvent.click(screen.getByRole('tab', { name: 'Reference' }));
     expect(await screen.findByRole('tablist', { name: 'Dossier' })).toBeVisible();
 
     await userEvent.click(screen.getByRole('link', { name: /Daniel Crommie/ }));
@@ -74,7 +78,22 @@ describe('App', () => {
     await userEvent.click(within(form).getByRole('button', { name: 'Create review' }));
 
     expect(await screen.findByRole('heading', { name: 'Thomas Köner — Permafrost' })).toBeVisible();
+    await userEvent.click(screen.getByRole('tab', { name: 'Reference' }));
     expect(screen.getByRole('status', { name: 'Looking up the dossier' })).toBeVisible();
+  });
+
+  it('opens the settings from the header with the channel list', async () => {
+    renderApp('/');
+
+    await userEvent.click(await screen.findByRole('link', { name: 'Settings' }));
+
+    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeVisible();
+    await waitFor(() => {
+      expect(document.title).toBe(`Settings · ${APP_NAME}`);
+    });
+    expect(await screen.findByText(/No channels yet/)).toBeVisible();
+    // The review sidebar stays next to the settings.
+    expect(screen.getByRole('list', { name: 'Review list' })).toBeVisible();
   });
 
   it('shows that a review does not exist', async () => {

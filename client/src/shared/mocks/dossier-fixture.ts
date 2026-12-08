@@ -179,6 +179,7 @@ export function createDossierFixture(artist: string, title: string, generatedAt:
         sources: [{ source: 'itunes' }],
       },
     ],
+    artwork: [],
     errors: [
       {
         source: 'rateyourmusic',

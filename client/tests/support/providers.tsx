@@ -3,6 +3,8 @@ import { render } from '@testing-library/react';
 import type { RenderResult } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
+import { ChannelRepositoryProvider } from '@/entities/channel';
+import type { ChannelRepository } from '@/entities/channel';
 import { CoverRepositoryProvider } from '@/entities/cover';
 import type { CoverRepository } from '@/entities/cover';
 import { DossierRepositoryProvider } from '@/entities/dossier';
@@ -12,6 +14,7 @@ import type { ReviewRepository } from '@/entities/review';
 import { ReviewDraftProvider } from '@/features/autosave-review';
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
 
+import { createFakeChannelRepository } from './channel';
 import { createFakeCoverRepository } from './cover';
 import { createFakeDossierRepository } from './dossier';
 import { createQueryWrapper, createTestQueryClient } from './query-client';
@@ -22,6 +25,7 @@ export interface TestDependencies {
   readonly reviewRepository?: ReviewRepository;
   readonly dossierRepository?: DossierRepository;
   readonly coverRepository?: CoverRepository;
+  readonly channelRepository?: ChannelRepository;
   /** Autosave debounce; short by default. */
   readonly delayMs?: number;
 }
@@ -34,6 +38,7 @@ export function renderWithProviders(
     reviewRepository = createFakeReviewRepository(),
     dossierRepository = createFakeDossierRepository(),
     coverRepository = createFakeCoverRepository(),
+    channelRepository = createFakeChannelRepository(),
     delayMs = 20,
   }: TestDependencies = {},
 ): RenderResult & { queryClient: QueryClient } {
@@ -43,11 +48,13 @@ export function renderWithProviders(
       <ReviewRepositoryProvider value={reviewRepository}>
         <DossierRepositoryProvider value={dossierRepository}>
           <CoverRepositoryProvider value={coverRepository}>
-            <TooltipProvider>
-              <ToastProvider>
-                <ReviewDraftProvider delayMs={delayMs}>{children}</ReviewDraftProvider>
-              </ToastProvider>
-            </TooltipProvider>
+            <ChannelRepositoryProvider value={channelRepository}>
+              <TooltipProvider>
+                <ToastProvider>
+                  <ReviewDraftProvider delayMs={delayMs}>{children}</ReviewDraftProvider>
+                </ToastProvider>
+              </TooltipProvider>
+            </ChannelRepositoryProvider>
           </CoverRepositoryProvider>
         </DossierRepositoryProvider>
       </ReviewRepositoryProvider>

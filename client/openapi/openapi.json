@@ -269,6 +269,87 @@
         "title": "ArtistType",
         "type": "string"
       },
+      "Artwork": {
+        "additionalProperties": false,
+        "description": "Image of the record, such as its front cover, or of an artist or label.",
+        "properties": {
+          "height": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Height in pixels, when known",
+            "title": "Height"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ArtworkKind"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Provenance"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Smaller rendition of the image",
+            "title": "Thumbnail Url"
+          },
+          "url": {
+            "description": "Image at the largest size the source offers",
+            "title": "Url",
+            "type": "string"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Width in pixels, when known",
+            "title": "Width"
+          }
+        },
+        "required": [
+          "sources",
+          "scope",
+          "kind",
+          "url"
+        ],
+        "title": "Artwork",
+        "type": "object"
+      },
+      "ArtworkKind": {
+        "description": "What an image shows.",
+        "enum": [
+          "front",
+          "back",
+          "artist",
+          "other"
+        ],
+        "title": "ArtworkKind",
+        "type": "string"
+      },
       "Body_covers-upload": {
         "properties": {
           "file": {
@@ -624,6 +705,14 @@
         "additionalProperties": false,
         "description": "Everything known about one record, with the source of every fact.",
         "properties": {
+          "artwork": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Artwork"
+            },
+            "title": "Artwork",
+            "type": "array"
+          },
           "credits": {
             "default": [],
             "items": {
@@ -2234,6 +2323,11 @@
               }
             ],
             "title": "Browser Headless"
+          },
+          "browser_hidden": {
+            "default": false,
+            "title": "Browser Hidden",
+            "type": "boolean"
           },
           "headed_fallback": {
             "default": false,

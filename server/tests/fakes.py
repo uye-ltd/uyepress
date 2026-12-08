@@ -7,7 +7,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Final, Self
 
-from app.services.covers import Cover, InvalidImageError, StoredImage
+from app.services.covers import Cover, CoverDownloadError, InvalidImageError, StoredImage
 from app.services.lookup import LinkCandidate, LookupResult, StoredDossier, TagCandidate
 from app.services.publications import Channel, Publication
 from app.services.render import Entity
@@ -81,6 +81,21 @@ class FakeClock:
 
 
 @dataclass
+class FakeCoverDownloader:
+    """A `CoverDownloader` answering from canned bytes or errors per URL."""
+
+    responses: dict[str, bytes | Exception] = field(default_factory=dict)
+    calls: list[str] = field(default_factory=list)
+
+    async def fetch(self, url: str) -> bytes:
+        self.calls.append(url)
+        response = self.responses.get(url, CoverDownloadError("not found"))
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+
+@dataclass
 class FakeCoverStore:
     """A `CoverStore` that accepts bytes starting with `IMG` and records file operations."""
 
@@ -92,7 +107,10 @@ class FakeCoverStore:
             raise InvalidImageError("The file is not a readable image")
         path, thumbnail = f"{review_id}/{cover_id}.jpg", f"{review_id}/{cover_id}_thumb.jpg"
         self.files |= {path, thumbnail}
-        return StoredImage(path=path, thumbnail_path=thumbnail, width=1200, height=1000)
+        width, height = 1200, 1000
+        if data.startswith(b"IMG:"):
+            width, height = (int(side) for side in data[4:].decode().split("x"))
+        return StoredImage(path=path, thumbnail_path=thumbnail, width=width, height=height)
 
     async def delete(self, review_id: str, cover_id: str) -> None:
         self.files -= {f"{review_id}/{cover_id}.jpg", f"{review_id}/{cover_id}_thumb.jpg"}

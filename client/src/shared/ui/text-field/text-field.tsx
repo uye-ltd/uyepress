@@ -14,7 +14,9 @@ export interface TextFieldProps {
   readonly error?: string | undefined;
   readonly description?: string;
   readonly placeholder?: string;
-  readonly type?: 'text' | 'search' | 'url' | 'number';
+  readonly type?: 'text' | 'search' | 'url' | 'number' | 'datetime-local';
+  /** Lowest accepted value, for date and number inputs. */
+  readonly min?: string;
   readonly inputMode?: 'text' | 'numeric' | 'url' | 'search';
   readonly disabled?: boolean;
   /** Keeps the label for assistive technology only. */
@@ -36,6 +38,7 @@ export function TextField({
   placeholder,
   type = 'text',
   inputMode,
+  min,
   disabled = false,
   hideLabel = false,
   labelAction,
@@ -56,6 +59,7 @@ export function TextField({
         value={value}
         placeholder={placeholder}
         inputMode={inputMode}
+        {...(min === undefined ? {} : { min })}
         onValueChange={(next) => {
           onChange(next);
         }}

@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 
 import { expect, test } from './fixtures';
 
-for (const path of ['/', '/missing']) {
+for (const path of ['/', '/missing', '/settings']) {
   test(`has no detectable accessibility violations on ${path}`, async ({ page }) => {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

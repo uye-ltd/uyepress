@@ -1,4 +1,4 @@
-import { apiSchemas, coversList, coversUpload, isApiError } from '@/shared/api';
+import { coversList, coversUpload, isApiError } from '@/shared/api';
 import type { ApiClient, Cover as CoverDto } from '@/shared/api';
 
 import { CoverReviewNotFoundError } from '../model/cover';
@@ -39,9 +39,6 @@ export function createHttpCoverRepository(client: ApiClient): CoverRepository {
           path: { review_id: reviewId },
           body: { file },
           throwOnError: true,
-          // The generated schema types the binary `file` as a string; validate the path only.
-          requestValidator: async (data) =>
-            apiSchemas.zCoversUploadPath.parseAsync((data as { path?: unknown }).path),
         }),
       );
       return toCover(data);

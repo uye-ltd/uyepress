@@ -210,6 +210,20 @@ def test_refresh_conflicts_while_running(client: TestClient, lookup: FakeLookup)
     assert_problem(client.post(f"/api/v1/reviews/{review_id}/lookup"), 409)
 
 
+def test_dossier_saved_before_artwork_is_still_readable(
+    client: TestClient, lookup: FakeLookup
+) -> None:
+    legacy = DOSSIER.model_dump(mode="json", exclude={"artwork"})
+    lookup.result = lookup_result(dossier_json=legacy)
+    review_id = create(client)
+    settle(client)
+
+    response = client.get(f"/api/v1/reviews/{review_id}/dossier")
+
+    assert response.status_code == 200
+    assert response.json()["artwork"] == []
+
+
 def test_dossier_and_tag_suggestions(client: TestClient, lookup: FakeLookup) -> None:
     lookup.gate = gate = asyncio.Event()
     review_id = create(client)

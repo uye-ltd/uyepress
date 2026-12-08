@@ -136,6 +136,51 @@ export type ArtistQuery = {
 export type ArtistType = 'person' | 'group' | 'orchestra' | 'choir' | 'character' | 'other';
 
 /**
+ * Artwork
+ *
+ * Image of the record, such as its front cover, or of an artist or label.
+ */
+export type Artwork = {
+  /**
+   * Height
+   *
+   * Height in pixels, when known
+   */
+  height?: number | null;
+  kind: ArtworkKind;
+  scope: Scope;
+  /**
+   * Sources
+   */
+  sources: Array<Provenance>;
+  /**
+   * Thumbnail Url
+   *
+   * Smaller rendition of the image
+   */
+  thumbnail_url?: string | null;
+  /**
+   * Url
+   *
+   * Image at the largest size the source offers
+   */
+  url: string;
+  /**
+   * Width
+   *
+   * Width in pixels, when known
+   */
+  width?: number | null;
+};
+
+/**
+ * ArtworkKind
+ *
+ * What an image shows.
+ */
+export type ArtworkKind = 'front' | 'back' | 'artist' | 'other';
+
+/**
  * Body_covers-upload
  */
 export type BodyCoversUpload = {
@@ -363,6 +408,10 @@ export type Discrepancy = {
  * Everything known about one record, with the source of every fact.
  */
 export type Dossier = {
+  /**
+   * Artwork
+   */
+  artwork?: Array<Artwork>;
   /**
    * Credits
    */
@@ -1241,6 +1290,10 @@ export type SourceAccess = {
    * Browser Headless
    */
   browser_headless?: boolean | null;
+  /**
+   * Browser Hidden
+   */
+  browser_hidden?: boolean;
   /**
    * Headed Fallback
    */

@@ -37,6 +37,8 @@ export type {
   ArtistIdentity,
   ArtistQuery,
   ArtistType,
+  Artwork,
+  ArtworkKind,
   BodyCoversUpload,
   Channel,
   ChannelCheck,

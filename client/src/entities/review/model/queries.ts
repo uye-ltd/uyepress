@@ -1,5 +1,6 @@
-import { queryOptions } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 
+import type { PostDraft } from './publication';
 import type { ReviewRepository } from './repository';
 import { isLookupActive } from './review';
 import type { ReviewListFilter } from './review';
@@ -15,6 +16,7 @@ export const reviewKeys = {
     [...reviewKeys.lists(), { status: filter.status ?? null, q: filter.q ?? '' }] as const,
   detail: (id: string) => [...reviewKeys.all, 'detail', id] as const,
   tagSuggestions: (id: string) => [...reviewKeys.all, 'tag-suggestions', id] as const,
+  render: (draft: PostDraft) => [...reviewKeys.all, 'render', draft] as const,
 };
 
 /** Query options for review data read through `repository`. */
@@ -40,5 +42,13 @@ export const reviewQueries = {
     queryOptions({
       queryKey: reviewKeys.tagSuggestions(id),
       queryFn: () => repository.tagSuggestions(id),
+    }),
+  render: (repository: ReviewRepository, draft: PostDraft) =>
+    queryOptions({
+      queryKey: reviewKeys.render(draft),
+      queryFn: () => repository.render(draft),
+      // The previous post stays on screen while the next one renders.
+      placeholderData: keepPreviousData,
+      staleTime: Infinity,
     }),
 };

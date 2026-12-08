@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { Tabs } from '@/shared/ui';
 import type { TabItem } from '@/shared/ui';
+import { PostPreview } from '@/widgets/post-preview';
 import { ReferencePanel } from '@/widgets/reference-panel';
 import { ReviewEditor } from '@/widgets/review-editor';
 
@@ -12,8 +13,9 @@ import styles from './review-page.module.css';
 export function ReviewPage(): ReactNode {
   const { reviewId = '' } = useParams({ strict: false });
   const navigate = useNavigate();
-  // Side panel tabs; the post preview joins them as a second tab.
+  // The preview comes first: it shows how the post reads while the author types.
   const sideTabs: TabItem[] = [
+    { value: 'preview', label: 'Preview', content: <PostPreview reviewId={reviewId} /> },
     { value: 'reference', label: 'Reference', content: <ReferencePanel reviewId={reviewId} /> },
   ];
   return (

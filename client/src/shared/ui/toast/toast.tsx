@@ -8,6 +8,18 @@ export interface ToastOptions {
   readonly title: string;
   readonly description?: string;
   readonly type: 'success' | 'error';
+  /** A link shown under the description, such as the page the action created. */
+  readonly link?: ToastLink;
+}
+
+/** Link of a toast; it opens in a new tab. */
+export interface ToastLink {
+  readonly href: string;
+  readonly label: string;
+}
+
+function isToastLink(value: unknown): value is ToastLink {
+  return typeof value === 'object' && value !== null && 'href' in value && 'label' in value;
 }
 
 /** Shows toast notifications from the nearest `ToastProvider`. */
@@ -21,6 +33,11 @@ function ToastList(): ReactNode {
     <Toast.Root key={toast.id} toast={toast} className={styles.toast}>
       <Toast.Title className={styles.title} />
       <Toast.Description className={styles.description} />
+      {isToastLink(toast.data) && (
+        <a className={styles.link} href={toast.data.href} target="_blank" rel="noreferrer">
+          {toast.data.label}
+        </a>
+      )}
       <Toast.Close className={styles.close} aria-label="Dismiss notification">
         ×
       </Toast.Close>

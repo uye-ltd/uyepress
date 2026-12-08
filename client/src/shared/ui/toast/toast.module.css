@@ -44,3 +44,9 @@
   font: inherit;
   cursor: pointer;
 }
+
+.link {
+  justify-self: start;
+  color: var(--color-primary);
+  font-size: var(--font-size-sm);
+}

@@ -6,13 +6,40 @@ export class ApiError extends Error {
   readonly status: number;
   readonly problem: Problem | undefined;
   readonly requestId: string | undefined;
+  /** Seconds to wait before retrying, from the `Retry-After` header. */
+  readonly retryAfter: number | undefined;
 
-  constructor(status: number, problem: Problem | undefined, requestId: string | undefined) {
+  constructor(
+    status: number,
+    problem: Problem | undefined,
+    requestId: string | undefined,
+    retryAfter?: number,
+  ) {
     super(problem?.title ?? `Request failed with status ${String(status)}`);
     this.status = status;
     this.problem = problem;
     this.requestId = requestId;
+    this.retryAfter = retryAfter;
   }
+}
+
+/** Prefix of the backend's problem types; the rest names the error, such as `channel-access`. */
+const PROBLEM_TYPE_PREFIX = 'urn:uyepress:problem:';
+
+/** Returns the backend problem type of an API error without its URN prefix. */
+export function getProblemType(error: unknown): string | undefined {
+  const type = error instanceof ApiError ? error.problem?.type : undefined;
+  return type?.startsWith(PROBLEM_TYPE_PREFIX) === true
+    ? type.slice(PROBLEM_TYPE_PREFIX.length)
+    : undefined;
+}
+
+/** Parses a `Retry-After` header given in seconds. */
+export function parseRetryAfter(value: string | null): number | undefined {
+  if (value === null || !/^\d+$/.test(value.trim())) {
+    return undefined;
+  }
+  return Number(value.trim());
 }
 
 /** Narrows `error` to an `ApiError`, optionally with a specific status. */

@@ -1,5 +1,7 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 
+import { createHttpChannelRepository } from '@/entities/channel';
+import type { ChannelRepository } from '@/entities/channel';
 import { createHttpCoverRepository } from '@/entities/cover';
 import type { CoverRepository } from '@/entities/cover';
 import { createHttpDossierRepository } from '@/entities/dossier';
@@ -19,6 +21,7 @@ export interface AppDependencies {
   readonly reviewRepository: ReviewRepository;
   readonly dossierRepository: DossierRepository;
   readonly coverRepository: CoverRepository;
+  readonly channelRepository: ChannelRepository;
 }
 
 /** Creates a query client that logs failed queries and mutations. */
@@ -54,5 +57,6 @@ export function createDependencies(config: AppConfig, logger: Logger): AppDepend
     reviewRepository: createHttpReviewRepository(apiClient),
     dossierRepository: createHttpDossierRepository(apiClient),
     coverRepository: createHttpCoverRepository(apiClient),
+    channelRepository: createHttpChannelRepository(apiClient),
   };
 }

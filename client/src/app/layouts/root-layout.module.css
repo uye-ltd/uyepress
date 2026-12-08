@@ -16,6 +16,7 @@
 
 .nav {
   display: flex;
+  align-items: center;
   gap: var(--space-4);
 }
 
@@ -25,7 +26,17 @@
   text-decoration: none;
 }
 
-.brand[data-status='active'] {
+.navLink {
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.navLink:hover {
+  color: var(--color-text);
+}
+
+.brand[data-status='active'],
+.navLink[data-status='active'] {
   color: var(--color-primary);
 }
 

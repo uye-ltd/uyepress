@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { ToastProvider } from '@/shared/ui/toast/toast';
 import type { ToastOptions } from '@/shared/ui/toast/toast';
@@ -54,14 +54,30 @@ describe('ToastProvider', () => {
     });
   });
 
-  it('closes a toast after the timeout', async () => {
-    renderToast({ title: 'Saved', type: 'success' }, 50);
-
-    await userEvent.click(screen.getByRole('button', { name: 'Show' }));
-    expect(await screen.findByRole('dialog', { name: 'Saved' })).toBeVisible();
-
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: 'Saved' })).not.toBeInTheDocument();
+  it('links to the post from a success notification', async () => {
+    renderToast({
+      title: 'Published',
+      type: 'success',
+      link: { href: 'https://t.me/uyepress/42', label: 'View post' },
     });
+    await userEvent.click(screen.getByRole('button', { name: 'Show' }));
+    expect(await screen.findByRole('link', { name: 'View post' })).toHaveAttribute(
+      'href',
+      'https://t.me/uyepress/42',
+    );
+  });
+
+  it('closes a toast after the timeout', async () => {
+    vi.useFakeTimers();
+    try {
+      renderToast({ title: 'Saved', type: 'success' }, 50);
+      fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+      expect(screen.getByRole('dialog', { name: 'Saved' })).toBeVisible();
+
+      await act(() => vi.advanceTimersByTimeAsync(500));
+      expect(screen.queryByRole('dialog', { name: 'Saved' })).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

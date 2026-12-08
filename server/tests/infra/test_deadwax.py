@@ -8,6 +8,8 @@ from deadwax import (
     AlbumQuery,
     ArtistIdentity,
     ArtistQuery,
+    Artwork,
+    ArtworkKind,
     Dossier,
     LabelRef,
     Link,
@@ -24,7 +26,7 @@ from pydantic import SecretStr
 from app.config import Settings
 from app.config.settings import DeadwaxSettings
 from app.infra.deadwax import lookup_config, open_deadwax_lookup, to_lookup_result
-from app.services.lookup import LinkCandidate, TagCandidate
+from app.services.lookup import CoverCandidate, LinkCandidate, TagCandidate
 
 ALBUM_URL: Final[str] = "https://music.apple.com/us/album/animosity/123"
 ITUNES_ALBUM: Final[Mapping[str, object]] = {
@@ -157,3 +159,54 @@ async def test_lookup_through_mock_transport(tmp_path: Path) -> None:
         "title": "Animosity",
     }
     assert (tmp_path / "deadwax-cache.sqlite").exists()
+
+
+def test_front_covers_of_the_album_map_to_candidates_in_order() -> None:
+    def art(
+        kind: ArtworkKind, url: str, scope: Scope, *names: str, size: int | None = None
+    ) -> Artwork:
+        return Artwork(
+            kind=kind,
+            url=url,
+            width=size,
+            height=size,
+            thumbnail_url=f"{url}?t" if size else None,
+            scope=scope,
+            sources=sources(*names),
+        )
+
+    dossier = Dossier(
+        query=AlbumQuery(artist="a", title="b"),
+        identity=RecordIdentity(),
+        generated_at=datetime(2026, 12, 1, tzinfo=UTC),
+        artwork=[
+            art(ArtworkKind.FRONT, "https://x/big", Scope.RELEASE, "deezer", "spotify", size=1400),
+            art(ArtworkKind.BACK, "https://x/back", Scope.RELEASE, "musicbrainz"),
+            art(ArtworkKind.FRONT, "https://x/artist", Scope.ARTIST, "discogs"),
+            art(ArtworkKind.FRONT, "https://x/caa", Scope.RELEASE_GROUP, "musicbrainz"),
+            art(ArtworkKind.FRONT, "https://x/big", Scope.RELEASE, "itunes"),
+        ],
+    )
+
+    result = to_lookup_result(dossier, "0.4.0")
+
+    assert result.cover_candidates == (
+        CoverCandidate("https://x/big", 1400, 1400, "deezer, spotify", "https://x/big?t"),
+        CoverCandidate("https://x/caa", None, None, "musicbrainz", None),
+    )
+
+
+async def test_lookup_requests_artwork_with_the_minimum_size(tmp_path: Path) -> None:
+    settings = Settings(data_dir=tmp_path)
+    settings.covers.min_size = 1200
+    itunes = {**ITUNES_ALBUM, "artworkUrl100": "https://is1.example/100x100bb.jpg"}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"results": [itunes]})
+
+    transport = httpx.MockTransport(handler)
+    async with open_deadwax_lookup(settings, transport=transport, include=["itunes"]) as lookup:
+        result = await lookup.lookup("Daniel Crommie", "Animosity")
+
+    assert all(c.url.startswith("https://is1.example/") for c in result.cover_candidates)
+    assert result.cover_candidates

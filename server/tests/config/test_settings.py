@@ -82,9 +82,13 @@ def test_env_fields_flatten_nested_sections() -> None:
     assert names == ["X_SECTION__TOKEN", "X_PLAIN"]
 
 
-def test_settings_and_container_are_bound_per_application() -> None:
-    first = create_app(Settings(environment="test", name="First"))
-    second = create_app(Settings(environment="test", name="Second"))
+def test_settings_and_container_are_bound_per_application(tmp_path: Path) -> None:
+    first = create_app(
+        Settings(environment="test", name="First"), frontend_dir=tmp_path / "no-frontend"
+    )
+    second = create_app(
+        Settings(environment="test", name="Second"), frontend_dir=tmp_path / "no-frontend"
+    )
     add_probe(first)
     add_probe(second)
 
@@ -102,8 +106,8 @@ def test_settings_and_container_are_bound_per_application() -> None:
     assert not second.dependency_overrides
 
 
-def test_lifespan_preserves_test_dependency_overrides() -> None:
-    application = create_app(Settings(environment="test"))
+def test_lifespan_preserves_test_dependency_overrides(tmp_path: Path) -> None:
+    application = create_app(Settings(environment="test"), frontend_dir=tmp_path / "no-frontend")
     replacement = Settings(environment="test", name="Overridden")
     application.dependency_overrides[get_config] = lambda: replacement
     add_probe(application)

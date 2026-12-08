@@ -14,6 +14,7 @@ test('creates a review, edits it, and keeps the text across review switches', as
   const reviewUrl = page.url();
 
   // The mock lookup finishes after two seconds and fills in the dossier and tech part.
+  await page.getByRole('tab', { name: 'Reference', exact: true }).click();
   await expect(page.getByRole('tablist', { name: 'Dossier' })).toBeVisible({ timeout: 10_000 });
   await expect(page.getByRole('textbox', { name: 'Label' })).toHaveValue('Cold Spring');
 
@@ -42,6 +43,7 @@ test('has no detectable accessibility violations on a review', async ({ page }) 
     .getByRole('list', { name: 'Review list' })
     .getByRole('link', { name: /Daniel Crommie/ })
     .click();
+  await page.getByRole('tab', { name: 'Reference', exact: true }).click();
   await expect(page.getByRole('tablist', { name: 'Dossier' })).toBeVisible();
 
   const results = await new AxeBuilder({ page })

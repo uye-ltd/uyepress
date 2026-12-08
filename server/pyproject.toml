@@ -73,7 +73,7 @@ source-exclude = ["**/.DS_Store"]
 wheel-exclude = ["**/.DS_Store"]
 
 [tool.uv.sources]
-deadwax = { git = "https://github.com/rwrotson/deadwax", rev = "v0.3.0" }
+deadwax = { git = "https://github.com/rwrotson/deadwax", rev = "v0.4.0" }
 
 
 # PYTEST -----------------------------------------------------------------------
@@ -297,7 +297,7 @@ name = "Infrastructure modules layers"
 type = "layers"
 containers = ["app.infra"]
 layers = [
-    "repositories | deadwax | jobs | covers | clock | telegram | scheduler",
+    "repositories | deadwax | jobs | covers | cover_downloader | clock | telegram | scheduler",
     "db | models",
 ]
 exhaustive = true
@@ -309,6 +309,7 @@ containers = ["app.services"]
 layers = [
     "publishing",
     "channels",
+    "cover_collection",
     "reviews",
     "telegram | publications",
     "render",

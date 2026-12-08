@@ -13,7 +13,9 @@ Read alongside the layer guides when changing reviews, reference lookups, the te
 | `src/app/infra/repositories.py` | SQLite repositories and `SqlReviewUnitOfWork` |
 | `src/app/infra/deadwax.py` | `DeadwaxLookup` and the `Dossier` → `LookupResult` mapping |
 | `src/app/infra/jobs.py` | `JobRunner` |
+| `src/app/services/cover_collection.py` | `CoverCollector`: downloads lookup candidates, `pick_candidates`, `best_cover` |
 | `src/app/infra/covers.py` | `FileCoverStore` (Pillow) |
+| `src/app/infra/cover_downloader.py` | `HttpCoverDownloader` over one shared `httpx.AsyncClient` per lifespan |
 | `src/app/api/v1/reviews.py`, `src/app/api/v1/covers.py`, `src/app/api/v1/schemas.py` | Routes and wire schemas |
 
 ## Lookup lifecycle
@@ -21,7 +23,7 @@ Read alongside the layer guides when changing reviews, reference lookups, the te
 - `create` stores a draft with `lookup_status="pending"` and a tech part built from the query, then submits the job. `refresh_lookup` does the same for an existing review and answers 409 while a lookup is pending or running.
 - `run_lookup` marks the review `running` and commits, calls `ReferenceLookup` outside any transaction, then in a new transaction stores the dossier with its tag suggestions, merges the tech part, and marks it `done`. A failure marks it `failed` with the message and re-raises so the job runner logs it. A review deleted meanwhile is skipped.
 - On startup, `recover_lookups` marks reviews left `running` by a stopped process as `failed` ("Interrupted by a restart; run the lookup again"), because the run may have been cut off anywhere, and re-submits `pending` ones, which never started.
-- `_collect_covers` receives `LookupResult.cover_candidates`; deadwax v0.3.0 offers none. Stage 5 downloads them through `CoverDownloader`.
+- `run_lookup` calls the `CoverCollection` port outside the dossier transaction. The review stays `running` until collection finishes, then the service rereads the review and commits the dossier and merged tech part as `done`. A cover collection failure is logged and the dossier is still saved.
 
 ## Tech part rules
 
@@ -34,6 +36,10 @@ Read alongside the layer guides when changing reviews, reference lookups, the te
 - `PATCH` normalizes an edited tech part: trimmed text, tags as hashtags without duplicates, links reordered to the slot order; links that do not name each service exactly once answer 422.
 
 ## Covers
+
+- Deadwax candidates: `CoverCollector` skips URLs already stored for the review (`public_url`), keeps at most `UYEPRESS_COVERS__MAX_CANDIDATES` deadwax covers per review in total, and picks candidates round-robin across sources (first of each source, then second of each, and so on), keeping deadwax's order. It downloads three at a time through `HttpCoverDownloader` (follows redirects, 30 s timeout, 25 MB streamed limit, `image/*` only, User-Agent `uyepress/0.1`), stores each through `CoverStore` as `origin=deadwax` with the real size measured after normalization, and `position` after the existing covers in candidate order. Download or decode failures are logged and skipped.
+- `public_url` is the original candidate URL, not a redirect target: Cover Art Archive answers with a mirror on archive.org that may be short-lived, while the `coverartarchive.org` URL is stable and is what Telegram link previews follow.
+- Auto-select: when the review has no selected cover and no uploaded cover, the best new cover is selected: square-ish (sides within 5%) first, then shorter side at least `UYEPRESS_COVERS__MIN_SIZE`, then candidate order (`best_cover`). An existing selection or an upload is never overridden.
 
 - `FileCoverStore` verifies and decodes the upload (at most 50 MB), applies EXIF orientation, flattens transparency onto white, rejects an aspect ratio over 20, scales the long side to at most 2560 px, and writes an RGB JPEG of at most 10 MB plus a 320 px thumbnail as `covers/<review_id>/<cover_id>.jpg` and `_thumb.jpg`. Pillow work runs in a worker thread.
 - An upload becomes the selected cover when the review has none; `PATCH cover_id` selects another of the review's covers or clears it. Deleting a review removes its cover directory.

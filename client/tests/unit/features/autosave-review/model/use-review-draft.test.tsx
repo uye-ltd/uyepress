@@ -1,5 +1,6 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -21,6 +22,7 @@ const second = makeReview({ id: 'r2', artist_query: 'Lustmord' });
 
 function Probe({ review }: { readonly review: Review }): ReactNode {
   const draft = useReviewDraft(review);
+  const [flushed, setFlushed] = useState('');
   const text = draft.body?.content?.[0]?.content?.[0]?.text ?? '';
   return (
     <div>
@@ -29,6 +31,17 @@ function Probe({ review }: { readonly review: Review }): ReactNode {
       </p>
       <p data-testid="artist">{draft.tech.artist}</p>
       <p data-testid="mode">{draft.postMode}</p>
+      <p>{flushed}</p>
+      <button
+        type="button"
+        onClick={() => {
+          void draft.flush().then((ready) => {
+            setFlushed(ready ? 'Ready to send' : 'Save required');
+          });
+        }}
+      >
+        Save before sending
+      </button>
       <SaveStatus status={draft.status} error={draft.error} onRetry={draft.retry} />
       <button
         type="button"
@@ -77,6 +90,17 @@ function setup(delayMs = 30) {
 }
 
 describe('useReviewDraft', () => {
+  it('flushes without waiting for the debounce and reports a failed save', async () => {
+    const { update } = setup(60_000);
+    update.mockRejectedValueOnce(new Error('offline'));
+    await userEvent.click(screen.getByRole('button', { name: 'type' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save before sending' }));
+    expect(await screen.findByText('Save required')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Save before sending' }));
+    expect(await screen.findByText('Ready to send')).toBeVisible();
+    expect(update).toHaveBeenLastCalledWith('r1', { body: doc('a') }, { keepalive: false });
+  });
+
   it('debounces edits into one save and reports the state', async () => {
     // Long enough that three clicks always land inside one debounce window.
     const { update, queryClient } = setup(400);

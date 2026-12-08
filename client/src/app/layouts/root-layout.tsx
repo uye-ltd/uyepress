@@ -22,6 +22,9 @@ export function RootLayout(): ReactNode {
           <Link to="/" className={styles.brand} activeOptions={{ exact: true }}>
             {APP_NAME}
           </Link>
+          <Link to="/settings" className={styles.navLink}>
+            Settings
+          </Link>
         </nav>
         <ThemeSelect />
       </header>

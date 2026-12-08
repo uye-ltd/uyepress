@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-router';
 import type { RouterHistory } from '@tanstack/react-router';
 
+import { channelQueries } from '@/entities/channel';
 import { reviewQueries } from '@/entities/review';
 import { HomePage } from '@/pages/home';
 import { NotFoundPage } from '@/pages/not-found';
@@ -59,6 +60,18 @@ const reviewRoute = createRoute({
   component: lazyRouteComponent(() => import('@/pages/review'), 'ReviewPage'),
 });
 
+const settingsRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: '/settings',
+  head: title('Settings'),
+  loader: async ({ context }) => {
+    await context.queryClient
+      .query(channelQueries.list(context.channelRepository))
+      .catch(() => undefined);
+  },
+  component: lazyRouteComponent(() => import('@/pages/settings'), 'SettingsPage'),
+});
+
 const notFoundRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '$',
@@ -67,7 +80,7 @@ const notFoundRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
-  workspaceRoute.addChildren([homeRoute, reviewRoute]),
+  workspaceRoute.addChildren([homeRoute, reviewRoute, settingsRoute]),
   notFoundRoute,
 ]);
 

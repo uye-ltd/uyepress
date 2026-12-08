@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-deadwax = { git = "https://github.com/rwrotson/deadwax", rev = "v0.3.0" }
+deadwax = { git = "https://github.com/rwrotson/deadwax", rev = "v0.4.0" }
 ```
 
 Bump the tag only to a released deadwax version with the same `uv add` command in `server/`, and commit `pyproject.toml` with `uv.lock`.
@@ -31,7 +31,7 @@ Never commit the override or the `uv.lock` it produces. Before committing, resto
 ## Mapping boundary
 
 - Only `app.infra` calls `deadwax`. `app.infra.deadwax.open_deadwax_lookup()` opens the single `Deadwax(LookupConfig(...))` per lifespan (`open_container()` in `server/src/app/container.py` enters it): the response cache is `deadwax-cache.sqlite` in the data directory, `adapter_timeout` and `concurrency` come from `UYEPRESS_DEADWAX__*`, and the Last.fm, Discogs, Spotify, and YouTube credentials are passed as `SecretStr`. Lookups ask for an `AlbumQuery` with every facet from the default sources.
-- `to_lookup_result()` maps `Dossier` into the service-level `LookupResult`: identity artist, title, date, and label names; tags (without episode-context tags) and links with their distinct source counts; `cover_candidates`, empty until deadwax v0.4.0 adds `Dossier.artwork` (then map each `Artwork` to `CoverCandidate(url, width, height, source, thumbnail_url)` there and download in `ReviewService._collect_covers`).
+- `to_lookup_result()` maps `Dossier` into the service-level `LookupResult`: identity artist, title, date, and label names; tags (without episode-context tags) and links with their distinct source counts; `cover_candidates` from `Dossier.artwork`: only `front` artwork with an album scope (`release` or `release_group`, not artist or label), as `CoverCandidate(url, width, height, source, thumbnail_url)` with the distinct source names joined by `, `, in deadwax's order with repeated URLs dropped. Requests set `artwork_min_size` to `UYEPRESS_COVERS__MIN_SIZE`. Downloading happens in `app.services.cover_collection`, never in the mapping.
 - `app.api` may use deadwax's Pydantic `Dossier` as a `response_model`, so the client gets full types through OpenAPI. It must not call deadwax.
 - `app.services` never imports deadwax; it depends on the `ReferenceLookup` Protocol. import-linter enforces this.
 - Persist the dossier as `Dossier.model_dump(mode="json")` with the deadwax version.

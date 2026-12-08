@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
-import { LINK_SERVICES, LookupInProgressError, ReviewNotFoundError } from '@/entities/review';
-import type { Review, ReviewRepository, ReviewSummary, TechPart } from '@/entities/review';
+import {
+  LINK_SERVICES,
+  LookupInProgressError,
+  PublishError,
+  ReviewNotFoundError,
+} from '@/entities/review';
+import type {
+  Publication,
+  Review,
+  ReviewRepository,
+  ReviewSummary,
+  TechPart,
+} from '@/entities/review';
+import { renderPostMock } from '@/shared/mocks';
+
+import { makeCover } from './cover';
 
 /** Tech part of a new review. */
 export function makeTech(overrides: Partial<TechPart> = {}): TechPart {
@@ -118,7 +132,94 @@ export function createFakeReviewRepository(seed: readonly Review[] = []): Review
         return replace({ ...review, lookup_status: 'pending', lookup_error: null });
       }),
     tagSuggestions: (id) => Promise.resolve().then(() => (find(id), [])),
+    // Covers of the fake have a public URL, so text posts pass.
+    render: (draft) =>
+      Promise.resolve(
+        renderPostMock(
+          draft.body,
+          draft.tech,
+          draft.post_mode,
+          draft.cover_id === null
+            ? null
+            : makeCover({ id: draft.cover_id, public_url: 'https://example.com/a.jpg' }),
+        ),
+      ),
+    publish: (id, { channelId, silent }) =>
+      Promise.resolve().then(() => {
+        const review = find(id);
+        if (review.status === 'published') {
+          throw new PublishError('conflict', 'The review is already published');
+        }
+        const at = tick();
+        return replace({
+          ...review,
+          status: 'published',
+          publication: makePublication({
+            channel_id: channelId,
+            mode: review.post_mode,
+            silent,
+            message_id: 7,
+            message_url: 'https://t.me/uyepress/7',
+            published_at: at,
+          }),
+        });
+      }),
+    schedule: (id, { channelId, silent, at }) =>
+      Promise.resolve().then(() =>
+        replace({
+          ...find(id),
+          status: 'scheduled',
+          publication: makePublication({ channel_id: channelId, silent, scheduled_at: at }),
+        }),
+      ),
+    unschedule: (id) =>
+      Promise.resolve().then(() => {
+        const review = find(id);
+        if (review.status !== 'scheduled' && review.status !== 'missed') {
+          throw new PublishError('conflict', 'The review is not scheduled');
+        }
+        return replace({ ...review, status: 'draft', publication: null });
+      }),
+    testSend: (id, channelId) =>
+      Promise.resolve().then(() => {
+        find(id);
+        return makePublication({
+          kind: 'test',
+          channel_id: channelId,
+          message_id: 8,
+          message_url: 'https://t.me/uyepress_test/8',
+          published_at: tick(),
+        });
+      }),
+    updatePost: (id) =>
+      Promise.resolve().then(() => {
+        const review = find(id);
+        if (review.status !== 'published' || review.publication === null) {
+          throw new PublishError('conflict', 'The review is not published');
+        }
+        return replace({ ...review, publication: { ...review.publication, edited_at: tick() } });
+      }),
   };
+}
+
+/** A channel publication with sensible defaults. */
+export function makePublication(overrides: Partial<Publication> = {}): Publication {
+  return {
+    id: 'publication-1',
+    kind: 'channel',
+    mode: 'caption',
+    channel_id: 'channel-1',
+    channel_title: 'Uye',
+    chat_id: '@uyepress',
+    silent: false,
+    message_id: null,
+    message_url: null,
+    scheduled_at: null,
+    published_at: null,
+    edited_at: null,
+    error: null,
+    ...overrides,
+  } as Publication;
 }
 
 const MISSING_ID = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
@@ -205,6 +306,36 @@ export function describeReviewRepositoryContract(
       );
       await expect(repository.remove(MISSING_ID)).rejects.toThrow(ReviewNotFoundError);
       await expect(repository.tagSuggestions(MISSING_ID)).rejects.toThrow(ReviewNotFoundError);
+    });
+
+    it('renders a draft with the tech part and its problems', async () => {
+      const post = await create().render({
+        body: {
+          type: 'doc',
+          content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Low 🎧' }] }],
+        },
+        tech: makeTech({ artist: 'Lustmord', title: 'Heresy', year: 1990 }),
+        post_mode: 'caption',
+        cover_id: null,
+      });
+
+      expect(post).toMatchObject({
+        text: 'Low 🎧\n\nLustmord\nHeresy, 1990',
+        length: 29,
+        limit: 1024,
+        entities: [{ type: 'code', offset: 8, length: 21 }],
+        problems: [{ code: 'no_cover' }],
+      });
+    });
+
+    it('refuses to unschedule a draft', async () => {
+      const repository = create();
+      const { id } = await repository.create({ artist: 'Lustmord', album: 'Heresy' });
+
+      await expect(repository.unschedule(id)).rejects.toMatchObject({
+        name: 'PublishError',
+        reason: 'conflict',
+      });
     });
   });
 }

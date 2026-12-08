@@ -6,6 +6,8 @@ from typing import Final, final
 import httpx
 from deadwax import (
     AlbumQuery,
+    Artwork,
+    ArtworkKind,
     CacheSettings,
     Deadwax,
     Dossier,
@@ -15,13 +17,17 @@ from deadwax import (
     Provenance,
     RecordIdentity,
     Request,
+    Scope,
     Tag,
 )
 
 from app.config import Settings
-from app.services.lookup import LinkCandidate, LookupResult, TagCandidate
+from app.services.lookup import CoverCandidate, LinkCandidate, LookupResult, TagCandidate
 
 DISTRIBUTION: Final[str] = "deadwax"
+
+# Artwork scopes that depict the album itself, not its artist or label.
+ALBUM_SCOPES: Final[frozenset[Scope]] = frozenset({Scope.RELEASE, Scope.RELEASE_GROUP})
 
 
 def lookup_config(settings: Settings) -> LookupConfig:
@@ -71,6 +77,25 @@ def link_candidate(link: Link) -> LinkCandidate:
     )
 
 
+def cover_candidates(artwork: Iterable[Artwork]) -> tuple[CoverCandidate, ...]:
+    """Map the album's front covers, keeping deadwax's order and dropping repeated URLs."""
+    candidates: dict[str, CoverCandidate] = {}
+    for item in artwork:
+        if item.kind is not ArtworkKind.FRONT or item.scope not in ALBUM_SCOPES:
+            continue
+        if item.url in candidates:
+            continue
+        names = dict.fromkeys(provenance.source for provenance in item.sources)
+        candidates[item.url] = CoverCandidate(
+            url=item.url,
+            width=item.width,
+            height=item.height,
+            source=", ".join(names) or "deadwax",
+            thumbnail_url=item.thumbnail_url,
+        )
+    return tuple(candidates.values())
+
+
 def to_lookup_result(dossier: Dossier, deadwax_version: str) -> LookupResult:
     """Map a dossier to the facts the tech part needs, keeping the whole dossier as JSON."""
     identity = dossier.identity
@@ -83,6 +108,7 @@ def to_lookup_result(dossier: Dossier, deadwax_version: str) -> LookupResult:
         # Tags of a radio episode or DJ set describe that context, not the album.
         tags=tuple(tag_candidate(tag) for tag in dossier.tags if tag.context_url is None),
         links=tuple(link_candidate(link) for link in dossier.links),
+        cover_candidates=cover_candidates(dossier.artwork),
         dossier_json=dossier.model_dump(mode="json"),
         deadwax_version=deadwax_version,
     )
@@ -92,14 +118,25 @@ def to_lookup_result(dossier: Dossier, deadwax_version: str) -> LookupResult:
 class DeadwaxLookup:
     """Reference lookups through one open deadwax client; implements `ReferenceLookup`."""
 
-    def __init__(self, client: Deadwax, *, include: Collection[str] | None = None) -> None:
+    def __init__(
+        self,
+        client: Deadwax,
+        *,
+        include: Collection[str] | None = None,
+        artwork_min_size: int | None = None,
+    ) -> None:
         self._client = client
+        self._artwork_min_size = artwork_min_size
         self._include = include
         self._version = version(DISTRIBUTION)
 
     async def lookup(self, artist: str, album: str) -> LookupResult:
         """Look the album up in the configured deadwax sources."""
-        request = Request(query=AlbumQuery(artist=artist, title=album))
+        # Unset facets mean every facet, artwork included.
+        request = Request(
+            query=AlbumQuery(artist=artist, title=album),
+            artwork_min_size=self._artwork_min_size,
+        )
         dossier = await self._client.lookup(request, include=self._include)
         return to_lookup_result(dossier, self._version)
 
@@ -113,4 +150,4 @@ async def open_deadwax_lookup(
 ) -> AsyncIterator[DeadwaxLookup]:
     """Open the deadwax client and its response cache for one application lifespan."""
     async with Deadwax(lookup_config(settings), transport=transport) as client:
-        yield DeadwaxLookup(client, include=include)
+        yield DeadwaxLookup(client, include=include, artwork_min_size=settings.covers.min_size)

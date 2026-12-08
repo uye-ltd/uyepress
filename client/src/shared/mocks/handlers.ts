@@ -2,6 +2,8 @@ import { http, HttpResponse } from 'msw';
 
 import { apiSchemas } from '@/shared/api';
 
+import { createPublishingDb, isFailure } from './publishing-db';
+import type { MockFailure, PublishingDb } from './publishing-db';
 import { createReviewsDb } from './reviews-db';
 import type { ReviewsDb } from './reviews-db';
 
@@ -13,6 +15,35 @@ function problem(status: number, title: string, detail?: unknown): Response {
     { status, headers: PROBLEM },
   );
 }
+
+function failureResponse({ status, type, detail, errors, retryAfter }: MockFailure): Response {
+  return HttpResponse.json(
+    {
+      type: type === undefined ? 'about:blank' : `urn:uyepress:problem:${type}`,
+      title: status === 404 ? 'Not Found' : 'Request failed',
+      status,
+      detail,
+      errors: errors ?? null,
+    },
+    {
+      status,
+      headers: {
+        ...PROBLEM,
+        ...(retryAfter === undefined ? {} : { 'Retry-After': String(retryAfter) }),
+      },
+    },
+  );
+}
+
+/** Answers a mock result as JSON, or its failure as a problem response. */
+function respond(result: object, status = 200): Response {
+  return isFailure(result)
+    ? failureResponse(result.failure)
+    : HttpResponse.json(result, { status });
+}
+
+const invalidBody = (): Response =>
+  problem(422, 'Unprocessable Content', 'Request validation failed');
 
 const notFound = (): Response => problem(404, 'Not Found', 'Review not found');
 
@@ -27,9 +58,16 @@ function coverImage(id: string): Response {
 }
 
 /** Handlers implementing the API contract from `openapi/openapi.json` on top of `db`. */
-export function createHandlers(db: ReviewsDb = createReviewsDb(), baseUrl = '') {
+export function createHandlers(
+  db: ReviewsDb = createReviewsDb(),
+  baseUrl = '',
+  publishing: PublishingDb = createPublishingDb(db),
+) {
   const reviews = `${baseUrl}/api/v1/reviews`;
+  const channels = `${baseUrl}/api/v1/channels`;
+  const json = (request: Request): Promise<unknown> => request.json().catch(() => null);
   return [
+    ...publishingHandlers(publishing, baseUrl, json),
     http.get(reviews, ({ request }) => {
       const params = new URL(request.url).searchParams;
       const status = apiSchemas.zReviewStatus.safeParse(params.get('status'));
@@ -108,7 +146,78 @@ export function createHandlers(db: ReviewsDb = createReviewsDb(), baseUrl = '') 
       db.hasCover(params.id) ? coverImage(params.id) : problem(404, 'Not Found', 'Cover not found'),
     ),
 
+    http.get(channels, () => HttpResponse.json(publishing.channels())),
+
+    http.post(channels, async ({ request }) => {
+      const body = apiSchemas.zCreateChannel.safeParse(await json(request));
+      return body.success ? respond(publishing.createChannel(body.data), 201) : invalidBody();
+    }),
+
+    http.patch<{ id: string }>(`${channels}/:id`, async ({ params, request }) => {
+      const body = apiSchemas.zUpdateChannel.safeParse(await json(request));
+      return body.success ? respond(publishing.updateChannel(params.id, body.data)) : invalidBody();
+    }),
+
+    http.delete<{ id: string }>(`${channels}/:id`, ({ params }) =>
+      publishing.removeChannel(params.id)
+        ? new HttpResponse(null, { status: 204 })
+        : problem(404, 'Not Found', `Channel ${params.id} was not found`),
+    ),
+
+    http.post<{ id: string }>(`${channels}/:id/check`, ({ params }) =>
+      respond(publishing.checkChannel(params.id)),
+    ),
+
     // Keep last: API routes without a mock answer like the backend does for unknown routes.
     http.all(`${baseUrl}/api/*`, () => problem(404, 'Not Found', 'No mock handler for this route')),
+  ];
+}
+
+function publishingHandlers(
+  publishing: PublishingDb,
+  baseUrl: string,
+  json: (request: Request) => Promise<unknown>,
+) {
+  const reviews = `${baseUrl}/api/v1/reviews`;
+  return [
+    http.post(`${baseUrl}/api/v1/render`, async ({ request }) => {
+      const body = apiSchemas.zRenderRequest.safeParse(await json(request));
+      return body.success ? respond(publishing.preview(body.data)) : invalidBody();
+    }),
+
+    http.get<{ id: string }>(`${reviews}/:id/render`, ({ params }) =>
+      respond(publishing.render(params.id)),
+    ),
+
+    http.post<{ id: string }>(`${reviews}/:id/publish`, async ({ params, request }) => {
+      const body = apiSchemas.zPublishRequest.safeParse(await json(request));
+      return body.success
+        ? respond(publishing.publish(params.id, body.data.channel_id, body.data.silent))
+        : invalidBody();
+    }),
+
+    http.post<{ id: string }>(`${reviews}/:id/schedule`, async ({ params, request }) => {
+      const body = apiSchemas.zScheduleRequest.safeParse(await json(request));
+      return body.success
+        ? respond(
+            publishing.schedule(params.id, body.data.channel_id, body.data.at, body.data.silent),
+          )
+        : invalidBody();
+    }),
+
+    http.delete<{ id: string }>(`${reviews}/:id/schedule`, ({ params }) =>
+      respond(publishing.unschedule(params.id)),
+    ),
+
+    http.post<{ id: string }>(`${reviews}/:id/test-send`, async ({ params, request }) => {
+      const body = apiSchemas.zTestSendRequest.safeParse(await json(request));
+      return body.success
+        ? respond(publishing.testSend(params.id, body.data.channel_id))
+        : invalidBody();
+    }),
+
+    http.post<{ id: string }>(`${reviews}/:id/update-post`, ({ params }) =>
+      respond(publishing.updatePost(params.id)),
+    ),
   ];
 }

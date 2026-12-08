@@ -3,9 +3,11 @@ import type { ReactNode } from 'react';
 
 import {
   isLookupActive,
+  PostLengthCounter,
   ReviewNotFoundError,
   reviewQueries,
   ReviewStatusBadge,
+  useRenderedPost,
   useReviewRepository,
 } from '@/entities/review';
 import type { PostMode, Review } from '@/entities/review';
@@ -14,6 +16,7 @@ import { DeleteReviewButton } from '@/features/delete-review';
 import { ReviewBodyEditor } from '@/features/edit-review-body';
 import { TechPartForm } from '@/features/edit-tech-part';
 import { CoverPicker } from '@/features/pick-cover';
+import { PublishControls } from '@/features/publish-review';
 import { RefreshLookupButton, useLookupSync } from '@/features/refresh-lookup';
 import { getErrorMessage } from '@/shared/api';
 import { ErrorState, SegmentedControl, Spinner } from '@/shared/ui';
@@ -76,6 +79,13 @@ function LoadedEditor({
     enabled: review.lookup_status === 'done',
   });
   useLookupSync(review.id, review.lookup_status);
+  const rendered = useRenderedPost({
+    body: draft.body,
+    tech: draft.tech,
+    post_mode: draft.postMode,
+    cover_id: review.cover_id,
+  });
+  const published = review.status === 'published';
 
   return (
     <article className={styles.root} aria-labelledby={`review-title-${review.id}`}>
@@ -87,10 +97,26 @@ function LoadedEditor({
           <ReviewStatusBadge status={review.status} />
         </div>
         <div className={styles.actions}>
+          {rendered.post !== undefined && (
+            <PostLengthCounter
+              length={rendered.post.length}
+              limit={rendered.post.limit}
+              stale={rendered.stale}
+            />
+          )}
           <SaveStatus status={draft.status} error={draft.error} onRetry={draft.retry} />
           <DeleteReviewButton review={review} onDeleted={onDeleted} />
         </div>
       </header>
+
+      <PublishControls
+        review={review}
+        post={rendered.stale || rendered.error !== null ? undefined : rendered.post}
+        hasPendingEdits={
+          draft.status === 'pending' || draft.status === 'saving' || draft.status === 'error'
+        }
+        saveDraft={draft.flush}
+      />
 
       <CoverPicker reviewId={review.id} selectedId={review.cover_id} />
 
@@ -100,6 +126,8 @@ function LoadedEditor({
           value={draft.postMode}
           options={POST_MODES}
           onValueChange={draft.setPostMode}
+          // Telegram cannot change a post's format once it is sent.
+          disabled={published}
         />
         <RefreshLookupButton review={review} />
       </div>

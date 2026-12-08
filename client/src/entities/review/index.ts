@@ -1,4 +1,19 @@
 export { createHttpReviewRepository } from './api/http-review-repository';
+export {
+  hasUnpublishedChanges,
+  lastSentAt,
+  type PostDraft,
+  type PostEntity,
+  type PostProblem,
+  type ProblemCode,
+  type Publication,
+  PublishError,
+  type PublishFailure,
+  type PublishInput,
+  type RenderedPost,
+  type ScheduleInput,
+} from './model/publication';
+export { describeProblem } from './model/problems';
 export { reviewKeys, reviewQueries } from './model/queries';
 export type { ReviewRepository } from './model/repository';
 export { ReviewRepositoryProvider, useReviewRepository } from './model/repository-context';
@@ -25,5 +40,7 @@ export {
   type TechField,
   type TechPart,
 } from './model/review';
+export { useRenderedPost } from './model/use-rendered-post';
+export { PostLengthCounter, type PostLengthCounterProps } from './ui/post-length-counter';
 export { ReviewListItem, type ReviewListItemProps } from './ui/review-list-item';
 export { ReviewStatusBadge } from './ui/review-status-badge';

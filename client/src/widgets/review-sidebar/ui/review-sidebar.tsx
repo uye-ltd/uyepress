@@ -12,10 +12,10 @@ import {
 import type { Review, ReviewStatus } from '@/entities/review';
 import { CreateReviewDialog } from '@/features/create-review';
 import { getErrorMessage } from '@/shared/api';
+import { useDebouncedValue } from '@/shared/lib/react';
 import { ErrorState, SelectField, Spinner, TextField } from '@/shared/ui';
 
 import { moveFocusInList } from '../lib/list-navigation';
-import { useDebouncedValue } from '../lib/use-debounced-value';
 
 import styles from './review-sidebar.module.css';
 

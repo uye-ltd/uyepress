@@ -6,6 +6,7 @@ from typing import final
 
 from app.config import Settings
 from app.infra.clock import SystemClock
+from app.infra.cover_downloader import open_cover_downloader
 from app.infra.covers import FileCoverStore
 from app.infra.db import Database
 from app.infra.deadwax import open_deadwax_lookup
@@ -14,6 +15,7 @@ from app.infra.repositories import SqlReviewUnitOfWork
 from app.infra.scheduler import Scheduler
 from app.infra.telegram import open_telegram
 from app.services.channels import ChannelService
+from app.services.cover_collection import CoverCollector, CoverPolicy
 from app.services.lookup import ReferenceLookup
 from app.services.publishing import PublishingService
 from app.services.reviews import ReviewService
@@ -62,12 +64,24 @@ async def open_container(
 
         clock = SystemClock()
         covers = FileCoverStore(settings.covers_dir)
+        downloader = await stack.enter_async_context(open_cover_downloader())
+        collector = CoverCollector(
+            unit_of_work=unit_of_work,
+            covers=covers,
+            downloader=downloader,
+            clock=clock,
+            policy=CoverPolicy(
+                max_candidates=settings.covers.max_candidates,
+                min_size=settings.covers.min_size,
+            ),
+        )
         reviews = ReviewService(
             unit_of_work=unit_of_work,
             lookup=lookup,
             jobs=jobs,
             covers=covers,
             clock=clock,
+            collector=collector,
         )
         jobs.bind(reviews.run_lookup)
         await reviews.recover_lookups()

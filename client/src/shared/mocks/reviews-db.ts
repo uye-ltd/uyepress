@@ -37,6 +37,9 @@ export interface ReviewsDb {
   covers(id: string): Cover[] | undefined;
   addCover(id: string, upload: { width: number; height: number }): Cover | undefined;
   hasCover(coverId: string): boolean;
+  findCover(coverId: string): Cover | undefined;
+  /** Stores a review changed elsewhere, such as by publishing; keeps `updated_at` as given. */
+  replace(review: Review): void;
   reset(): void;
 }
 
@@ -350,6 +353,21 @@ export function createReviewsDb({
     },
     hasCover: (coverId) =>
       [...reviews.values()].some((stored) => stored.covers.some((cover) => cover.id === coverId)),
+    findCover: (coverId) => {
+      for (const stored of reviews.values()) {
+        const cover = stored.covers.find((candidate) => candidate.id === coverId);
+        if (cover !== undefined) {
+          return cover;
+        }
+      }
+      return undefined;
+    },
+    replace: (review) => {
+      const stored = reviews.get(review.id);
+      if (stored !== undefined) {
+        stored.review = review;
+      }
+    },
     reset: load,
   };
 }

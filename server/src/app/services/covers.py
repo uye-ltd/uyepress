@@ -86,9 +86,14 @@ class CoverStore(Protocol):
         ...
 
 
+@final
+class CoverDownloadError(Exception):
+    """A cover candidate could not be downloaded."""
+
+
 class CoverDownloader(Protocol):
     """Fetch cover candidates offered by the reference lookup."""
 
     async def fetch(self, url: str) -> bytes:
-        """Download an image."""
+        """Download an image, or raise `CoverDownloadError`."""
         ...
