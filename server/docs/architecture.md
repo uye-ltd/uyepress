@@ -1,6 +1,6 @@
 # Architecture and layer boundaries
 
-The service exposes `/live`, `/ready`, and, when the client is built into `app/frontend/`, the client with its `/config.js`. Persistence is a local SQLite file in `data_dir` (`app/infra/db.py`, models in `app/infra/models.py`, Alembic revisions in `app/infra/migrations/`). The `/api/v1` routes manage reviews, their deadwax dossiers, tech parts, and covers; the [reviews feature guide](agents/features/reviews.md) describes the rules.
+The service exposes `/live`, `/ready`, and, when the client is built into `app/frontend/`, the client with its `/config.js`. Persistence is a local SQLite file in `data_dir` (`app/infra/db.py`, models in `app/infra/models.py`, Alembic revisions in `app/infra/migrations/`). The `/api/v1` routes manage reviews, their deadwax dossiers, tech parts, and covers ([reviews feature guide](agents/features/reviews.md)), and render, schedule, and publish posts to Telegram channels ([publishing feature guide](agents/features/publishing.md)).
 
 ## Layers
 
@@ -25,7 +25,7 @@ Business dependencies follow **HTTP → services ← infrastructure**. Services 
 
 Import-linter checks these boundaries with `uv run poe lint-imports`; contracts are in `pyproject.toml`. Each package with several modules has an exhaustive `layers` contract, so a new module must be added to it; packages installed only transitively cannot be imported directly.
 
-`app.config.Settings` holds defaults in code and reads `UYEPRESS_*` values from `.env` and the process environment. `create_app()` loads a fresh settings instance unless one is supplied explicitly. During lifespan, `open_container()` (`app/container.py`) opens the `Database`, the deadwax client (unless `create_app(reference_lookup=...)` supplies a replacement, as tests do), and the `JobRunner`, builds the `ReviewService`, recovers interrupted lookups, and yields an `AppContainer` as lifespan state, which Starlette copies into each `request.state`. HTTP providers resolve that container from the current `Request`, so two application instances have separate resources. Lifespan closes resources on shutdown, including after a failed startup. FastAPI `dependency_overrides` remain available to tests and are never changed by startup code.
+`app.config.Settings` holds defaults in code and reads `UYEPRESS_*` values from `.env` and the process environment. `create_app()` loads a fresh settings instance unless one is supplied explicitly. During lifespan, `open_container()` (`app/container.py`) opens the `Database`, the deadwax client (unless `create_app(reference_lookup=...)` supplies a replacement, as tests do), the `JobRunner`, and the Telegram bot when a token is set (or `create_app(telegram_gateway=...)`), builds the `ReviewService`, `ChannelService`, and `PublishingService`, recovers interrupted lookups and scheduled sends, starts the `Scheduler`, and yields an `AppContainer` as lifespan state, which Starlette copies into each `request.state`. HTTP providers resolve that container from the current `Request`, so two application instances have separate resources. Lifespan closes resources on shutdown, including after a failed startup. FastAPI `dependency_overrides` remain available to tests and are never changed by startup code.
 
 ## A request through the layers
 
@@ -45,8 +45,14 @@ Use cases raise service errors; `app/api/errors.py` renders them as RFC 9457 `ap
 | `ConflictError` | `ServiceError` | 409 |
 | `InvalidInputError` | `ServiceError` | 422 |
 | `InvalidImageError` | `InvalidInputError` | 422 |
+| `PublishBlockedError` | `InvalidInputError` | 422, with the render problems in `errors` |
+| `ChannelAccessError` | `ConflictError` | 409 |
+| `UnavailableError` | `ServiceError` | 503 |
+| `TelegramNotConfiguredError` | `UnavailableError` | 503 |
+| `TelegramError` | `ServiceError` | 502 (`TelegramRequestError`, `TelegramUnavailableError`) |
+| `TelegramRateLimitError` | `TelegramError` | 429, with `Retry-After` |
 
-Request validation failures return 422, other HTTP exceptions keep their status, and unhandled exceptions return 500; a missing or unavailable backend returns 503. Add a `ServiceError` subclass and one `ERROR_STATUS` entry in `app/api/errors.py` for each new kind of expected failure; subclasses inherit the status of the nearest mapped base class.
+A service error with a `problem_type` renders the problem `type` `urn:uyepress:problem:<problem_type>`; others render `about:blank`. Request validation failures return 422, other HTTP exceptions keep their status, and unhandled exceptions return 500; a missing or unavailable backend returns 503. Add a `ServiceError` subclass and one `ERROR_STATUS` entry in `app/api/errors.py` for each new kind of expected failure; subclasses inherit the status of the nearest mapped base class.
 
 ## Adding a feature
 
@@ -63,7 +69,7 @@ Tasks created during a request inherit its context, including the structlog `req
 task = asyncio.create_task(worker(), context=contextvars.Context())
 ```
 
-`app/infra/jobs.py` runs reference lookups this way: `JobRunner` implements the `JobQueue` port, runs at most `lookup.max_concurrent_jobs` jobs at a time, logs a failed job without stopping the others, and cancels and awaits its tasks on shutdown.
+`app/infra/scheduler.py` runs the scheduled-publication loop this way, and `app/infra/jobs.py` runs reference lookups: `JobRunner` implements the `JobQueue` port, runs at most `lookup.max_concurrent_jobs` jobs at a time, logs a failed job without stopping the others, and cancels and awaits its tasks on shutdown.
 
 ## Resource and transaction ownership
 
@@ -76,9 +82,9 @@ task = asyncio.create_task(worker(), context=contextvars.Context())
 | `reviews` | `id`, `artist_query`, `album_query`, `status` (`draft`, `scheduled`, `published`, `missed`), `post_mode` (`caption`, `text`), `body` (ProseMirror JSON), `tech` and `tech_auto` (edited and dossier-derived tech part, JSON), `cover_id` → `covers` (`SET NULL`), `lookup_status` (`pending`, `running`, `done`, `failed`), `lookup_error`, `created_at`, `updated_at` |
 | `dossiers` | `review_id` (primary key) → `reviews` (`CASCADE`), `payload` (deadwax dossier JSON), `deadwax_version`, `tag_suggestions` (ranked hashtags, JSON), `generated_at` |
 | `covers` | `id`, `review_id` → `reviews` (`CASCADE`), `origin` (`upload`, `deadwax`), `source`, `public_url`, `path`, `thumbnail_path`, `width`, `height`, `position`, `created_at` |
-| `channels` | `id`, `title`, `chat_id`, `is_test`, `position`, `created_at` |
-| `publications` | `id`, `review_id` → `reviews` (`CASCADE`), `channel_id` → `channels` (`SET NULL`), `kind` (`channel`, `test`), `mode`, `message_id`, `silent`, `scheduled_at`, `published_at`, `edited_at`, `error`, `created_at` |
+| `channels` | `id`, `title`, `chat_id` (numeric or `@username`), `is_test`, `position`, `created_at` |
+| `publications` | `id`, `review_id` → `reviews` (`CASCADE`), `channel_id` → `channels` (`SET NULL`), `kind` (`channel`, `test`), `mode`, `message_id`, `silent`, `cover_id` (cover sent), `scheduled_at`, `claimed_at` (scheduler send started), `published_at`, `edited_at`, `error`, `created_at` |
 
 IDs are UUID4 strings; timestamps are UTC. Cover file paths are relative to `covers/` in `data_dir`.
 - A use case decides which operations form one transaction; the concrete unit of work performs the commit or rollback and rolls back any still-active transaction on exit. Do not commit inside each CRUD method.
-- The application must start without credentials or external services; once publishing exists, a missing Telegram token makes its endpoints answer 503 instead of blocking startup.
+- The application must start without credentials or external services; a missing Telegram token makes publishing endpoints answer 503 instead of blocking startup.

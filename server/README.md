@@ -23,6 +23,16 @@ All routes are under `/api/v1`; errors are RFC 9457 `application/problem+json`.
 | `POST /reviews/{id}/tech/reset` `{field}` | Restore one tech field to its dossier value; 409 before a lookup. |
 | `GET`, `POST /reviews/{id}/covers` | List covers, or upload one (multipart `file`, 201); invalid images answer 422. |
 | `GET /covers/{id}/image`, `/thumbnail` | The normalized JPEG and its 320 px thumbnail, cached as immutable. |
+| `POST /render` `{body, tech, post_mode, cover_id}` | Render an unsaved post: Telegram text, entities, UTF-16 length, limit, and problems. |
+| `GET /reviews/{id}/render` | Render the stored review the same way. |
+| `POST /reviews/{id}/publish` `{channel_id, silent}` | Publish now (also from `scheduled` or `missed`); 422 lists blocking problems, 409 if already published. |
+| `POST /reviews/{id}/update-post` | Edit the published message to match the review; 409 if the post mode changed. |
+| `POST /reviews/{id}/test-send` `{channel_id}` | Send a test copy in any status; the review stays unchanged. |
+| `POST`, `DELETE /reviews/{id}/schedule` `{channel_id, at, silent}` | Schedule (or move, or reschedule a missed one) at a future aware time; cancel back to a draft. |
+| `GET`, `POST /channels`; `PATCH`, `DELETE /channels/{id}` | Manage target channels (`title`, `chat_id`, `is_test`, `position`). |
+| `POST /channels/{id}/check` | Ask Telegram whether the bot can post there: `{ok, title, username, chat_type, problems}`. |
+
+Sending endpoints answer 503 without a bot token, 502 when Telegram rejects a request or is unreachable, 409 when the bot lost access to the chat, and 429 with `Retry-After` under flood control. Problem `type`s of these errors are `urn:uyepress:problem:<name>`.
 
 `uv run poe openapi` writes the schema to `../client/openapi/openapi.json` (`python -m app.openapi <path>`); the client generates its typed API from it.
 
@@ -36,11 +46,18 @@ Every credential is optional: the server starts without any. Set them in the unt
 
 ### Telegram bot token (`UYEPRESS_TELEGRAM__BOT_TOKEN`)
 
-Without it, publishing endpoints answer 503.
+Without it, publishing and channel checks answer 503; everything else works.
 
 1. In Telegram, open [@BotFather](https://t.me/BotFather) and send `/newbot`; choose a name and a username ending in `bot`.
-2. Copy the token BotFather replies with (`123456789:AA...`) into `UYEPRESS_TELEGRAM__BOT_TOKEN`.
-3. Add the bot to each target channel as an administrator allowed to post and edit messages.
+2. Copy the token BotFather replies with (`123456789:AA...`) into `UYEPRESS_TELEGRAM__BOT_TOKEN`. To rotate a leaked token, send `/revoke` to BotFather and update the variable.
+3. Add the bot to each target channel as an administrator with the "Post messages" right ("Edit messages of others" is not needed: a bot edits its own posts). In a group, a plain member that may send messages is enough.
+4. Register the channel in the app with its `chat_id`:
+   - a public channel: its `@username`, for example `@uyepress`;
+   - a private channel or supergroup: the numeric ID `-100…`. To find it, forward a post from the channel to [@userinfobot](https://t.me/userinfobot) (or open the channel in Telegram Web, where the URL ends with `#-100…`);
+   - a private chat with you (for test sends): your numeric user ID from @userinfobot, after you send `/start` to the bot.
+5. Press "Check" for the channel (`POST /api/v1/channels/{id}/check`); it reports whether the bot can post.
+
+`UYEPRESS_TELEGRAM__API_BASE_URL` points the bot at another Bot API server (a local `telegram-bot-api`); leave it unset for the official one.
 
 ### deadwax sources
 

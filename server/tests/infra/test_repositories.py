@@ -14,6 +14,7 @@ from app.infra.repositories import (
 )
 from app.services.covers import Cover
 from app.services.lookup import StoredDossier, TagSuggestion
+from app.services.publications import Channel, Publication
 from app.services.reviews import Review
 from app.services.techpart import LINK_SERVICES, LinkSlot, TechPart, initial_tech
 from tests.fakes import START
@@ -210,3 +211,122 @@ def test_suggestion_json_tolerates_partial_data() -> None:
         1.0,
         0,
     )
+
+
+def make_channel(channel_id: str, position: int = 0) -> Channel:
+    return Channel(
+        id=channel_id,
+        title=channel_id.title(),
+        chat_id="@uyepress",
+        is_test=False,
+        position=position,
+        created_at=START,
+    )
+
+
+def make_publication(publication_id: str, **changes: object) -> Publication:
+    publication = Publication(
+        id=publication_id,
+        review_id="r1",
+        channel_id="ch",
+        kind="channel",
+        mode="caption",
+        silent=True,
+        created_at=START,
+    )
+    return replace(publication, **changes)  # type: ignore[arg-type]
+
+
+async def test_channels_round_trip(database: Database) -> None:
+    async with unit(database) as uow:
+        await uow.channels.add(make_channel("b", 1))
+        await uow.channels.add(make_channel("a", 0))
+        await uow.channels.save(replace(make_channel("b", 1), title="Renamed", is_test=True))
+        await uow.commit()
+
+    async with unit(database) as uow:
+        listed = await uow.channels.list_all()
+        assert [item.id for item in listed] == ["a", "b"]
+        assert await uow.channels.get("b") == replace(
+            make_channel("b", 1), title="Renamed", is_test=True
+        )
+        assert await uow.channels.get("missing") is None
+        assert await uow.channels.delete("a")
+        assert not await uow.channels.delete("a")
+        with pytest.raises(LookupError):
+            await uow.channels.save(make_channel("missing"))
+
+
+async def test_publications_round_trip_with_review(database: Database) -> None:
+    sent = make_publication(
+        "p1",
+        message_id=7,
+        cover_id="c1",
+        scheduled_at=START,
+        claimed_at=START,
+        published_at=START,
+        edited_at=START + timedelta(minutes=1),
+        error=None,
+    )
+    async with unit(database) as uow:
+        await uow.reviews.add(make_review("r1", status="published"))
+        await uow.channels.add(make_channel("ch"))
+        await uow.publications.add(sent)
+        await uow.publications.add(
+            make_publication("t1", kind="test", created_at=START + timedelta(hours=1))
+        )
+        await uow.commit()
+
+    async with unit(database) as uow:
+        review = await uow.reviews.get("r1")
+        assert review is not None
+        assert review.publication == replace(sent, channel_title="Ch", chat_id="@uyepress")
+        assert review.publication.message_url == "https://t.me/uyepress/7"
+        await uow.channels.delete("ch")
+        await uow.commit()
+
+    async with unit(database) as uow:
+        current = await uow.publications.current("r1")
+        assert current is not None
+        assert (current.channel_id, current.channel_title, current.message_url) == (
+            None,
+            None,
+            None,
+        )
+        await uow.publications.delete("p1")
+        await uow.publications.delete("p1")
+        assert await uow.publications.current("r1") is None
+        with pytest.raises(LookupError):
+            await uow.publications.save(sent)
+
+
+async def test_due_claim_and_interrupted(database: Database) -> None:
+    async with unit(database) as uow:
+        await uow.channels.add(make_channel("ch"))
+        await uow.reviews.add(make_review("r1", status="scheduled"))
+        await uow.reviews.add(make_review("r2", status="scheduled"))
+        await uow.reviews.add(make_review("r3", status="draft"))
+        await uow.publications.add(
+            make_publication("p1", scheduled_at=START + timedelta(minutes=1))
+        )
+        await uow.publications.add(make_publication("p2", review_id="r2", scheduled_at=START))
+        await uow.publications.add(make_publication("p3", review_id="r3", scheduled_at=START))
+        await uow.commit()
+
+    async with unit(database) as uow:
+        due = await uow.publications.due(START + timedelta(minutes=1))
+        assert [item.id for item in due] == ["p2", "p1"]
+        assert [item.id for item in await uow.publications.due(START)] == ["p2"]
+        assert await uow.publications.claim("p2", START)
+        assert not await uow.publications.claim("p2", START)
+        await uow.commit()
+
+    async with unit(database) as uow:
+        assert [item.id for item in await uow.publications.due(START)] == []
+        [interrupted] = await uow.publications.interrupted()
+        assert (interrupted.id, interrupted.claimed_at) == ("p2", START)
+        await uow.publications.save(replace(interrupted, error="Missed"))
+        await uow.commit()
+
+    async with unit(database) as uow:
+        assert await uow.publications.interrupted() == []

@@ -1,11 +1,21 @@
 from datetime import datetime
-from typing import Self
+from typing import Final, Self
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, computed_field, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    computed_field,
+    model_validator,
+)
 
-from app.services import covers, lookup, reviews, techpart
+from app.services import channels, covers, lookup, publications, render, reviews, techpart
 from app.services.covers import CoverOrigin
-from app.services.reviews import LookupStatus, PostMode, ReviewStatus
+from app.services.publications import PublicationKind
+from app.services.render import EntityType, PostMode, ProblemCode
+from app.services.reviews import LookupStatus, ReviewStatus
 from app.services.techpart import LinkService, TechField
 
 
@@ -51,8 +61,30 @@ class TechPart(Schema):
         )
 
 
+class Publication(Schema):
+    """A send of a review: its channel post (scheduled, sent, or missed) or a test."""
+
+    id: str
+    kind: PublicationKind
+    channel_id: str | None = Field(description="None once the channel is deleted")
+    channel_title: str | None
+    message_id: int | None
+    message_url: str | None = Field(description="t.me link for @username and -100… chats")
+    mode: PostMode
+    silent: bool
+    scheduled_at: datetime | None
+    published_at: datetime | None
+    edited_at: datetime | None
+    error: str | None = Field(description="Why a scheduled post was missed")
+
+    @classmethod
+    def of(cls, publication: publications.Publication) -> Self:
+        """Build from the service type."""
+        return cls.model_validate(publication)
+
+
 class Review(Schema):
-    """A review with its tech part and lookup state."""
+    """A review with its tech part, lookup state, and channel publication."""
 
     id: str
     artist_query: str
@@ -67,6 +99,9 @@ class Review(Schema):
     lookup_error: str | None
     created_at: datetime
     updated_at: datetime
+    publication: Publication | None = Field(
+        description="Channel post of the review: scheduled, published, or missed",
+    )
 
     @classmethod
     def of(cls, review: reviews.Review) -> Self:
@@ -170,3 +205,138 @@ class Cover(Schema):
     def of(cls, cover: covers.Cover) -> Self:
         """Build from the service type."""
         return cls.model_validate(cover)
+
+
+class PostEntity(Schema):
+    """A Telegram message entity; offset and length count UTF-16 code units."""
+
+    type: EntityType
+    offset: int
+    length: int
+    url: str | None = None
+
+
+class PostProblem(Schema):
+    """A reason the post cannot be sent as it is."""
+
+    code: ProblemCode
+    message: str
+
+
+class RenderedPost(Schema):
+    """Post text and entities exactly as they are sent to Telegram."""
+
+    text: str
+    entities: list[PostEntity]
+    length: int = Field(description="UTF-16 code units of the text")
+    limit: int = Field(description="1024 for a caption, 4096 for a text message")
+    mode: PostMode
+    problems: list[PostProblem]
+
+    @classmethod
+    def of(cls, post: render.RenderedPost) -> Self:
+        """Build from the service type."""
+        return cls.model_validate(post)
+
+
+class RenderRequest(BaseModel):
+    """An unsaved body and tech part to render."""
+
+    body: dict[str, JsonValue] | None = Field(description="ProseMirror document")
+    tech: TechPart
+    post_mode: PostMode
+    cover_id: str | None = None
+
+
+class PublishRequest(BaseModel):
+    """Channel to publish to now."""
+
+    channel_id: str
+    silent: bool = Field(default=False, description="Send without a notification sound")
+
+
+class ScheduleRequest(BaseModel):
+    """Channel and time of a scheduled publication."""
+
+    channel_id: str
+    at: AwareDatetime = Field(description="Future time with a time zone")
+    silent: bool = Field(default=False, description="Send without a notification sound")
+
+
+class TestSendRequest(BaseModel):
+    """Channel or chat to send a test post to."""
+
+    channel_id: str
+
+
+class Channel(Schema):
+    """A Telegram channel or chat posts are published to."""
+
+    id: str
+    title: str
+    chat_id: str
+    is_test: bool
+    position: int
+    created_at: datetime
+
+    @classmethod
+    def of(cls, channel: publications.Channel) -> Self:
+        """Build from the service type."""
+        return cls.model_validate(channel)
+
+
+CHAT_ID_DESCRIPTION: Final[str] = "Numeric chat ID such as -1001234567890, or a public @username"
+
+
+class CreateChannel(BaseModel):
+    """A new channel; it goes last unless a position is given."""
+
+    title: str = Field(min_length=1, max_length=255)
+    chat_id: str = Field(min_length=1, max_length=64, description=CHAT_ID_DESCRIPTION)
+    is_test: bool = False
+    position: int | None = None
+
+
+class UpdateChannel(BaseModel):
+    """Partial update of a channel; omitted fields stay unchanged."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=255)
+    chat_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=64,
+        description=CHAT_ID_DESCRIPTION,
+    )
+    is_test: bool | None = None
+    position: int | None = None
+
+    def to_service(self) -> channels.ChannelChanges:
+        """Convert the fields that were sent; null means unchanged."""
+        return channels.ChannelChanges(
+            title=self.title if self.title is not None else reviews.UNSET,
+            chat_id=self.chat_id if self.chat_id is not None else reviews.UNSET,
+            is_test=self.is_test if self.is_test is not None else reviews.UNSET,
+            position=self.position if self.position is not None else reviews.UNSET,
+        )
+
+
+class ChannelProblem(Schema):
+    """A reason the bot cannot post to a channel."""
+
+    code: str
+    message: str
+
+
+class ChannelCheck(Schema):
+    """Whether the bot can post to a channel, with what Telegram reports about it."""
+
+    ok: bool
+    title: str | None
+    username: str | None
+    chat_type: str | None
+    problems: list[ChannelProblem]
+
+    @classmethod
+    def of(cls, check: channels.ChannelCheck) -> Self:
+        """Build from the service type."""
+        return cls.model_validate(check)

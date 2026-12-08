@@ -101,7 +101,7 @@ def test_status_for_error_resolves_subclasses() -> None:
 
 
 def test_documented_problem_statuses_have_handlers(app: FastAPI) -> None:
-    handled = {404, 409, 422, 500, 503}
+    handled = {404, 409, 422, 429, 500, 502, 503}
     for path, item in app.openapi()["paths"].items():
         for operation in item.values():
             statuses = {int(status) for status in operation["responses"] if status.isdigit()}

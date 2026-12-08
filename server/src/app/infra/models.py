@@ -228,7 +228,15 @@ class Publication(Base):
     mode: Mapped[str] = mapped_column(status_enum("post_mode", POST_MODES))
     message_id: Mapped[int | None] = mapped_column(Integer)
     silent: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    # Cover sent with the message; an update replaces the photo when the review's cover differs.
+    cover_id: Mapped[str | None] = mapped_column(String(36))
+
     scheduled_at: Mapped[datetime | None] = mapped_column(UTCDateTime, index=True)
+
+    # Set by the scheduler before it sends, so a scheduled post is never sent twice.
+    claimed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
     published_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     edited_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     error: Mapped[str | None] = mapped_column(Text)

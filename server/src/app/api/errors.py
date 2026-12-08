@@ -8,8 +8,25 @@ from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException
 from starlette.responses import Response
 
-from app.core.problems import PROBLEM_MEDIA_TYPE, Problem, problem_response
-from app.services.errors import ConflictError, InvalidInputError, NotFoundError, ServiceError
+from app.core.problems import (
+    PROBLEM_MEDIA_TYPE,
+    Problem,
+    current_request_id,
+    problem_response,
+    render_problem,
+)
+from app.services.errors import (
+    ConflictError,
+    InvalidInputError,
+    NotFoundError,
+    ServiceError,
+    UnavailableError,
+)
+from app.services.publishing import PublishBlockedError
+from app.services.telegram import TelegramError, TelegramRateLimitError
+
+# Prefix of the problem types of service errors, followed by `ServiceError.problem_type`.
+PROBLEM_TYPE_PREFIX: Final[str] = "urn:uyepress:problem:"
 
 
 def problem_responses(*statuses: int) -> dict[int | str, dict[str, Any]]:
@@ -52,6 +69,9 @@ ERROR_STATUS: Final[Mapping[type[ServiceError], int]] = {
     NotFoundError: 404,
     ConflictError: 409,
     InvalidInputError: 422,
+    UnavailableError: 503,
+    TelegramError: 502,
+    TelegramRateLimitError: 429,
 }
 
 
@@ -67,7 +87,23 @@ async def service_error(request: Request, exc: Exception) -> Response:
     """Render a service error as a problem response."""
     if not isinstance(exc, ServiceError):
         raise TypeError("Expected ServiceError")
-    return problem_response(status_for_error(exc), detail=str(exc), instance=request.url.path)
+    errors = None
+    if isinstance(exc, PublishBlockedError):
+        errors = [{"code": problem.code, "message": problem.message} for problem in exc.problems]
+    headers = None
+    if isinstance(exc, TelegramRateLimitError):
+        headers = {"Retry-After": str(exc.retry_after)}
+    status = status_for_error(exc)
+    problem = Problem(
+        type=f"{PROBLEM_TYPE_PREFIX}{exc.problem_type}" if exc.problem_type else "about:blank",
+        title=HTTPStatus(status).phrase,
+        status=status,
+        detail=str(exc),
+        instance=request.url.path,
+        request_id=current_request_id(),
+        errors=errors,
+    )
+    return render_problem(problem, headers)
 
 
 def register_error_handlers(application: FastAPI) -> None:

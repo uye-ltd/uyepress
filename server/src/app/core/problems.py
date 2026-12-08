@@ -30,18 +30,28 @@ def problem_response(
     headers: Mapping[str, str] | None = None,
 ) -> JSONResponse:
     """Build a problem response that carries the current request ID."""
-    request_id = structlog.contextvars.get_contextvars().get("request_id")
     problem = Problem(
         title=HTTPStatus(status).phrase,
         status=status,
         detail=detail,
         instance=instance,
-        request_id=request_id,
+        request_id=current_request_id(),
         errors=errors,
     )
+    return render_problem(problem, headers)
+
+
+def current_request_id() -> str | None:
+    """Return the request ID bound to the current context."""
+    request_id = structlog.contextvars.get_contextvars().get("request_id")
+    return request_id if isinstance(request_id, str) else None
+
+
+def render_problem(problem: Problem, headers: Mapping[str, str] | None = None) -> JSONResponse:
+    """Render problem details as an `application/problem+json` response."""
     return JSONResponse(
         problem.model_dump(mode="json", exclude_none=True),
-        status_code=status,
+        status_code=problem.status,
         headers=headers,
         media_type=PROBLEM_MEDIA_TYPE,
     )

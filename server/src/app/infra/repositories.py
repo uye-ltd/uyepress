@@ -1,20 +1,25 @@
 from collections.abc import Mapping
+from datetime import datetime
 from types import TracebackType
 from typing import TYPE_CHECKING, Final, Self, cast, final
 
-from sqlalchemy import select
+from sqlalchemy import CursorResult, Select, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import selectinload
 
 from app.infra import models
 from app.infra.db import SqlUnitOfWork
 from app.services.covers import Cover, CoverOrigin
 from app.services.lookup import StoredDossier, TagSuggestion
-from app.services.reviews import LookupStatus, PostMode, Review, ReviewStatus, ReviewSummary
+from app.services.publications import Channel, Publication, PublicationKind
+from app.services.render import PostMode
+from app.services.reviews import LookupStatus, Review, ReviewStatus, ReviewSummary
 from app.services.techpart import LINK_SERVICES, LinkService, LinkSlot, TechPart
 
 if TYPE_CHECKING:
     from app.services.covers import CoverRepository
     from app.services.lookup import DossierRepository
+    from app.services.publications import ChannelRepository, PublicationRepository
     from app.services.reviews import ReviewRepository
 
 SERVICES: Final[Mapping[str, LinkService]] = {service: service for service in LINK_SERVICES}
@@ -61,7 +66,7 @@ def tech_to_json(tech: TechPart) -> dict[str, object]:
     }
 
 
-def review_from_row(row: models.Review) -> Review:
+def review_from_row(row: models.Review, publication: Publication | None = None) -> Review:
     """Map a review row to the service type."""
     return Review(
         id=row.id,
@@ -77,6 +82,7 @@ def review_from_row(row: models.Review) -> Review:
         lookup_error=row.lookup_error,
         created_at=row.created_at,
         updated_at=row.updated_at,
+        publication=publication,
     )
 
 
@@ -151,9 +157,11 @@ class SqlReviewRepository:
         await self._session.flush()
 
     async def get(self, review_id: str) -> Review | None:
-        """Find a review by ID."""
+        """Find a review by ID, with its channel publication."""
         row = await self._session.get(models.Review, review_id)
-        return review_from_row(row) if row is not None else None
+        if row is None:
+            return None
+        return review_from_row(row, await SqlPublicationRepository(self._session).current(row.id))
 
     async def save(self, review: Review) -> None:
         """Overwrite a stored review with these values."""
@@ -276,9 +284,201 @@ class SqlCoverRepository:
         return [cover_from_row(row) for row in (await self._session.scalars(statement)).all()]
 
 
+def channel_from_row(row: models.Channel) -> Channel:
+    """Map a channel row to the service type."""
+    return Channel(
+        id=row.id,
+        title=row.title,
+        chat_id=row.chat_id,
+        is_test=row.is_test,
+        position=row.position,
+        created_at=row.created_at,
+    )
+
+
+def publication_from_row(row: models.Publication) -> Publication:
+    """Map a publication row, with the title and chat ID of its channel, to the service type."""
+    return Publication(
+        id=row.id,
+        review_id=row.review_id,
+        channel_id=row.channel_id,
+        kind=cast("PublicationKind", row.kind),
+        mode=cast("PostMode", row.mode),
+        silent=row.silent,
+        created_at=row.created_at,
+        message_id=row.message_id,
+        cover_id=row.cover_id,
+        scheduled_at=row.scheduled_at,
+        claimed_at=row.claimed_at,
+        published_at=row.published_at,
+        edited_at=row.edited_at,
+        error=row.error,
+        channel_title=row.channel.title if row.channel is not None else None,
+        chat_id=row.channel.chat_id if row.channel is not None else None,
+    )
+
+
+def write_publication(row: models.Publication, publication: Publication) -> None:
+    """Copy service publication values onto a row."""
+    row.review_id = publication.review_id
+    row.channel_id = publication.channel_id
+    row.kind = publication.kind
+    row.mode = publication.mode
+    row.silent = publication.silent
+    row.created_at = publication.created_at
+    row.message_id = publication.message_id
+    row.cover_id = publication.cover_id
+    row.scheduled_at = publication.scheduled_at
+    row.claimed_at = publication.claimed_at
+    row.published_at = publication.published_at
+    row.edited_at = publication.edited_at
+    row.error = publication.error
+
+
+@final
+class SqlChannelRepository:
+    """Channels in SQLite; implements `ChannelRepository`."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def list_all(self) -> list[Channel]:
+        """List channels by position."""
+        statement = select(models.Channel).order_by(
+            models.Channel.position,
+            models.Channel.created_at,
+        )
+        return [channel_from_row(row) for row in (await self._session.scalars(statement)).all()]
+
+    async def get(self, channel_id: str) -> Channel | None:
+        """Find a channel by ID."""
+        row = await self._session.get(models.Channel, channel_id)
+        return channel_from_row(row) if row is not None else None
+
+    async def add(self, channel: Channel) -> None:
+        """Stage a new channel."""
+        row = models.Channel(id=channel.id)
+        self._write(row, channel)
+        self._session.add(row)
+        await self._session.flush()
+
+    async def save(self, channel: Channel) -> None:
+        """Overwrite a stored channel."""
+        row = await self._session.get(models.Channel, channel.id)
+        if row is None:
+            raise LookupError(f"Channel {channel.id} does not exist")
+        self._write(row, channel)
+        await self._session.flush()
+
+    async def delete(self, channel_id: str) -> bool:
+        """Delete a channel, keeping its publications; report whether it existed."""
+        row = await self._session.get(models.Channel, channel_id)
+        if row is None:
+            return False
+        await self._session.delete(row)
+        await self._session.flush()
+        return True
+
+    @staticmethod
+    def _write(row: models.Channel, channel: Channel) -> None:
+        row.title = channel.title
+        row.chat_id = channel.chat_id
+        row.is_test = channel.is_test
+        row.position = channel.position
+        row.created_at = channel.created_at
+
+
+@final
+class SqlPublicationRepository:
+    """Publications in SQLite; implements `PublicationRepository`."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def add(self, publication: Publication) -> None:
+        """Stage a new publication."""
+        row = models.Publication(id=publication.id)
+        write_publication(row, publication)
+        self._session.add(row)
+        await self._session.flush()
+
+    async def save(self, publication: Publication) -> None:
+        """Overwrite a stored publication."""
+        row = await self._session.get(models.Publication, publication.id)
+        if row is None:
+            raise LookupError(f"Publication {publication.id} does not exist")
+        write_publication(row, publication)
+        await self._session.flush()
+
+    async def delete(self, publication_id: str) -> None:
+        """Delete a publication."""
+        row = await self._session.get(models.Publication, publication_id)
+        if row is not None:
+            await self._session.delete(row)
+            await self._session.flush()
+
+    async def current(self, review_id: str) -> Publication | None:
+        """Return the channel publication of a review, the latest if there are several."""
+        statement = (
+            select(models.Publication)
+            .options(selectinload(models.Publication.channel))
+            .where(models.Publication.review_id == review_id, models.Publication.kind == "channel")
+            .order_by(models.Publication.created_at.desc(), models.Publication.id)
+            .limit(1)
+        )
+        row = (await self._session.scalars(statement)).first()
+        return publication_from_row(row) if row is not None else None
+
+    async def due(self, now: datetime) -> list[Publication]:
+        """List unclaimed channel publications of scheduled reviews due by now, oldest first."""
+        statement = (
+            self._pending()
+            .where(
+                models.Publication.scheduled_at <= now,
+                models.Publication.claimed_at.is_(None),
+            )
+            .order_by(models.Publication.scheduled_at, models.Publication.id)
+        )
+        return [publication_from_row(row) for row in (await self._session.scalars(statement)).all()]
+
+    async def claim(self, publication_id: str, now: datetime) -> bool:
+        """Mark an unclaimed publication as being sent; report whether this call claimed it."""
+        statement = (
+            update(models.Publication)
+            .where(
+                models.Publication.id == publication_id,
+                models.Publication.claimed_at.is_(None),
+                models.Publication.published_at.is_(None),
+            )
+            .values(claimed_at=now)
+            .execution_options(synchronize_session=False)
+        )
+        result = cast("CursorResult[object]", await self._session.execute(statement))
+        return result.rowcount == 1
+
+    async def interrupted(self) -> list[Publication]:
+        """List claimed channel publications of scheduled reviews that never finished."""
+        statement = self._pending().where(models.Publication.claimed_at.is_not(None))
+        return [publication_from_row(row) for row in (await self._session.scalars(statement)).all()]
+
+    @staticmethod
+    def _pending() -> Select[models.Publication]:
+        return (
+            select(models.Publication)
+            .options(selectinload(models.Publication.channel))
+            .join(models.Review, models.Review.id == models.Publication.review_id)
+            .where(
+                models.Review.status == "scheduled",
+                models.Publication.kind == "channel",
+                models.Publication.published_at.is_(None),
+                models.Publication.error.is_(None),
+            )
+        )
+
+
 @final
 class SqlReviewUnitOfWork:
-    """One SQLite transaction over reviews, dossiers, and covers; implements `ReviewUnitOfWork`."""
+    """One SQLite transaction over reviews and their records; implements `ReviewUnitOfWork`."""
 
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._unit = SqlUnitOfWork(sessions)
@@ -297,6 +497,16 @@ class SqlReviewUnitOfWork:
     def covers(self) -> CoverRepository:
         """Covers of this transaction."""
         return SqlCoverRepository(self._unit.session)
+
+    @property
+    def channels(self) -> ChannelRepository:
+        """Channels of this transaction."""
+        return SqlChannelRepository(self._unit.session)
+
+    @property
+    def publications(self) -> PublicationRepository:
+        """Publications of this transaction."""
+        return SqlPublicationRepository(self._unit.session)
 
     async def __aenter__(self) -> Self:
         await self._unit.__aenter__()

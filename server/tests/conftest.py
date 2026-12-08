@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
-from tests.fakes import FakeLookup
+from tests.fakes import FakeLookup, FakeTelegramGateway
 
 
 @pytest.fixture(autouse=True)
@@ -53,9 +53,25 @@ def lookup() -> FakeLookup:
 
 
 @pytest.fixture
-def app(settings: Settings, tmp_path: Path, lookup: FakeLookup) -> FastAPI:
-    """Create an application from the test settings, without a built client or deadwax."""
-    return create_app(settings, frontend_dir=tmp_path / "no-frontend", reference_lookup=lookup)
+def telegram() -> FakeTelegramGateway:
+    """Provide the Telegram gateway of the test application in place of the bot."""
+    return FakeTelegramGateway()
+
+
+@pytest.fixture
+def app(
+    settings: Settings,
+    tmp_path: Path,
+    lookup: FakeLookup,
+    telegram: FakeTelegramGateway,
+) -> FastAPI:
+    """Create an application from the test settings, without a built client, deadwax, or bot."""
+    return create_app(
+        settings,
+        frontend_dir=tmp_path / "no-frontend",
+        reference_lookup=lookup,
+        telegram_gateway=telegram,
+    )
 
 
 @pytest.fixture

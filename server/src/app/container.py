@@ -1,6 +1,7 @@
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import final
 
 from app.config import Settings
@@ -10,8 +11,13 @@ from app.infra.db import Database
 from app.infra.deadwax import open_deadwax_lookup
 from app.infra.jobs import JobRunner
 from app.infra.repositories import SqlReviewUnitOfWork
+from app.infra.scheduler import Scheduler
+from app.infra.telegram import open_telegram
+from app.services.channels import ChannelService
 from app.services.lookup import ReferenceLookup
+from app.services.publishing import PublishingService
 from app.services.reviews import ReviewService
+from app.services.telegram import TelegramGateway
 
 
 @final
@@ -23,6 +29,9 @@ class AppContainer:
     database: Database
     jobs: JobRunner
     reviews: ReviewService
+    channels: ChannelService
+    publishing: PublishingService
+    scheduler: Scheduler
 
 
 @asynccontextmanager
@@ -30,8 +39,9 @@ async def open_container(
     settings: Settings,
     *,
     reference_lookup: ReferenceLookup | None = None,
+    telegram_gateway: TelegramGateway | None = None,
 ) -> AsyncIterator[AppContainer]:
-    """Open the database, deadwax client, and job runner, and close them in reverse order."""
+    """Open the database, deadwax, job runner, bot, and scheduler; close them in reverse order."""
     async with AsyncExitStack() as stack:
         database = Database(settings.database_path)
         stack.push_async_callback(database.close)
@@ -43,14 +53,44 @@ async def open_container(
 
         jobs = JobRunner(limit=settings.lookup.max_concurrent_jobs)
         stack.push_async_callback(jobs.aclose)
+        gateway = telegram_gateway
+        if gateway is None:
+            gateway = await stack.enter_async_context(open_telegram(settings.telegram))
+
+        def unit_of_work() -> SqlReviewUnitOfWork:
+            return SqlReviewUnitOfWork(database.sessions)
+
+        clock = SystemClock()
+        covers = FileCoverStore(settings.covers_dir)
         reviews = ReviewService(
-            unit_of_work=lambda: SqlReviewUnitOfWork(database.sessions),
+            unit_of_work=unit_of_work,
             lookup=lookup,
             jobs=jobs,
-            covers=FileCoverStore(settings.covers_dir),
-            clock=SystemClock(),
+            covers=covers,
+            clock=clock,
         )
         jobs.bind(reviews.run_lookup)
         await reviews.recover_lookups()
 
-        yield AppContainer(settings=settings, database=database, jobs=jobs, reviews=reviews)
+        channels = ChannelService(unit_of_work=unit_of_work, gateway=gateway, clock=clock)
+        publishing = PublishingService(
+            unit_of_work=unit_of_work,
+            gateway=gateway,
+            covers=covers,
+            clock=clock,
+            missed_grace=timedelta(minutes=settings.scheduler.missed_grace_minutes),
+        )
+        await publishing.recover_publications()
+        scheduler = Scheduler(publishing.run_due, interval=settings.scheduler.interval_seconds)
+        stack.push_async_callback(scheduler.aclose)
+        scheduler.start()
+
+        yield AppContainer(
+            settings=settings,
+            database=database,
+            jobs=jobs,
+            reviews=reviews,
+            channels=channels,
+            publishing=publishing,
+            scheduler=scheduler,
+        )

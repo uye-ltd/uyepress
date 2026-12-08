@@ -24,6 +24,7 @@ from app.container import AppContainer, open_container
 from app.core.logging import configure_logging
 from app.core.middleware import RequestMiddleware
 from app.services.lookup import ReferenceLookup
+from app.services.telegram import TelegramGateway
 
 DISTRIBUTION: Final[str] = "uyepress"
 
@@ -91,8 +92,9 @@ def create_app(
     frontend_dir: Path = FRONTEND,
     *,
     reference_lookup: ReferenceLookup | None = None,
+    telegram_gateway: TelegramGateway | None = None,
 ) -> FastAPI:
-    """Build an application with isolated settings and lifecycle; tests may replace deadwax."""
+    """Build an application with isolated settings and lifecycle; tests may replace adapters."""
     config = settings if settings is not None else load_settings()
     docs = config.resolved_docs_enabled
 
@@ -100,7 +102,11 @@ def create_app(
     async def lifespan(_: FastAPI) -> AsyncIterator[State]:
         configure_logging(config.log_level, config.resolved_log_format)
         try:
-            async with open_container(config, reference_lookup=reference_lookup) as container:
+            async with open_container(
+                config,
+                reference_lookup=reference_lookup,
+                telegram_gateway=telegram_gateway,
+            ) as container:
                 structlog.get_logger().info("application_started", environment=config.environment)
                 yield {"container": container}
         finally:

@@ -81,5 +81,6 @@ config    src/app/config/        Pydantic Settings and environment loading
 | ORM models, `src/app/infra/migrations/`, Alembic | [Migrations guide](docs/agents/migrations.md) |
 | Working in `tests/` | [Test guide](docs/agents/tests.md) |
 | Reviews, reference lookups, tech parts, covers | [Reviews feature guide](docs/agents/features/reviews.md) |
+| Rendering, channels, publishing, scheduler, Telegram | [Publishing feature guide](docs/agents/features/publishing.md) and [Telegram](../docs/agents/telegram.md) |
 | Working in `docs/` or Markdown docs | [Docs guide](docs/agents/docs.md) |
 | Dependencies, `pyproject.toml`, `uv.lock` | [Dependency guide](docs/agents/pyproject.md) |

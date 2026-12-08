@@ -1,6 +1,7 @@
 import asyncio
 import copy
-from dataclasses import dataclass, field
+from collections.abc import Sequence
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import TracebackType
@@ -8,7 +9,10 @@ from typing import Final, Self
 
 from app.services.covers import Cover, InvalidImageError, StoredImage
 from app.services.lookup import LinkCandidate, LookupResult, StoredDossier, TagCandidate
+from app.services.publications import Channel, Publication
+from app.services.render import Entity
 from app.services.reviews import LookupStatus, Review, ReviewStatus, ReviewSummary
+from app.services.telegram import ChatAccess
 
 START: Final[datetime] = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
 
@@ -105,6 +109,8 @@ class Tables:
     reviews: dict[str, Review] = field(default_factory=dict)
     dossiers: dict[str, StoredDossier] = field(default_factory=dict)
     covers: dict[str, Cover] = field(default_factory=dict)
+    channels: dict[str, Channel] = field(default_factory=dict)
+    publications: dict[str, Publication] = field(default_factory=dict)
 
 
 class MemoryReviews:
@@ -115,17 +121,25 @@ class MemoryReviews:
         self.tables.reviews[review.id] = review
 
     async def get(self, review_id: str) -> Review | None:
-        return self.tables.reviews.get(review_id)
+        review = self.tables.reviews.get(review_id)
+        if review is None:
+            return None
+        return replace(review, publication=current_publication(self.tables, review_id))
 
     async def save(self, review: Review) -> None:
         if review.id not in self.tables.reviews:
             raise LookupError(review.id)
-        self.tables.reviews[review.id] = review
+        self.tables.reviews[review.id] = replace(review, publication=None)
 
     async def delete(self, review_id: str) -> bool:
         if self.tables.reviews.pop(review_id, None) is None:
             return False
         self.tables.dossiers.pop(review_id, None)
+        self.tables.publications = {
+            key: item
+            for key, item in self.tables.publications.items()
+            if item.review_id != review_id
+        }
         self.tables.covers = {
             key: cover for key, cover in self.tables.covers.items() if cover.review_id != review_id
         }
@@ -177,6 +191,96 @@ class MemoryCovers:
         return sorted(covers, key=lambda cover: cover.position)
 
 
+def with_channel(tables: Tables, publication: Publication) -> Publication:
+    channel = tables.channels.get(publication.channel_id or "")
+    return replace(
+        publication,
+        channel_id=channel.id if channel else None,
+        channel_title=channel.title if channel else None,
+        chat_id=channel.chat_id if channel else None,
+    )
+
+
+def current_publication(tables: Tables, review_id: str) -> Publication | None:
+    items = [
+        item
+        for item in tables.publications.values()
+        if item.review_id == review_id and item.kind == "channel"
+    ]
+    if not items:
+        return None
+    return with_channel(tables, max(items, key=lambda item: item.created_at))
+
+
+class MemoryChannels:
+    def __init__(self, tables: Tables) -> None:
+        self.tables = tables
+
+    async def list_all(self) -> list[Channel]:
+        return sorted(self.tables.channels.values(), key=lambda c: (c.position, c.created_at))
+
+    async def get(self, channel_id: str) -> Channel | None:
+        return self.tables.channels.get(channel_id)
+
+    async def add(self, channel: Channel) -> None:
+        self.tables.channels[channel.id] = channel
+
+    async def save(self, channel: Channel) -> None:
+        if channel.id not in self.tables.channels:
+            raise LookupError(channel.id)
+        self.tables.channels[channel.id] = channel
+
+    async def delete(self, channel_id: str) -> bool:
+        return self.tables.channels.pop(channel_id, None) is not None
+
+
+class MemoryPublications:
+    def __init__(self, tables: Tables) -> None:
+        self.tables = tables
+
+    async def add(self, publication: Publication) -> None:
+        self.tables.publications[publication.id] = publication
+
+    async def save(self, publication: Publication) -> None:
+        if publication.id not in self.tables.publications:
+            raise LookupError(publication.id)
+        self.tables.publications[publication.id] = publication
+
+    async def delete(self, publication_id: str) -> None:
+        self.tables.publications.pop(publication_id, None)
+
+    async def current(self, review_id: str) -> Publication | None:
+        return current_publication(self.tables, review_id)
+
+    def _pending(self) -> list[Publication]:
+        return [
+            with_channel(self.tables, item)
+            for item in self.tables.publications.values()
+            if item.kind == "channel"
+            and item.published_at is None
+            and item.error is None
+            and self.tables.reviews[item.review_id].status == "scheduled"
+        ]
+
+    async def due(self, now: datetime) -> list[Publication]:
+        items = [
+            item
+            for item in self._pending()
+            if item.claimed_at is None and item.scheduled_at and item.scheduled_at <= now
+        ]
+        return sorted(items, key=lambda item: item.scheduled_at or now)
+
+    async def claim(self, publication_id: str, now: datetime) -> bool:
+        item = self.tables.publications[publication_id]
+        if item.claimed_at is not None or item.published_at is not None:
+            return False
+        self.tables.publications[publication_id] = replace(item, claimed_at=now)
+        return True
+
+    async def interrupted(self) -> list[Publication]:
+        return [item for item in self._pending() if item.claimed_at is not None]
+
+
 @dataclass
 class MemoryDatabase:
     """Committed tables shared by every unit of work."""
@@ -207,11 +311,21 @@ class MemoryUnitOfWork:
     def covers(self) -> MemoryCovers:
         return MemoryCovers(self.staged)
 
+    @property
+    def channels(self) -> MemoryChannels:
+        return MemoryChannels(self.staged)
+
+    @property
+    def publications(self) -> MemoryPublications:
+        return MemoryPublications(self.staged)
+
     async def __aenter__(self) -> Self:
         self.staged = copy.copy(self.database.tables)
         self.staged.reviews = dict(self.database.tables.reviews)
         self.staged.dossiers = dict(self.database.tables.dossiers)
         self.staged.covers = dict(self.database.tables.covers)
+        self.staged.channels = dict(self.database.tables.channels)
+        self.staged.publications = dict(self.database.tables.publications)
         return self
 
     async def __aexit__(
@@ -229,3 +343,115 @@ class MemoryUnitOfWork:
 
     async def rollback(self) -> None:
         await self.__aenter__()
+
+
+@dataclass
+class FakeTelegramGateway:
+    """A `TelegramGateway` recording calls; `error` is raised by the next call."""
+
+    calls: list[tuple[str, dict[str, object]]] = field(default_factory=list)
+    error: Exception | None = None
+    access: ChatAccess = field(
+        default_factory=lambda: ChatAccess(
+            title="Uye",
+            username="uye",
+            type="channel",
+            status="administrator",
+            can_post=True,
+        ),
+    )
+    next_message_id: int = 100
+
+    def _record(self, name: str, **arguments: object) -> int:
+        self.calls.append((name, arguments))
+        if self.error is not None:
+            error, self.error = self.error, None
+            raise error
+        self.next_message_id += 1
+        return self.next_message_id
+
+    async def send_photo(
+        self,
+        chat_id: str,
+        photo: Path,
+        caption: str,
+        entities: Sequence[Entity],
+        *,
+        silent: bool,
+    ) -> int:
+        return self._record(
+            "send_photo",
+            chat_id=chat_id,
+            photo=photo,
+            text=caption,
+            entities=entities,
+            silent=silent,
+        )
+
+    async def send_text(
+        self,
+        chat_id: str,
+        text: str,
+        entities: Sequence[Entity],
+        *,
+        preview_url: str | None,
+        silent: bool,
+    ) -> int:
+        return self._record(
+            "send_text",
+            chat_id=chat_id,
+            text=text,
+            entities=entities,
+            preview_url=preview_url,
+            silent=silent,
+        )
+
+    async def edit_caption(
+        self,
+        chat_id: str,
+        message_id: int,
+        caption: str,
+        entities: Sequence[Entity],
+    ) -> None:
+        self._record("edit_caption", chat_id=chat_id, message_id=message_id, text=caption)
+
+    async def edit_photo(
+        self,
+        chat_id: str,
+        message_id: int,
+        photo: Path,
+        caption: str,
+        entities: Sequence[Entity],
+    ) -> None:
+        self._record(
+            "edit_photo",
+            chat_id=chat_id,
+            message_id=message_id,
+            photo=photo,
+            text=caption,
+        )
+
+    async def edit_text(
+        self,
+        chat_id: str,
+        message_id: int,
+        text: str,
+        entities: Sequence[Entity],
+        *,
+        preview_url: str | None,
+    ) -> None:
+        self._record(
+            "edit_text",
+            chat_id=chat_id,
+            message_id=message_id,
+            text=text,
+            preview_url=preview_url,
+        )
+
+    async def check_chat(self, chat_id: str) -> ChatAccess:
+        self._record("check_chat", chat_id=chat_id)
+        return self.access
+
+    @property
+    def names(self) -> list[str]:
+        return [name for name, _ in self.calls]

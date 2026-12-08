@@ -6,6 +6,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Final, Literal, Protocol, final
 
+from app.services.body import parse_body
 from app.services.covers import Cover, CoverRepository, CoverStore
 from app.services.errors import ConflictError, InvalidInputError, NotFoundError
 from app.services.lookup import (
@@ -15,6 +16,8 @@ from app.services.lookup import (
     StoredDossier,
     TagSuggestion,
 )
+from app.services.publications import ChannelRepository, Publication, PublicationRepository
+from app.services.render import PostMode
 from app.services.techpart import (
     TechField,
     TechPart,
@@ -28,7 +31,6 @@ from app.services.techpart import (
 from app.services.unit_of_work import UnitOfWork
 
 type ReviewStatus = Literal["draft", "scheduled", "published", "missed"]
-type PostMode = Literal["caption", "text"]
 type LookupStatus = Literal["pending", "running", "done", "failed"]
 
 # Longest file name kept as the source of an uploaded cover.
@@ -70,6 +72,9 @@ class Review:
     lookup_error: str | None
     created_at: datetime
     updated_at: datetime
+
+    # Channel publication, read along with the review; saving a review leaves it unchanged.
+    publication: Publication | None = None
 
 
 @final
@@ -141,6 +146,16 @@ class ReviewUnitOfWork(UnitOfWork, Protocol):
     @property
     def covers(self) -> CoverRepository:
         """Covers of this transaction."""
+        ...
+
+    @property
+    def channels(self) -> ChannelRepository:
+        """Channels of this transaction."""
+        ...
+
+    @property
+    def publications(self) -> PublicationRepository:
+        """Publications of this transaction."""
         ...
 
 
@@ -253,6 +268,7 @@ class ReviewService:
             review = await self._require(uow, review_id)
             updates: dict[str, object] = {}
             if not isinstance(changes.body, Unset):
+                parse_body(changes.body)
                 updates["body"] = changes.body
             if not isinstance(changes.tech, Unset):
                 updates["tech"] = normalize_tech(changes.tech)

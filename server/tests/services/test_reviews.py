@@ -413,3 +413,13 @@ async def test_cover_file(world: World) -> None:
         await world.service.cover_file("bare", thumbnail=True)
     with pytest.raises(CoverNotFoundError):
         await world.service.cover_file("missing")
+
+
+async def test_update_rejects_an_invalid_body(world: World) -> None:
+    review = await world.service.create("A", "B")
+    body: dict[str, object] = {"type": "doc", "content": [{"type": "heading"}]}
+
+    with pytest.raises(InvalidInputError, match="Invalid body"):
+        await world.service.update(review.id, ReviewChanges(body=body))
+
+    assert world.stored(review.id).body is None

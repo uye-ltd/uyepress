@@ -27,11 +27,11 @@ open http://127.0.0.1:8011/
 
 ## Credentials
 
-TODO: Telegram bot token and deadwax API keys in `server/.env` (see [Telegram](docs/agents/telegram.md)).
+Set the Telegram bot token and optional deadwax API keys in `server/.env`; the [server README](server/README.md#credentials) has step-by-step instructions. The app starts without them; publishing then answers 503.
 
 ## Channels
 
-TODO: add the bot as a channel administrator and register the channel's `chat_id`.
+Add the bot to each channel as an administrator with the "Post messages" right, then register the channel with its `@username` or numeric `-100…` chat ID and press "Check". See [Credentials](server/README.md#credentials).
 
 ## License
 
