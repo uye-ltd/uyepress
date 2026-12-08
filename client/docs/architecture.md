@@ -80,7 +80,7 @@ Do not copy server data into Zustand. Invalidate query keys after a mutation (`<
 
 `createApiClient()` in `shared/api` adds an `X-Request-ID` header to every request. It throws error responses as `ApiError`, which carries RFC 9457 problem details, and failed `fetch` calls as `NetworkError`. Response validation errors are rethrown unchanged. `getErrorMessage()` turns any of them into text for the user; never render `error.message` directly.
 
-The contract comes from the uyepress FastAPI server: reviews, dossiers, tag suggestions, tech-field reset, and covers under `/api/v1`, plus `/live` and `/ready`. MSW handlers in `shared/mocks` implement the contract; any other `/api/*` request gets a `404` problem response.
+The contract comes from the uyepress FastAPI server: reviews, dossiers, tag suggestions, tech-field reset, covers, rendering, publishing, and channel settings under `/api/v1`, plus `/live` and `/ready`. MSW handlers in `shared/mocks` implement the contract; any other `/api/*` request gets a `404` problem response.
 
 ## Review workspace
 
@@ -93,13 +93,15 @@ The contract comes from the uyepress FastAPI server: reviews, dossiers, tag sugg
 | `features/pick-cover`, `refresh-lookup`, `autosave-review`   | Cover gallery and upload; lookup retry and `useLookupSync`; background saving of drafts                                     |
 | `widgets/review-sidebar`, `review-editor`, `reference-panel` | Review list with search and filter; the editor column; the dossier in tabs                                                  |
 
-Layout: `app/layouts/workspace-layout.tsx` is a pathless route around `/` and `/reviews/$reviewId`. It keeps the sidebar and `ReviewDraftProvider` mounted while reviews switch. `pages/review` renders the editor and a side panel whose tabs come from `sideTabs` (Reference now; the post preview is the next tab there).
+Layout: `app/layouts/workspace-layout.tsx` is a pathless route around `/`, `/reviews/$reviewId`, and `/settings`. It keeps the sidebar and `ReviewDraftProvider` mounted while reviews switch. `pages/review` renders the editor and a side panel with Preview and Reference tabs. Preview is selected by default and the editor header keeps the counter visible.
 
 Body contract: the server accepts `doc` → `paragraph | blockquote(paragraph+)`, inline `text` and `hardBreak`, and marks `bold`, `italic`, `underline`, `strike`, `code`, `spoiler`, `link` (`attrs.href` only). `createBodyExtensions()` limits the schema to it and `toReviewBody()` strips editor-only attributes. Shortcuts follow Telegram: ⌘B, ⌘I, ⌘U, ⌘⇧X strike, ⌘⇧P (or ⌘⇧S) spoiler, ⌘E monospace, ⌘K link, ⌘⇧B quote.
 
 Autosave: `useDraftStore` (Zustand) keeps a local draft of each opened review's body, tech part, and post mode for the session. `createDraftSaver()` debounces `PATCH` requests by 800 ms, sends one request per review at a time with only the changed fields, and keeps edits made during a request for the next one. It saves at once when another review opens, when the workspace unmounts, and as `keepalive` requests when the page is hidden or closed. A draft takes server data only when nothing is pending and the server's `updated_at` is newer; the body editor remounts only if the body itself changed. The tech part is read-only while a lookup runs, because the lookup rewrites unedited fields. Cover selection and upload are immediate mutations.
 
 Lookup: review queries poll every 1.5 s while `lookup_status` is `pending` or `running`; `useLookupSync` refreshes the dossier, covers, and tag suggestions when it finishes. The MSW mocks simulate the lookup (`createReviewsDb({ lookupDelayMs })`), fail it for artists named "fail", and seed two reviews when `APP_ENABLE_MOCKS=true`.
+
+Publishing: `useRenderedPost` debounces the current draft and shares the server render between the preview and header counter. Publishing actions require a current render with no blocking problems and flush draft edits before sending. `entities/channel` owns the channel port. `features/manage-channels` edits and checks channels from Settings, and `features/publish-review` handles publish, schedule, test send, and update.
 
 ## Errors and logging
 

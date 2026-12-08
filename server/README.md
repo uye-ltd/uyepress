@@ -40,6 +40,8 @@ Sending endpoints answer 503 without a bot token, 502 when Telegram rejects a re
 
 Optional `UYEPRESS_*` environment variables and an untracked `.env` configure the server; `.env.example` lists each one. Nested settings use `__`. `app.config.Settings` holds the defaults, and `create_app()` loads it once per application.
 
+After a reference lookup, the cover gallery offers up to `UYEPRESS_COVERS__MAX_CANDIDATES` covers (default 6). Downloads favor different sources. The server uses `UYEPRESS_COVERS__MIN_SIZE` (default 1000 px) when requesting and ranking covers, and preserves the author’s selection.
+
 ## Credentials
 
 Every credential is optional: the server starts without any. Set them in the untracked `server/.env` (see `.env.example`) and restart the server.
@@ -51,7 +53,7 @@ Without it, publishing and channel checks answer 503; everything else works.
 1. In Telegram, open [@BotFather](https://t.me/BotFather) and send `/newbot`; choose a name and a username ending in `bot`.
 2. Copy the token BotFather replies with (`123456789:AA...`) into `UYEPRESS_TELEGRAM__BOT_TOKEN`. To rotate a leaked token, send `/revoke` to BotFather and update the variable.
 3. Add the bot to each target channel as an administrator with the "Post messages" right ("Edit messages of others" is not needed: a bot edits its own posts). In a group, a plain member that may send messages is enough.
-4. Register the channel in the app with its `chat_id`:
+4. Register the channel in **Settings** with its `chat_id`:
    - a public channel: its `@username`, for example `@uyepress`;
    - a private channel or supergroup: the numeric ID `-100…`. To find it, forward a post from the channel to [@userinfobot](https://t.me/userinfobot) (or open the channel in Telegram Web, where the URL ends with `#-100…`);
    - a private chat with you (for test sends): your numeric user ID from @userinfobot, after you send `/start` to the bot.
