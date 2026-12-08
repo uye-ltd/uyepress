@@ -8,6 +8,24 @@ Install development dependencies with `uv sync --all-groups`. Run `uv run poe se
 
 Data lives in `UYEPRESS_DATA_DIR` (default `~/Library/Application Support/Uyepress/`): the SQLite database `uyepress.db`, `covers/`, and the deadwax cache `deadwax-cache.sqlite`. Startup creates the directory and applies pending Alembic migrations; `uv run poe migrate` applies them without starting the server.
 
+## API
+
+All routes are under `/api/v1`; errors are RFC 9457 `application/problem+json`.
+
+| Route | Purpose |
+| --- | --- |
+| `POST /reviews` `{artist, album}` | Create a draft (201) and queue its deadwax lookup. |
+| `GET /reviews?status=&q=` | List reviews, newest change first; `q` matches every word against artist and album. |
+| `GET`, `PATCH`, `DELETE /reviews/{id}` | Read, partially update (`body`, `tech`, `post_mode`, `cover_id`), or delete a review with its covers. |
+| `POST /reviews/{id}/lookup` | Queue the lookup again (202); 409 while one is queued or running. |
+| `GET /reviews/{id}/dossier` | The deadwax `Dossier`; 404 until a lookup has completed. |
+| `GET /reviews/{id}/tag-suggestions` | Ranked genre hashtags of the dossier. |
+| `POST /reviews/{id}/tech/reset` `{field}` | Restore one tech field to its dossier value; 409 before a lookup. |
+| `GET`, `POST /reviews/{id}/covers` | List covers, or upload one (multipart `file`, 201); invalid images answer 422. |
+| `GET /covers/{id}/image`, `/thumbnail` | The normalized JPEG and its 320 px thumbnail, cached as immutable. |
+
+`uv run poe openapi` writes the schema to `../client/openapi/openapi.json` (`python -m app.openapi <path>`); the client generates its typed API from it.
+
 ## Configuration
 
 Optional `UYEPRESS_*` environment variables and an untracked `.env` configure the server; `.env.example` lists each one. Nested settings use `__`. `app.config.Settings` holds the defaults, and `create_app()` loads it once per application.
@@ -41,8 +59,8 @@ Packages are layered; a layer imports only layers below it: `main` → `api` →
 | --- | --- |
 | `api` | `/live`, `/ready`, the versioned `/api/v1` router, RFC 9457 error handlers, and dependency wiring. |
 | `container` | `AppContainer`: resources owned by one application lifespan. |
-| `infra` | SQLite engine, unit of work, ORM models, Alembic migrations, and adapters for service ports. |
-| `services` | Use cases, transport-independent types, errors, and ports. |
+| `infra` | SQLite engine, unit of work, ORM models, Alembic migrations, repositories, the deadwax lookup, cover files, and the background job runner. |
+| `services` | Review use cases, the tech part rules, transport-independent types, errors, and ports. |
 | `core` | structlog logging, request-ID middleware, and problem details. |
 | `config` | Pydantic Settings. |
 
@@ -57,6 +75,7 @@ uv run poe test-fast    # tests without coverage
 uv run poe fmt          # rewrite formatting
 uv run poe audit        # pip-audit over the lockfile
 uv run poe migrate      # alembic upgrade head on the data_dir database
+uv run poe openapi      # write the OpenAPI schema for the client
 ```
 
 Tests run in parallel and random order with sockets blocked; reproduce an order-dependent failure with `uv run pytest -n 0 -p randomly --randomly-seed=<seed>`.

@@ -20,10 +20,10 @@ from app.api.errors import register_error_handlers
 from app.api.health import router as health_router
 from app.api.v1 import router as v1_router
 from app.config import Settings, load_frontend_config, load_settings
-from app.container import AppContainer
+from app.container import AppContainer, open_container
 from app.core.logging import configure_logging
 from app.core.middleware import RequestMiddleware
-from app.infra.db import Database
+from app.services.lookup import ReferenceLookup
 
 DISTRIBUTION: Final[str] = "uyepress"
 
@@ -86,21 +86,24 @@ def mount_frontend(application: FastAPI, directory: Path) -> None:
     application.mount("/", FrontendFiles(directory=directory, html=True), name="frontend")
 
 
-def create_app(settings: Settings | None = None, frontend_dir: Path = FRONTEND) -> FastAPI:
-    """Build an application with isolated settings and lifecycle."""
+def create_app(
+    settings: Settings | None = None,
+    frontend_dir: Path = FRONTEND,
+    *,
+    reference_lookup: ReferenceLookup | None = None,
+) -> FastAPI:
+    """Build an application with isolated settings and lifecycle; tests may replace deadwax."""
     config = settings if settings is not None else load_settings()
     docs = config.resolved_docs_enabled
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[State]:
         configure_logging(config.log_level, config.resolved_log_format)
-        database = Database(config.database_path)
         try:
-            await database.open()
-            structlog.get_logger().info("application_started", environment=config.environment)
-            yield {"container": AppContainer(settings=config, database=database)}
+            async with open_container(config, reference_lookup=reference_lookup) as container:
+                structlog.get_logger().info("application_started", environment=config.environment)
+                yield {"container": container}
         finally:
-            await database.close()
             structlog.get_logger().info("application_stopped")
 
     application = FastAPI(

@@ -76,11 +76,11 @@ Do not copy server data into Zustand. Invalidate query keys after a mutation (`<
 
 ## API client
 
-`openapi/openapi.json` is the contract. `pnpm api:generate` runs `@hey-api/openapi-ts` into `src/shared/api/generated/`, producing types, an SDK, and Zod schemas. The SDK validates responses at runtime. The generated code is committed, and CI fails when it is out of date: `pnpm api:check` generates into a temporary directory and compares, without touching the committed files.
+`openapi/openapi.json` is the contract, exported from the server by `pnpm api:export` (`uv run --project ../server python -m app.openapi`; Prettier ignores the file). `pnpm api:generate` exports it and runs `@hey-api/openapi-ts` into `src/shared/api/generated/`, producing types, an SDK, and Zod schemas. The SDK validates responses at runtime. The schema and generated code are committed, and CI fails when either is out of date: `pnpm api:check` exports the schema and generates the client into a temporary directory and compares both, without touching the committed files.
 
 `createApiClient()` in `shared/api` adds an `X-Request-ID` header to every request. It throws error responses as `ApiError`, which carries RFC 9457 problem details, and failed `fetch` calls as `NetworkError`. Response validation errors are rethrown unchanged. `getErrorMessage()` turns any of them into text for the user; never render `error.message` directly.
 
-The contract comes from the uyepress FastAPI server. Until the server generates it, `openapi/openapi.json` is a placeholder with only the `Problem` schema. MSW handlers in `shared/mocks` implement the contract; any other `/api/*` request gets a `404` problem response.
+The contract comes from the uyepress FastAPI server: reviews, dossiers, tag suggestions, tech-field reset, and covers under `/api/v1`, plus `/live` and `/ready`. MSW handlers in `shared/mocks` implement the contract; any other `/api/*` request gets a `404` problem response.
 
 ## Errors and logging
 

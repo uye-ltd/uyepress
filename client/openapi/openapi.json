@@ -1,43 +1,3623 @@
 {
-  "openapi": "3.1.0",
-  "info": {
-    "title": "uyepress",
-    "version": "0.1.0",
-    "description": "Placeholder until the server generates the schema from FastAPI."
-  },
-  "paths": {},
   "components": {
     "schemas": {
-      "Problem": {
-        "type": "object",
-        "description": "RFC 9457 problem details returned for every error response.",
-        "required": ["title", "status"],
+      "AdapterError": {
+        "additionalProperties": false,
+        "description": "Adapter that did not answer, or answered only in part, and why.",
         "properties": {
-          "type": {
-            "type": "string",
-            "default": "about:blank"
+          "access": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceAccess"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ErrorKind"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "source",
+          "kind",
+          "reason"
+        ],
+        "title": "AdapterError",
+        "type": "object"
+      },
+      "AlbumQuery": {
+        "additionalProperties": false,
+        "description": "Album named by artist and title, or the URL of its page.",
+        "properties": {
+          "artist": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artist"
+          },
+          "ids": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Identifiers recognized in the URL, and an ISRC the caller knows",
+            "propertyNames": {
+              "$ref": "#/components/schemas/IdKind"
+            },
+            "title": "Ids",
+            "type": "object"
+          },
+          "kind": {
+            "const": "album",
+            "default": "album",
+            "title": "Kind",
+            "type": "string"
           },
           "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "title": "AlbumQuery",
+        "type": "object"
+      },
+      "ArtistIdentity": {
+        "additionalProperties": false,
+        "description": "Canonical identity of an artist and disagreements between sources.",
+        "properties": {
+          "begin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sourced_str_"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO date, possibly partial"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sourced_str_"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Country as a source gives it"
+          },
+          "disambiguation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sourced_str_"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Comment that tells namesakes apart"
+          },
+          "discrepancies": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Discrepancy"
+            },
+            "title": "Discrepancies",
+            "type": "array"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sourced_str_"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO date, possibly partial"
+          },
+          "external_ids": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ExternalId"
+            },
+            "title": "External Ids",
+            "type": "array"
+          },
+          "kind": {
+            "const": "artist",
+            "default": "artist",
+            "title": "Kind",
             "type": "string"
           },
-          "status": {
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sourced_str_"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Location as a source gives it"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sourced_str_"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sourced_ArtistType_"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ArtistIdentity",
+        "type": "object"
+      },
+      "ArtistQuery": {
+        "additionalProperties": false,
+        "description": "Artist named by name, or the URL of their page.",
+        "properties": {
+          "ids": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Identifiers recognized in the URL, and an ISRC the caller knows",
+            "propertyNames": {
+              "$ref": "#/components/schemas/IdKind"
+            },
+            "title": "Ids",
+            "type": "object"
+          },
+          "kind": {
+            "const": "artist",
+            "default": "artist",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "title": "ArtistQuery",
+        "type": "object"
+      },
+      "ArtistType": {
+        "description": "What kind of performer an artist is.",
+        "enum": [
+          "person",
+          "group",
+          "orchestra",
+          "choir",
+          "character",
+          "other"
+        ],
+        "title": "ArtistType",
+        "type": "string"
+      },
+      "Body_covers-upload": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_covers-upload",
+        "type": "object"
+      },
+      "Cover": {
+        "description": "A cover candidate of a review.",
+        "properties": {
+          "has_thumbnail": {
+            "title": "Has Thumbnail",
+            "type": "boolean"
+          },
+          "height": {
+            "title": "Height",
             "type": "integer"
           },
-          "detail": {},
-          "instance": {
+          "id": {
+            "title": "Id",
             "type": "string"
           },
-          "request_id": {
+          "image_url": {
+            "description": "URL of the JPEG image.",
+            "readOnly": true,
+            "title": "Image Url",
             "type": "string"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/CoverOrigin"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "public_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Url"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "URL of the thumbnail, if there is one.",
+            "readOnly": true,
+            "title": "Thumbnail Url"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "origin",
+          "source",
+          "public_url",
+          "width",
+          "height",
+          "position",
+          "has_thumbnail",
+          "image_url",
+          "thumbnail_url"
+        ],
+        "title": "Cover",
+        "type": "object"
+      },
+      "CoverOrigin": {
+        "enum": [
+          "upload",
+          "deadwax"
+        ],
+        "type": "string"
+      },
+      "CreateReview": {
+        "description": "Artist and album of a new review.",
+        "properties": {
+          "album": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Album",
+            "type": "string"
+          },
+          "artist": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Artist",
+            "type": "string"
+          }
+        },
+        "required": [
+          "artist",
+          "album"
+        ],
+        "title": "CreateReview",
+        "type": "object"
+      },
+      "Credit": {
+        "additionalProperties": false,
+        "description": "Person or group with their role on the record.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Instruments or tracks the credit covers",
+            "title": "Detail"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Provenance"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sources",
+          "scope",
+          "role",
+          "name"
+        ],
+        "title": "Credit",
+        "type": "object"
+      },
+      "Discrepancy": {
+        "additionalProperties": false,
+        "description": "Values of one field on which sources disagree.",
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/Sourced_str_"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "field",
+          "values"
+        ],
+        "title": "Discrepancy",
+        "type": "object"
+      },
+      "Dossier": {
+        "additionalProperties": false,
+        "description": "Everything known about one record, with the source of every fact.",
+        "properties": {
+          "credits": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Credits",
+            "type": "array"
           },
           "errors": {
-            "type": "array",
+            "default": [],
             "items": {
-              "type": "object",
-              "additionalProperties": true
+              "$ref": "#/components/schemas/AdapterError"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "identity": {
+            "$ref": "#/components/schemas/Identity"
+          },
+          "links": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Link"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "metrics": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Metric"
+            },
+            "title": "Metrics",
+            "type": "array"
+          },
+          "query": {
+            "$ref": "#/components/schemas/Query"
+          },
+          "relations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Relation"
+            },
+            "title": "Relations",
+            "type": "array"
+          },
+          "review_links": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReviewLink"
+            },
+            "title": "Review Links",
+            "type": "array"
+          },
+          "tags": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Tag"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "texts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Text"
+            },
+            "title": "Texts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "query",
+          "identity",
+          "generated_at"
+        ],
+        "title": "Dossier",
+        "type": "object"
+      },
+      "Entity": {
+        "additionalProperties": false,
+        "description": "Something the record is related to.",
+        "properties": {
+          "artist": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artist"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "ids": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "propertyNames": {
+              "$ref": "#/components/schemas/IdKind"
+            },
+            "title": "Ids",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/EntityType"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "type",
+          "name"
+        ],
+        "title": "Entity",
+        "type": "object"
+      },
+      "EntityKind": {
+        "description": "Kind of record a query asks about.",
+        "enum": [
+          "track",
+          "album",
+          "artist",
+          "label"
+        ],
+        "title": "EntityKind",
+        "type": "string"
+      },
+      "EntityType": {
+        "description": "Type of a related entity.",
+        "enum": [
+          "recording",
+          "release",
+          "artist",
+          "label",
+          "work",
+          "mix",
+          "broadcast",
+          "chart"
+        ],
+        "title": "EntityType",
+        "type": "string"
+      },
+      "ErrorKind": {
+        "description": "Why an adapter contributed nothing or only part of its data.",
+        "enum": [
+          "skipped",
+          "unsupported",
+          "failed",
+          "timeout",
+          "blocked",
+          "rate_limited",
+          "not_found",
+          "no_match"
+        ],
+        "title": "ErrorKind",
+        "type": "string"
+      },
+      "ExternalId": {
+        "additionalProperties": false,
+        "description": "Identifier of the record in an external namespace.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/IdKind"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Provenance"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sources",
+          "kind",
+          "value"
+        ],
+        "title": "ExternalId",
+        "type": "object"
+      },
+      "IdKind": {
+        "description": "Namespace of an external identifier.",
+        "enum": [
+          "musicbrainz_recording",
+          "musicbrainz_track",
+          "musicbrainz_release",
+          "musicbrainz_release_group",
+          "musicbrainz_artist",
+          "musicbrainz_work",
+          "musicbrainz_label",
+          "discogs_release",
+          "discogs_master",
+          "discogs_artist",
+          "discogs_label",
+          "wikidata",
+          "bandcamp_album",
+          "bandcamp_track",
+          "bandcamp_account",
+          "spotify",
+          "apple_music",
+          "deezer",
+          "soundcloud",
+          "beatport_track",
+          "beatport_release",
+          "beatport_artist",
+          "beatport_label",
+          "isrc"
+        ],
+        "title": "IdKind",
+        "type": "string"
+      },
+      "Identity": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/RecordIdentity"
+          },
+          {
+            "$ref": "#/components/schemas/ArtistIdentity"
+          },
+          {
+            "$ref": "#/components/schemas/LabelIdentity"
+          }
+        ]
+      },
+      "JsonValue": {},
+      "LabelIdentity": {
+        "additionalProperties": false,
+        "description": "Canonical identity of a label and disagreements between sources.",
+        "properties": {
+          "begin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sourced_str_"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO date, possibly partial"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sourced_str_"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Country as a source gives it"
+          },
+          "disambiguation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sourced_str_"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Comment that tells namesakes apart"
+          },
+          "discrepancies": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Discrepancy"
+            },
+            "title": "Discrepancies",
+            "type": "array"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sourced_str_"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO date, possibly partial"
+          },
+          "external_ids": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ExternalId"
+            },
+            "title": "External Ids",
+            "type": "array"
+          },
+          "kind": {
+            "const": "label",
+            "default": "label",
+            "title": "Kind",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sourced_str_"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Location as a source gives it"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sourced_str_"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "LabelIdentity",
+        "type": "object"
+      },
+      "LabelQuery": {
+        "additionalProperties": false,
+        "description": "Label named by name, or the URL of its page.",
+        "properties": {
+          "ids": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Identifiers recognized in the URL, and an ISRC the caller knows",
+            "propertyNames": {
+              "$ref": "#/components/schemas/IdKind"
+            },
+            "title": "Ids",
+            "type": "object"
+          },
+          "kind": {
+            "const": "label",
+            "default": "label",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "title": "LabelQuery",
+        "type": "object"
+      },
+      "LabelRef": {
+        "additionalProperties": false,
+        "description": "Label and catalog number of a release.",
+        "properties": {
+          "catalog_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalog Number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Provenance"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sources",
+          "name"
+        ],
+        "title": "LabelRef",
+        "type": "object"
+      },
+      "Link": {
+        "additionalProperties": false,
+        "description": "Page of the record or its artist on a service.",
+        "properties": {
+          "preview_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Url"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Provenance"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "target": {
+            "$ref": "#/components/schemas/LinkTarget"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sources",
+          "service",
+          "url",
+          "target"
+        ],
+        "title": "Link",
+        "type": "object"
+      },
+      "LinkService": {
+        "enum": [
+          "apple",
+          "spotify",
+          "yandex",
+          "youtube",
+          "bandcamp"
+        ],
+        "type": "string"
+      },
+      "LinkSlot": {
+        "description": "One fixed streaming link; a disabled or empty slot is left out of the post.",
+        "properties": {
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "service": {
+            "$ref": "#/components/schemas/LinkService"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "service"
+        ],
+        "title": "LinkSlot",
+        "type": "object"
+      },
+      "LinkTarget": {
+        "description": "What a link opens.",
+        "enum": [
+          "track",
+          "album",
+          "artist",
+          "label",
+          "other"
+        ],
+        "title": "LinkTarget",
+        "type": "string"
+      },
+      "LookupStatus": {
+        "enum": [
+          "pending",
+          "running",
+          "done",
+          "failed"
+        ],
+        "type": "string"
+      },
+      "Metric": {
+        "additionalProperties": false,
+        "description": "Count or score that one source reports; never combined across sources.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/MetricKind"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Highest possible value, if bounded",
+            "title": "Scale"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Provenance"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "sources",
+          "scope",
+          "kind",
+          "value"
+        ],
+        "title": "Metric",
+        "type": "object"
+      },
+      "MetricKind": {
+        "description": "What a count measures.",
+        "enum": [
+          "listens",
+          "listeners",
+          "likes",
+          "reposts",
+          "popularity",
+          "user_score",
+          "rating_votes"
+        ],
+        "title": "MetricKind",
+        "type": "string"
+      },
+      "PostMode": {
+        "enum": [
+          "caption",
+          "text"
+        ],
+        "type": "string"
+      },
+      "Problem": {
+        "description": "RFC 9457 problem details returned for every error response.",
+        "properties": {
+          "detail": {
+            "title": "Detail"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "instance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instance"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "default": "about:blank",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "status"
+        ],
+        "title": "Problem",
+        "type": "object"
+      },
+      "Provenance": {
+        "additionalProperties": false,
+        "description": "Adapter and page where a fact was found.",
+        "properties": {
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "Provenance",
+        "type": "object"
+      },
+      "Query": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TrackQuery"
+          },
+          {
+            "$ref": "#/components/schemas/AlbumQuery"
+          },
+          {
+            "$ref": "#/components/schemas/ArtistQuery"
+          },
+          {
+            "$ref": "#/components/schemas/LabelQuery"
+          },
+          {
+            "$ref": "#/components/schemas/UnresolvedQuery"
+          }
+        ]
+      },
+      "Rating": {
+        "additionalProperties": false,
+        "description": "Score given by a review.",
+        "properties": {
+          "scale": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scale"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Score as printed, such as 'B+'",
+            "title": "Text"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "title": "Rating",
+        "type": "object"
+      },
+      "RecordIdentity": {
+        "additionalProperties": false,
+        "description": "Canonical identity of a track or album and disagreements between sources.",
+        "properties": {
+          "artist": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sourced_str_"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bpm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sourced_float_"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tempo in beats per minute"
+          },
+          "copyrights": {
+            "default": [],
+            "description": "Copyright (©) and phonographic copyright (℗) lines",
+            "items": {
+              "$ref": "#/components/schemas/Sourced_str_"
+            },
+            "title": "Copyrights",
+            "type": "array"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sourced_str_"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO date, possibly partial"
+          },
+          "discrepancies": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Discrepancy"
+            },
+            "title": "Discrepancies",
+            "type": "array"
+          },
+          "external_ids": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ExternalId"
+            },
+            "title": "External Ids",
+            "type": "array"
+          },
+          "isrcs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Sourced_str_"
+            },
+            "title": "Isrcs",
+            "type": "array"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sourced_str_"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Musical key as a source gives it"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntityKind"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Track, album, or unknown"
+          },
+          "labels": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LabelRef"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sourced_str_"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "upcs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Sourced_str_"
+            },
+            "title": "Upcs",
+            "type": "array"
+          },
+          "version": {
+            "$ref": "#/components/schemas/VersionInfo",
+            "default": {
+              "kind": "original"
             }
           }
-        }
+        },
+        "title": "RecordIdentity",
+        "type": "object"
+      },
+      "Relation": {
+        "additionalProperties": false,
+        "description": "Connection between the record and another entity.",
+        "properties": {
+          "element": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sound element identified in a sample connection",
+            "title": "Element"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RelationKind"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "recording_offset": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seconds into the queried recording",
+            "title": "Recording Offset"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
+          "similarity_observations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SimilarityObservation"
+            },
+            "title": "Similarity Observations",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Provenance"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "target": {
+            "$ref": "#/components/schemas/Entity"
+          },
+          "target_offset": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seconds into the related recording",
+            "title": "Target Offset"
+          }
+        },
+        "required": [
+          "sources",
+          "scope",
+          "kind",
+          "target"
+        ],
+        "title": "Relation",
+        "type": "object"
+      },
+      "RelationKind": {
+        "description": "How a related entity is connected to the record.",
+        "enum": [
+          "member",
+          "project",
+          "associated",
+          "alias",
+          "label",
+          "parent_label",
+          "sublabel",
+          "label_release",
+          "release",
+          "appears_on",
+          "compilation",
+          "mix",
+          "broadcast",
+          "cover_of",
+          "covered_by",
+          "remix_of",
+          "remixed_by",
+          "samples",
+          "sampled_by",
+          "interpolates",
+          "interpolated_by",
+          "reposted_by",
+          "charted_by",
+          "charted_in",
+          "similar",
+          "similar_artist_recording",
+          "co_played",
+          "other_version"
+        ],
+        "title": "RelationKind",
+        "type": "string"
+      },
+      "ResetTechField": {
+        "description": "The tech field to restore to its dossier value.",
+        "properties": {
+          "field": {
+            "$ref": "#/components/schemas/TechField"
+          }
+        },
+        "required": [
+          "field"
+        ],
+        "title": "ResetTechField",
+        "type": "object"
+      },
+      "Review": {
+        "description": "A review with its tech part and lookup state.",
+        "properties": {
+          "album_query": {
+            "title": "Album Query",
+            "type": "string"
+          },
+          "artist_query": {
+            "title": "Artist Query",
+            "type": "string"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonValue"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ProseMirror document",
+            "title": "Body"
+          },
+          "cover_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lookup_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lookup Error"
+          },
+          "lookup_status": {
+            "$ref": "#/components/schemas/LookupStatus"
+          },
+          "post_mode": {
+            "$ref": "#/components/schemas/PostMode"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReviewStatus"
+          },
+          "tech": {
+            "$ref": "#/components/schemas/TechPart"
+          },
+          "tech_auto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TechPart"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tech part derived from the dossier"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "artist_query",
+          "album_query",
+          "status",
+          "post_mode",
+          "body",
+          "tech",
+          "tech_auto",
+          "cover_id",
+          "lookup_status",
+          "lookup_error",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "Review",
+        "type": "object"
+      },
+      "ReviewLink": {
+        "additionalProperties": false,
+        "description": "Page containing a review of the record.",
+        "properties": {
+          "publication": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publication"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Provenance"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sources",
+          "url"
+        ],
+        "title": "ReviewLink",
+        "type": "object"
+      },
+      "ReviewStatus": {
+        "enum": [
+          "draft",
+          "scheduled",
+          "published",
+          "missed"
+        ],
+        "type": "string"
+      },
+      "ReviewSummary": {
+        "description": "A review in the list.",
+        "properties": {
+          "album": {
+            "title": "Album",
+            "type": "string"
+          },
+          "artist": {
+            "title": "Artist",
+            "type": "string"
+          },
+          "cover_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lookup_status": {
+            "$ref": "#/components/schemas/LookupStatus"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReviewStatus"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "artist",
+          "album",
+          "status",
+          "lookup_status",
+          "updated_at",
+          "cover_id"
+        ],
+        "title": "ReviewSummary",
+        "type": "object"
+      },
+      "Scope": {
+        "description": "What a fact describes: the recording itself, its release, or something wider.",
+        "enum": [
+          "recording",
+          "work",
+          "release",
+          "release_group",
+          "artist",
+          "label"
+        ],
+        "title": "Scope",
+        "type": "string"
+      },
+      "SimilarityObservation": {
+        "additionalProperties": false,
+        "description": "A source's score and position for a similarity relation.",
+        "properties": {
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance"
+          },
+          "rank": {
+            "description": "One-based position in the source response",
+            "minimum": 1.0,
+            "title": "Rank",
+            "type": "integer"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Original score from the source",
+            "title": "Score"
+          }
+        },
+        "required": [
+          "provenance",
+          "rank"
+        ],
+        "title": "SimilarityObservation",
+        "type": "object"
+      },
+      "SourceAccess": {
+        "additionalProperties": false,
+        "description": "Configured routes used to obtain a source's answers.",
+        "properties": {
+          "api": {
+            "default": false,
+            "title": "Api",
+            "type": "boolean"
+          },
+          "browser_headless": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Browser Headless"
+          },
+          "headed_fallback": {
+            "default": false,
+            "title": "Headed Fallback",
+            "type": "boolean"
+          },
+          "html_transports": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Html Transports",
+            "type": "array"
+          }
+        },
+        "title": "SourceAccess",
+        "type": "object"
+      },
+      "Sourced_ArtistType_": {
+        "additionalProperties": false,
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Provenance"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "value": {
+            "$ref": "#/components/schemas/ArtistType"
+          }
+        },
+        "required": [
+          "value",
+          "sources"
+        ],
+        "title": "Sourced[ArtistType]",
+        "type": "object"
+      },
+      "Sourced_float_": {
+        "additionalProperties": false,
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Provenance"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "value",
+          "sources"
+        ],
+        "title": "Sourced[float]",
+        "type": "object"
+      },
+      "Sourced_str_": {
+        "additionalProperties": false,
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Provenance"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "sources"
+        ],
+        "title": "Sourced[str]",
+        "type": "object"
+      },
+      "Tag": {
+        "additionalProperties": false,
+        "description": "Genre, style, mood, or free-form tag.",
+        "properties": {
+          "context_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Episode or set whose context this tag describes, rather than the record",
+            "title": "Context Url"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TagKind",
+            "default": "tag"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Provenance"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Relative weight in the source, scaled to 0-1",
+            "title": "Weight"
+          }
+        },
+        "required": [
+          "sources",
+          "scope",
+          "name"
+        ],
+        "title": "Tag",
+        "type": "object"
+      },
+      "TagKind": {
+        "description": "Vocabulary a tag comes from.",
+        "enum": [
+          "genre",
+          "secondary_genre",
+          "style",
+          "mood",
+          "theme",
+          "descriptor",
+          "tag"
+        ],
+        "title": "TagKind",
+        "type": "string"
+      },
+      "TagSuggestion": {
+        "description": "A ranked genre tag of the dossier with its hashtag.",
+        "properties": {
+          "hashtag": {
+            "title": "Hashtag",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "source_count": {
+            "title": "Source Count",
+            "type": "integer"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight"
+          }
+        },
+        "required": [
+          "name",
+          "hashtag",
+          "kind",
+          "weight",
+          "source_count"
+        ],
+        "title": "TagSuggestion",
+        "type": "object"
+      },
+      "TechField": {
+        "enum": [
+          "artist",
+          "title",
+          "year",
+          "label",
+          "tags",
+          "links"
+        ],
+        "type": "string"
+      },
+      "TechPart": {
+        "description": "Artist, album, year, label, hashtags, and links of a post.",
+        "properties": {
+          "artist": {
+            "maxLength": 300,
+            "title": "Artist",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "links": {
+            "description": "One slot per service in the order apple, spotify, yandex, youtube, bandcamp",
+            "items": {
+              "$ref": "#/components/schemas/LinkSlot"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 300,
+            "title": "Title",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 9999.0,
+                "minimum": 1000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "artist",
+          "title",
+          "links"
+        ],
+        "title": "TechPart",
+        "type": "object"
+      },
+      "Text": {
+        "additionalProperties": false,
+        "description": "Review, description, or note about the record.",
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TextKind"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "publication": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publication"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Rating"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Provenance"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "sources",
+          "scope",
+          "kind",
+          "body"
+        ],
+        "title": "Text",
+        "type": "object"
+      },
+      "TextKind": {
+        "description": "Origin of a text about the record.",
+        "enum": [
+          "review",
+          "editorial",
+          "label",
+          "shop",
+          "wiki",
+          "user",
+          "lyrics",
+          "broadcast"
+        ],
+        "title": "TextKind",
+        "type": "string"
+      },
+      "TrackQuery": {
+        "additionalProperties": false,
+        "description": "Track named by artist and title, or the URL of its page.",
+        "properties": {
+          "artist": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artist"
+          },
+          "ids": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Identifiers recognized in the URL, and an ISRC the caller knows",
+            "propertyNames": {
+              "$ref": "#/components/schemas/IdKind"
+            },
+            "title": "Ids",
+            "type": "object"
+          },
+          "kind": {
+            "const": "track",
+            "default": "track",
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "title": "TrackQuery",
+        "type": "object"
+      },
+      "UnresolvedQuery": {
+        "additionalProperties": false,
+        "description": "URL of a page whose record kind only the resolving source can tell.",
+        "properties": {
+          "ids": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Identifiers recognized in the URL, and an ISRC the caller knows",
+            "propertyNames": {
+              "$ref": "#/components/schemas/IdKind"
+            },
+            "title": "Ids",
+            "type": "object"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "null"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "UnresolvedQuery",
+        "type": "object"
+      },
+      "UpdateReview": {
+        "description": "Partial update; omitted fields stay unchanged, a null `cover_id` clears the cover.",
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonValue"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "cover_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Id"
+          },
+          "post_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PostMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tech": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TechPart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "UpdateReview",
+        "type": "object"
+      },
+      "VersionInfo": {
+        "additionalProperties": false,
+        "description": "Version of a record with the title marker it was derived from.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Marker text, such as 'Four Tet Remix'",
+            "title": "Detail"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/VersionKind",
+            "default": "original"
+          }
+        },
+        "title": "VersionInfo",
+        "type": "object"
+      },
+      "VersionKind": {
+        "description": "Version of a recording or release; `original` means no version marker was found.",
+        "enum": [
+          "original",
+          "remix",
+          "live",
+          "demo",
+          "cover",
+          "instrumental",
+          "acoustic",
+          "edit",
+          "extended",
+          "dub",
+          "alternate",
+          "reissue",
+          "remaster"
+        ],
+        "title": "VersionKind",
+        "type": "string"
+      }
+    }
+  },
+  "info": {
+    "title": "uyepress",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/covers/{cover_id}/image": {
+      "get": {
+        "description": "Return the JPEG of a cover.",
+        "operationId": "covers-image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cover_id",
+            "required": true,
+            "schema": {
+              "title": "Cover Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {}
+            },
+            "description": "JPEG image"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Image",
+        "tags": [
+          "covers"
+        ]
+      }
+    },
+    "/api/v1/covers/{cover_id}/thumbnail": {
+      "get": {
+        "description": "Return the thumbnail JPEG of a cover.",
+        "operationId": "covers-thumbnail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cover_id",
+            "required": true,
+            "schema": {
+              "title": "Cover Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {}
+            },
+            "description": "JPEG image"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Thumbnail",
+        "tags": [
+          "covers"
+        ]
+      }
+    },
+    "/api/v1/reviews": {
+      "get": {
+        "description": "List reviews, most recently updated first.",
+        "operationId": "reviews-list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ReviewStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "description": "Words of artist or album",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Words of artist or album",
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReviewSummary"
+                  },
+                  "title": "Response Reviews-List",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List",
+        "tags": [
+          "reviews"
+        ]
+      },
+      "post": {
+        "description": "Create a draft review and queue its reference lookup.",
+        "operationId": "reviews-create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Review"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Create",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
+    "/api/v1/reviews/{review_id}": {
+      "delete": {
+        "description": "Delete a review with its dossier and covers.",
+        "operationId": "reviews-delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Delete",
+        "tags": [
+          "reviews"
+        ]
+      },
+      "get": {
+        "description": "Return a review.",
+        "operationId": "reviews-read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Review"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Read",
+        "tags": [
+          "reviews"
+        ]
+      },
+      "patch": {
+        "description": "Save part of a review: body, tech part, post mode, or selected cover.",
+        "operationId": "reviews-update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Review"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Update",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
+    "/api/v1/reviews/{review_id}/covers": {
+      "get": {
+        "description": "List the cover candidates of a review.",
+        "operationId": "covers-list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Cover"
+                  },
+                  "title": "Response Covers-List",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List",
+        "tags": [
+          "covers"
+        ]
+      },
+      "post": {
+        "description": "Upload a cover; it is converted to JPEG and selected if the review has none.",
+        "operationId": "covers-upload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_covers-upload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cover"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Upload",
+        "tags": [
+          "covers"
+        ]
+      }
+    },
+    "/api/v1/reviews/{review_id}/dossier": {
+      "get": {
+        "description": "Return the deadwax dossier of a review; 404 until a lookup has completed.",
+        "operationId": "reviews-dossier",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dossier"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Dossier",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
+    "/api/v1/reviews/{review_id}/lookup": {
+      "post": {
+        "description": "Queue the reference lookup again; tech fields the author edited are kept.",
+        "operationId": "reviews-lookup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Review"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Lookup",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
+    "/api/v1/reviews/{review_id}/tag-suggestions": {
+      "get": {
+        "description": "Return the ranked genre hashtags of the dossier; empty before a lookup completes.",
+        "operationId": "reviews-tag-suggestions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TagSuggestion"
+                  },
+                  "title": "Response Reviews-Tag-Suggestions",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Tag-Suggestions",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
+    "/api/v1/reviews/{review_id}/tech/reset": {
+      "post": {
+        "description": "Restore one tech field to its dossier value.",
+        "operationId": "reviews-reset-tech",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetTechField"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Review"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Reset-Tech",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
+    "/live": {
+      "get": {
+        "description": "Report that the HTTP process is alive.",
+        "operationId": "health-live",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Health-Live",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Live",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/ready": {
+      "get": {
+        "description": "Report readiness of the database; 503 when it does not answer.",
+        "operationId": "health-ready",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Health-Ready",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ready",
+        "tags": [
+          "health"
+        ]
       }
     }
   }

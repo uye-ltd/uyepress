@@ -1,7 +1,5 @@
 # deadwax
 
-Draft. Stages 2 and 5 of the review-editor plan complete it.
-
 [deadwax](https://github.com/rwrotson/deadwax) builds the reference dossier for an artist and album: identity, tags, links, texts, credits, metrics, and, from v0.4.0, artwork.
 
 ## Dependency pin
@@ -32,12 +30,13 @@ Never commit the override or the `uv.lock` it produces. Before committing, resto
 
 ## Mapping boundary
 
-- Only `app.infra` imports `deadwax`. `app.infra.deadwax` owns the single `Deadwax(LookupConfig(...))` per lifespan, its cache in the data directory, and credentials from settings, and maps `Dossier` into the service-level `LookupResult`.
+- Only `app.infra` calls `deadwax`. `app.infra.deadwax.open_deadwax_lookup()` opens the single `Deadwax(LookupConfig(...))` per lifespan (`open_container()` in `server/src/app/container.py` enters it): the response cache is `deadwax-cache.sqlite` in the data directory, `adapter_timeout` and `concurrency` come from `UYEPRESS_DEADWAX__*`, and the Last.fm, Discogs, Spotify, and YouTube credentials are passed as `SecretStr`. Lookups ask for an `AlbumQuery` with every facet from the default sources.
+- `to_lookup_result()` maps `Dossier` into the service-level `LookupResult`: identity artist, title, date, and label names; tags (without episode-context tags) and links with their distinct source counts; `cover_candidates`, empty until deadwax v0.4.0 adds `Dossier.artwork` (then map each `Artwork` to `CoverCandidate(url, width, height, source, thumbnail_url)` there and download in `ReviewService._collect_covers`).
 - `app.api` may use deadwax's Pydantic `Dossier` as a `response_model`, so the client gets full types through OpenAPI. It must not call deadwax.
 - `app.services` never imports deadwax; it depends on the `ReferenceLookup` Protocol. import-linter enforces this.
 - Persist the dossier as `Dossier.model_dump(mode="json")` with the deadwax version.
 
 ## Tests
 
-- Test `app.infra.deadwax` with `httpx.MockTransport` passed as deadwax's `transport`; never reach real sources.
-- Service tests use a `FakeLookup` that returns a `LookupResult`.
+- Test `app.infra.deadwax` with `httpx.MockTransport` passed as deadwax's `transport` and `include=[...]` limited to the sources with canned responses; never reach real sources. Test the mapping on `Dossier` models built directly.
+- Service and API tests use a `FakeLookup` (`server/tests/fakes.py`) that returns a `LookupResult`; the `app` fixture passes it to `create_app(reference_lookup=...)`.

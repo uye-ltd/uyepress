@@ -27,7 +27,7 @@ pnpm test                        # Vitest with 90% coverage thresholds
 pnpm test:fast                   # Vitest without coverage
 pnpm test:e2e                    # Playwright against the production build (needs `pnpm exec playwright install chromium`)
 pnpm build                       # typecheck + production bundle
-pnpm api:generate / api:check    # regenerate the API client from openapi/openapi.json / verify it is current without writing
+pnpm api:generate / api:check    # export openapi/openapi.json from ../server (uv) and regenerate the client / verify both are current without writing
 pnpm gen                         # scaffold a slice or shared UI component (plop)
 pnpm deps:audit                  # audit production dependencies
 ```

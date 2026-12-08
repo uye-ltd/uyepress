@@ -14,6 +14,7 @@ from sqlalchemy import (
     String,
     Text,
     TypeDecorator,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -106,7 +107,6 @@ class Review(Base):
     updated_at: Mapped[datetime] = mapped_column(
         UTCDateTime,
         default=utc_now,
-        onupdate=utc_now,
         index=True,
     )
 
@@ -145,6 +145,14 @@ class Dossier(Base):
     payload: Mapped[dict[str, object]] = mapped_column(JSON)
 
     deadwax_version: Mapped[str] = mapped_column(String(32))
+
+    # Ranked genre hashtags derived from the payload: name, hashtag, kind, weight, source_count.
+    tag_suggestions: Mapped[list[dict[str, object]]] = mapped_column(
+        JSON,
+        default=list,
+        server_default=text("'[]'"),
+    )
+
     generated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now)
 
     review: Mapped[Review] = relationship(back_populates="dossier")

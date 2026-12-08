@@ -1,0 +1,449 @@
+import uuid
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
+from datetime import datetime
+from enum import Enum
+from pathlib import Path
+from typing import Final, Literal, Protocol, final
+
+from app.services.covers import Cover, CoverRepository, CoverStore
+from app.services.errors import ConflictError, InvalidInputError, NotFoundError
+from app.services.lookup import (
+    CoverCandidate,
+    DossierRepository,
+    ReferenceLookup,
+    StoredDossier,
+    TagSuggestion,
+)
+from app.services.techpart import (
+    TechField,
+    TechPart,
+    derive_tech,
+    initial_tech,
+    merge_tech,
+    normalize_tech,
+    rank_tags,
+    reset_field,
+)
+from app.services.unit_of_work import UnitOfWork
+
+type ReviewStatus = Literal["draft", "scheduled", "published", "missed"]
+type PostMode = Literal["caption", "text"]
+type LookupStatus = Literal["pending", "running", "done", "failed"]
+
+# Longest file name kept as the source of an uploaded cover.
+MAX_SOURCE_LENGTH: Final[int] = 64
+
+INTERRUPTED: Final[str] = "Interrupted by a restart; run the lookup again"
+
+
+class Unset(Enum):
+    """Marker of a field left out of a partial update."""
+
+    UNSET = "unset"
+
+
+UNSET: Final[Unset] = Unset.UNSET
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class Review:
+    """A review: the author's text, its tech part, cover, and reference lookup state."""
+
+    id: str
+    artist_query: str
+    album_query: str
+    status: ReviewStatus
+    post_mode: PostMode
+
+    # ProseMirror document, stored as given; rendering validates it.
+    body: dict[str, object] | None
+
+    tech: TechPart
+
+    # Tech part last derived from the dossier; None until a lookup completes.
+    tech_auto: TechPart | None
+
+    cover_id: str | None
+    lookup_status: LookupStatus
+    lookup_error: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class ReviewSummary:
+    """A review as listed in the sidebar."""
+
+    id: str
+    artist: str
+    album: str
+    status: ReviewStatus
+    lookup_status: LookupStatus
+    updated_at: datetime
+    cover_id: str | None
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class ReviewChanges:
+    """A partial update of a review; `UNSET` fields stay unchanged."""
+
+    body: dict[str, object] | Unset | None = UNSET
+    tech: TechPart | Unset = UNSET
+    post_mode: PostMode | Unset = UNSET
+    cover_id: str | Unset | None = UNSET
+
+
+class ReviewRepository(Protocol):
+    """Store reviews within a unit of work."""
+
+    async def add(self, review: Review) -> None:
+        """Stage a new review."""
+        ...
+
+    async def get(self, review_id: str) -> Review | None:
+        """Find a review by ID."""
+        ...
+
+    async def save(self, review: Review) -> None:
+        """Overwrite a stored review with these values."""
+        ...
+
+    async def delete(self, review_id: str) -> bool:
+        """Delete a review with its dossier and covers; report whether it existed."""
+        ...
+
+    async def summaries(self, status: ReviewStatus | None = None) -> list[ReviewSummary]:
+        """List reviews, most recently updated first."""
+        ...
+
+    async def ids_with_lookup_status(self, status: LookupStatus) -> list[str]:
+        """List the IDs of reviews whose lookup is in a state."""
+        ...
+
+
+class ReviewUnitOfWork(UnitOfWork, Protocol):
+    """One transaction over reviews, dossiers, and covers."""
+
+    @property
+    def reviews(self) -> ReviewRepository:
+        """Reviews of this transaction."""
+        ...
+
+    @property
+    def dossiers(self) -> DossierRepository:
+        """Dossiers of this transaction."""
+        ...
+
+    @property
+    def covers(self) -> CoverRepository:
+        """Covers of this transaction."""
+        ...
+
+
+class JobQueue(Protocol):
+    """Run reference lookups in the background."""
+
+    def submit(self, review_id: str) -> None:
+        """Queue the lookup of a review."""
+        ...
+
+
+class Clock(Protocol):
+    """Tell the current time."""
+
+    def now(self) -> datetime:
+        """Return the current aware UTC time."""
+        ...
+
+
+@final
+class ReviewNotFoundError(NotFoundError):
+    """No review has the requested ID."""
+
+    def __init__(self, review_id: str) -> None:
+        self.review_id = review_id
+        super().__init__(f"Review {review_id} was not found")
+
+
+@final
+class CoverNotFoundError(NotFoundError):
+    """No cover has the requested ID."""
+
+    def __init__(self, cover_id: str) -> None:
+        self.cover_id = cover_id
+        super().__init__(f"Cover {cover_id} was not found")
+
+
+def matches(summary: ReviewSummary, query: str) -> bool:
+    """Whether the artist or album of a review contains every word of a search query."""
+    haystack = f"{summary.artist} {summary.album}".casefold()
+    return all(word in haystack for word in query.casefold().split())
+
+
+@final
+class ReviewService:
+    """Use cases of reviews, their reference lookup, and their covers."""
+
+    def __init__(
+        self,
+        *,
+        unit_of_work: Callable[[], ReviewUnitOfWork],
+        lookup: ReferenceLookup,
+        jobs: JobQueue,
+        covers: CoverStore,
+        clock: Clock,
+    ) -> None:
+        self._unit_of_work = unit_of_work
+        self._lookup = lookup
+        self._jobs = jobs
+        self._covers = covers
+        self._clock = clock
+
+    async def create(self, artist: str, album: str) -> Review:
+        """Create a draft and queue its reference lookup."""
+        artist, album = artist.strip(), album.strip()
+        if not artist or not album:
+            raise InvalidInputError("Artist and album must not be blank")
+        now = self._clock.now()
+        review = Review(
+            id=str(uuid.uuid4()),
+            artist_query=artist,
+            album_query=album,
+            status="draft",
+            post_mode="caption",
+            body=None,
+            tech=initial_tech(artist, album),
+            tech_auto=None,
+            cover_id=None,
+            lookup_status="pending",
+            lookup_error=None,
+            created_at=now,
+            updated_at=now,
+        )
+        async with self._unit_of_work() as uow:
+            await uow.reviews.add(review)
+            await uow.commit()
+        self._jobs.submit(review.id)
+        return review
+
+    async def list_reviews(
+        self,
+        status: ReviewStatus | None = None,
+        query: str | None = None,
+    ) -> list[ReviewSummary]:
+        """List reviews by status and search words, most recently updated first."""
+        async with self._unit_of_work() as uow:
+            summaries = await uow.reviews.summaries(status)
+        if query and query.strip():
+            return [summary for summary in summaries if matches(summary, query)]
+        return summaries
+
+    async def get(self, review_id: str) -> Review:
+        """Return a review."""
+        async with self._unit_of_work() as uow:
+            return await self._require(uow, review_id)
+
+    async def update(self, review_id: str, changes: ReviewChanges) -> Review:
+        """Apply a partial update of the body, tech part, post mode, or selected cover."""
+        async with self._unit_of_work() as uow:
+            review = await self._require(uow, review_id)
+            updates: dict[str, object] = {}
+            if not isinstance(changes.body, Unset):
+                updates["body"] = changes.body
+            if not isinstance(changes.tech, Unset):
+                updates["tech"] = normalize_tech(changes.tech)
+            if not isinstance(changes.post_mode, Unset):
+                updates["post_mode"] = changes.post_mode
+            if not isinstance(changes.cover_id, Unset):
+                if changes.cover_id is not None:
+                    await self._require_own_cover(uow, review_id, changes.cover_id)
+                updates["cover_id"] = changes.cover_id
+            review = replace(review, updated_at=self._clock.now(), **updates)  # type: ignore[arg-type]  # keys are Review fields
+            await uow.reviews.save(review)
+            await uow.commit()
+        return review
+
+    async def delete(self, review_id: str) -> None:
+        """Delete a review with its dossier, covers, and cover files."""
+        async with self._unit_of_work() as uow:
+            if not await uow.reviews.delete(review_id):
+                raise ReviewNotFoundError(review_id)
+            await uow.commit()
+        await self._covers.delete_review(review_id)
+
+    async def refresh_lookup(self, review_id: str) -> Review:
+        """Queue the reference lookup again; the author's tech edits are kept."""
+        async with self._unit_of_work() as uow:
+            review = await self._require(uow, review_id)
+            if review.lookup_status in {"pending", "running"}:
+                raise ConflictError("A lookup of this review is already queued or running")
+            review = replace(review, lookup_status="pending", lookup_error=None)
+            await uow.reviews.save(review)
+            await uow.commit()
+        self._jobs.submit(review_id)
+        return review
+
+    async def run_lookup(self, review_id: str) -> None:
+        """Run a queued lookup: store the dossier and merge the tech part, or record the failure."""
+        async with self._unit_of_work() as uow:
+            review = await uow.reviews.get(review_id)
+            if review is None:
+                return
+            await uow.reviews.save(replace(review, lookup_status="running", lookup_error=None))
+            await uow.commit()
+
+        try:
+            result = await self._lookup.lookup(review.artist_query, review.album_query)
+        except Exception as exc:
+            await self._record_failure(review_id, str(exc) or type(exc).__name__)
+            raise
+
+        auto = derive_tech(result, review.artist_query, review.album_query)
+        dossier = StoredDossier(
+            payload=result.dossier_json,
+            deadwax_version=result.deadwax_version,
+            generated_at=self._clock.now(),
+            tag_suggestions=rank_tags(result.tags),
+        )
+        async with self._unit_of_work() as uow:
+            current = await uow.reviews.get(review_id)
+            if current is None:
+                return
+            previous = current.tech_auto or initial_tech(current.artist_query, current.album_query)
+            await uow.dossiers.put(review_id, dossier)
+            await uow.reviews.save(
+                replace(
+                    current,
+                    tech=merge_tech(current.tech, previous, auto),
+                    tech_auto=auto,
+                    lookup_status="done",
+                    lookup_error=None,
+                    updated_at=self._clock.now(),
+                ),
+            )
+            await uow.commit()
+        await self._collect_covers(review_id, result.cover_candidates)
+
+    async def _collect_covers(self, review_id: str, candidates: Sequence[CoverCandidate]) -> None:
+        """Download cover candidates; deadwax v0.3.0 offers none, a later stage fills this in."""
+
+    async def _record_failure(self, review_id: str, message: str) -> None:
+        async with self._unit_of_work() as uow:
+            review = await uow.reviews.get(review_id)
+            if review is not None:
+                await uow.reviews.save(
+                    replace(review, lookup_status="failed", lookup_error=message)
+                )
+                await uow.commit()
+
+    async def recover_lookups(self) -> None:
+        """After a restart, queue pending lookups and fail those a stopped process left running."""
+        async with self._unit_of_work() as uow:
+            for review_id in await uow.reviews.ids_with_lookup_status("running"):
+                review = await self._require(uow, review_id)
+                await uow.reviews.save(
+                    replace(review, lookup_status="failed", lookup_error=INTERRUPTED),
+                )
+            pending = await uow.reviews.ids_with_lookup_status("pending")
+            await uow.commit()
+        for review_id in pending:
+            self._jobs.submit(review_id)
+
+    async def get_dossier(self, review_id: str) -> StoredDossier:
+        """Return the stored dossier of a review."""
+        async with self._unit_of_work() as uow:
+            await self._require(uow, review_id)
+            dossier = await uow.dossiers.get(review_id)
+        if dossier is None:
+            raise NotFoundError(f"Review {review_id} has no dossier yet")
+        return dossier
+
+    async def tag_suggestions(self, review_id: str) -> tuple[TagSuggestion, ...]:
+        """Return the ranked hashtags of the dossier; empty until a lookup completes."""
+        async with self._unit_of_work() as uow:
+            await self._require(uow, review_id)
+            dossier = await uow.dossiers.get(review_id)
+        return dossier.tag_suggestions if dossier is not None else ()
+
+    async def reset_tech_field(self, review_id: str, field: TechField) -> Review:
+        """Restore one tech field to its dossier value."""
+        async with self._unit_of_work() as uow:
+            review = await self._require(uow, review_id)
+            if review.tech_auto is None:
+                raise ConflictError("The review has no dossier values yet")
+            review = replace(
+                review,
+                tech=reset_field(review.tech, review.tech_auto, field),
+                updated_at=self._clock.now(),
+            )
+            await uow.reviews.save(review)
+            await uow.commit()
+        return review
+
+    async def list_covers(self, review_id: str) -> list[Cover]:
+        """List the cover candidates of a review."""
+        async with self._unit_of_work() as uow:
+            await self._require(uow, review_id)
+            return await uow.covers.for_review(review_id)
+
+    async def upload_cover(self, review_id: str, data: bytes, filename: str | None) -> Cover:
+        """Store an uploaded cover; it becomes the selected one if none is selected."""
+        async with self._unit_of_work() as uow:
+            await self._require(uow, review_id)
+
+        cover_id = str(uuid.uuid4())
+        image = await self._covers.save(review_id, cover_id, data)
+        try:
+            async with self._unit_of_work() as uow:
+                review = await self._require(uow, review_id)
+                existing = await uow.covers.for_review(review_id)
+                cover = Cover(
+                    id=cover_id,
+                    review_id=review_id,
+                    origin="upload",
+                    source=Path(filename).name[:MAX_SOURCE_LENGTH] or None if filename else None,
+                    public_url=None,
+                    path=image.path,
+                    thumbnail_path=image.thumbnail_path,
+                    width=image.width,
+                    height=image.height,
+                    position=max((item.position for item in existing), default=-1) + 1,
+                )
+                await uow.covers.add(cover)
+                if review.cover_id is None:
+                    await uow.reviews.save(
+                        replace(review, cover_id=cover_id, updated_at=self._clock.now()),
+                    )
+                await uow.commit()
+        except BaseException:
+            await self._covers.delete(review_id, cover_id)
+            raise
+        return cover
+
+    async def cover_file(self, cover_id: str, *, thumbnail: bool = False) -> Path:
+        """Return the image or thumbnail file of a cover."""
+        async with self._unit_of_work() as uow:
+            cover = await uow.covers.get(cover_id)
+        if cover is None:
+            raise CoverNotFoundError(cover_id)
+        path = cover.thumbnail_path if thumbnail else cover.path
+        if path is None:
+            raise NotFoundError(f"Cover {cover_id} has no thumbnail")
+        return self._covers.locate(path)
+
+    async def _require(self, uow: ReviewUnitOfWork, review_id: str) -> Review:
+        review = await uow.reviews.get(review_id)
+        if review is None:
+            raise ReviewNotFoundError(review_id)
+        return review
+
+    async def _require_own_cover(
+        self, uow: ReviewUnitOfWork, review_id: str, cover_id: str
+    ) -> None:
+        cover = await uow.covers.get(cover_id)
+        if cover is None or cover.review_id != review_id:
+            raise InvalidInputError(f"Cover {cover_id} does not belong to review {review_id}")

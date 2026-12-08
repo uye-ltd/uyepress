@@ -12,4 +12,4 @@ Infrastructure without business knowledge. It has segments instead of slices, an
 | `mock-worker/` | Browser-only MSW startup, loaded lazily when `APP_ENABLE_MOCKS=true`                                                                                 |
 
 - Shared code must not import any higher layer or name business concepts, except `mocks`, which mirrors the API contract.
-- When the API contract changes: edit `openapi/openapi.json`, run `pnpm api:generate`, update the entity adapters and `mocks/handlers.ts` (keep its `/api/*` 404 catch-all last), then run `pnpm check`.
+- When the API contract changes: change the server routes, run `pnpm api:generate` (it exports `openapi/openapi.json` from `../server`), update the entity adapters and `mocks/handlers.ts` (keep its `/api/*` 404 catch-all last), then run `pnpm check`.

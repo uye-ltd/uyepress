@@ -5,16 +5,1886 @@ export type ClientOptions = {
 };
 
 /**
+ * AdapterError
+ *
+ * Adapter that did not answer, or answered only in part, and why.
+ */
+export type AdapterError = {
+  access?: SourceAccess | null;
+  kind: ErrorKind;
+  /**
+   * Reason
+   */
+  reason: string;
+  /**
+   * Source
+   */
+  source: string;
+  /**
+   * Url
+   */
+  url?: string | null;
+};
+
+/**
+ * AlbumQuery
+ *
+ * Album named by artist and title, or the URL of its page.
+ */
+export type AlbumQuery = {
+  /**
+   * Artist
+   */
+  artist?: string | null;
+  /**
+   * Ids
+   *
+   * Identifiers recognized in the URL, and an ISRC the caller knows
+   */
+  ids?: {
+    [key in IdKind]?: string;
+  };
+  /**
+   * Kind
+   */
+  kind?: 'album';
+  /**
+   * Title
+   */
+  title?: string | null;
+  /**
+   * Url
+   */
+  url?: string | null;
+};
+
+/**
+ * ArtistIdentity
+ *
+ * Canonical identity of an artist and disagreements between sources.
+ */
+export type ArtistIdentity = {
+  /**
+   * ISO date, possibly partial
+   */
+  begin?: SourcedStr | null;
+  /**
+   * Country as a source gives it
+   */
+  country?: SourcedStr | null;
+  /**
+   * Comment that tells namesakes apart
+   */
+  disambiguation?: SourcedStr | null;
+  /**
+   * Discrepancies
+   */
+  discrepancies?: Array<Discrepancy>;
+  /**
+   * ISO date, possibly partial
+   */
+  end?: SourcedStr | null;
+  /**
+   * External Ids
+   */
+  external_ids?: Array<ExternalId>;
+  /**
+   * Kind
+   */
+  kind?: 'artist';
+  /**
+   * Location as a source gives it
+   */
+  location?: SourcedStr | null;
+  name?: SourcedStr | null;
+  type?: SourcedArtistType | null;
+};
+
+/**
+ * ArtistQuery
+ *
+ * Artist named by name, or the URL of their page.
+ */
+export type ArtistQuery = {
+  /**
+   * Ids
+   *
+   * Identifiers recognized in the URL, and an ISRC the caller knows
+   */
+  ids?: {
+    [key in IdKind]?: string;
+  };
+  /**
+   * Kind
+   */
+  kind?: 'artist';
+  /**
+   * Name
+   */
+  name?: string | null;
+  /**
+   * Url
+   */
+  url?: string | null;
+};
+
+/**
+ * ArtistType
+ *
+ * What kind of performer an artist is.
+ */
+export type ArtistType = 'person' | 'group' | 'orchestra' | 'choir' | 'character' | 'other';
+
+/**
+ * Body_covers-upload
+ */
+export type BodyCoversUpload = {
+  /**
+   * File
+   */
+  file: Blob | File;
+};
+
+/**
+ * Cover
+ *
+ * A cover candidate of a review.
+ */
+export type Cover = {
+  /**
+   * Has Thumbnail
+   */
+  has_thumbnail: boolean;
+  /**
+   * Height
+   */
+  height: number;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Image Url
+   *
+   * URL of the JPEG image.
+   */
+  readonly image_url: string;
+  origin: CoverOrigin;
+  /**
+   * Position
+   */
+  position: number;
+  /**
+   * Public Url
+   */
+  public_url: string | null;
+  /**
+   * Source
+   */
+  source: string | null;
+  /**
+   * Thumbnail Url
+   *
+   * URL of the thumbnail, if there is one.
+   */
+  readonly thumbnail_url: string | null;
+  /**
+   * Width
+   */
+  width: number;
+};
+
+export type CoverOrigin = 'upload' | 'deadwax';
+
+/**
+ * CreateReview
+ *
+ * Artist and album of a new review.
+ */
+export type CreateReview = {
+  /**
+   * Album
+   */
+  album: string;
+  /**
+   * Artist
+   */
+  artist: string;
+};
+
+/**
+ * Credit
+ *
+ * Person or group with their role on the record.
+ */
+export type Credit = {
+  /**
+   * Detail
+   *
+   * Instruments or tracks the credit covers
+   */
+  detail?: string | null;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Role
+   */
+  role: string;
+  scope: Scope;
+  /**
+   * Sources
+   */
+  sources: Array<Provenance>;
+};
+
+/**
+ * Discrepancy
+ *
+ * Values of one field on which sources disagree.
+ */
+export type Discrepancy = {
+  /**
+   * Field
+   */
+  field: string;
+  /**
+   * Values
+   */
+  values: Array<SourcedStr>;
+};
+
+/**
+ * Dossier
+ *
+ * Everything known about one record, with the source of every fact.
+ */
+export type Dossier = {
+  /**
+   * Credits
+   */
+  credits?: Array<Credit>;
+  /**
+   * Errors
+   */
+  errors?: Array<AdapterError>;
+  /**
+   * Generated At
+   */
+  generated_at: string;
+  identity: Identity;
+  /**
+   * Links
+   */
+  links?: Array<Link>;
+  /**
+   * Metrics
+   */
+  metrics?: Array<Metric>;
+  query: Query;
+  /**
+   * Relations
+   */
+  relations?: Array<Relation>;
+  /**
+   * Review Links
+   */
+  review_links?: Array<ReviewLink>;
+  /**
+   * Tags
+   */
+  tags?: Array<Tag>;
+  /**
+   * Texts
+   */
+  texts?: Array<Text>;
+};
+
+/**
+ * Entity
+ *
+ * Something the record is related to.
+ */
+export type Entity = {
+  /**
+   * Artist
+   */
+  artist?: string | null;
+  /**
+   * Date
+   */
+  date?: string | null;
+  /**
+   * Ids
+   */
+  ids?: {
+    [key in IdKind]?: string;
+  };
+  /**
+   * Name
+   */
+  name: string;
+  type: EntityType;
+  /**
+   * Url
+   */
+  url?: string | null;
+};
+
+/**
+ * EntityKind
+ *
+ * Kind of record a query asks about.
+ */
+export type EntityKind = 'track' | 'album' | 'artist' | 'label';
+
+/**
+ * EntityType
+ *
+ * Type of a related entity.
+ */
+export type EntityType =
+  'recording' | 'release' | 'artist' | 'label' | 'work' | 'mix' | 'broadcast' | 'chart';
+
+/**
+ * ErrorKind
+ *
+ * Why an adapter contributed nothing or only part of its data.
+ */
+export type ErrorKind =
+  | 'skipped'
+  | 'unsupported'
+  | 'failed'
+  | 'timeout'
+  | 'blocked'
+  | 'rate_limited'
+  | 'not_found'
+  | 'no_match';
+
+/**
+ * ExternalId
+ *
+ * Identifier of the record in an external namespace.
+ */
+export type ExternalId = {
+  kind: IdKind;
+  /**
+   * Sources
+   */
+  sources: Array<Provenance>;
+  /**
+   * Value
+   */
+  value: string;
+};
+
+/**
+ * IdKind
+ *
+ * Namespace of an external identifier.
+ */
+export type IdKind =
+  | 'musicbrainz_recording'
+  | 'musicbrainz_track'
+  | 'musicbrainz_release'
+  | 'musicbrainz_release_group'
+  | 'musicbrainz_artist'
+  | 'musicbrainz_work'
+  | 'musicbrainz_label'
+  | 'discogs_release'
+  | 'discogs_master'
+  | 'discogs_artist'
+  | 'discogs_label'
+  | 'wikidata'
+  | 'bandcamp_album'
+  | 'bandcamp_track'
+  | 'bandcamp_account'
+  | 'spotify'
+  | 'apple_music'
+  | 'deezer'
+  | 'soundcloud'
+  | 'beatport_track'
+  | 'beatport_release'
+  | 'beatport_artist'
+  | 'beatport_label'
+  | 'isrc';
+
+export type Identity = RecordIdentity | ArtistIdentity | LabelIdentity;
+
+export type JsonValue = unknown;
+
+/**
+ * LabelIdentity
+ *
+ * Canonical identity of a label and disagreements between sources.
+ */
+export type LabelIdentity = {
+  /**
+   * ISO date, possibly partial
+   */
+  begin?: SourcedStr | null;
+  /**
+   * Country as a source gives it
+   */
+  country?: SourcedStr | null;
+  /**
+   * Comment that tells namesakes apart
+   */
+  disambiguation?: SourcedStr | null;
+  /**
+   * Discrepancies
+   */
+  discrepancies?: Array<Discrepancy>;
+  /**
+   * ISO date, possibly partial
+   */
+  end?: SourcedStr | null;
+  /**
+   * External Ids
+   */
+  external_ids?: Array<ExternalId>;
+  /**
+   * Kind
+   */
+  kind?: 'label';
+  /**
+   * Location as a source gives it
+   */
+  location?: SourcedStr | null;
+  name?: SourcedStr | null;
+};
+
+/**
+ * LabelQuery
+ *
+ * Label named by name, or the URL of its page.
+ */
+export type LabelQuery = {
+  /**
+   * Ids
+   *
+   * Identifiers recognized in the URL, and an ISRC the caller knows
+   */
+  ids?: {
+    [key in IdKind]?: string;
+  };
+  /**
+   * Kind
+   */
+  kind?: 'label';
+  /**
+   * Name
+   */
+  name?: string | null;
+  /**
+   * Url
+   */
+  url?: string | null;
+};
+
+/**
+ * LabelRef
+ *
+ * Label and catalog number of a release.
+ */
+export type LabelRef = {
+  /**
+   * Catalog Number
+   */
+  catalog_number?: string | null;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Sources
+   */
+  sources: Array<Provenance>;
+};
+
+/**
+ * Link
+ *
+ * Page of the record or its artist on a service.
+ */
+export type Link = {
+  /**
+   * Preview Url
+   */
+  preview_url?: string | null;
+  /**
+   * Service
+   */
+  service: string;
+  /**
+   * Sources
+   */
+  sources: Array<Provenance>;
+  target: LinkTarget;
+  /**
+   * Url
+   */
+  url: string;
+};
+
+export type LinkService = 'apple' | 'spotify' | 'yandex' | 'youtube' | 'bandcamp';
+
+/**
+ * LinkSlot
+ *
+ * One fixed streaming link; a disabled or empty slot is left out of the post.
+ */
+export type LinkSlot = {
+  /**
+   * Enabled
+   */
+  enabled?: boolean;
+  service: LinkService;
+  /**
+   * Url
+   */
+  url?: string | null;
+};
+
+/**
+ * LinkTarget
+ *
+ * What a link opens.
+ */
+export type LinkTarget = 'track' | 'album' | 'artist' | 'label' | 'other';
+
+export type LookupStatus = 'pending' | 'running' | 'done' | 'failed';
+
+/**
+ * Metric
+ *
+ * Count or score that one source reports; never combined across sources.
+ */
+export type Metric = {
+  kind: MetricKind;
+  /**
+   * Scale
+   *
+   * Highest possible value, if bounded
+   */
+  scale?: number | null;
+  scope: Scope;
+  /**
+   * Sources
+   */
+  sources: Array<Provenance>;
+  /**
+   * Value
+   */
+  value: number;
+};
+
+/**
+ * MetricKind
+ *
+ * What a count measures.
+ */
+export type MetricKind =
+  'listens' | 'listeners' | 'likes' | 'reposts' | 'popularity' | 'user_score' | 'rating_votes';
+
+export type PostMode = 'caption' | 'text';
+
+/**
+ * Problem
+ *
  * RFC 9457 problem details returned for every error response.
  */
 export type Problem = {
-  type?: string;
-  title: string;
-  status: number;
+  /**
+   * Detail
+   */
   detail?: unknown;
-  instance?: string;
-  request_id?: string;
+  /**
+   * Errors
+   */
   errors?: Array<{
     [key: string]: unknown;
-  }>;
+  }> | null;
+  /**
+   * Instance
+   */
+  instance?: string | null;
+  /**
+   * Request Id
+   */
+  request_id?: string | null;
+  /**
+   * Status
+   */
+  status: number;
+  /**
+   * Title
+   */
+  title: string;
+  /**
+   * Type
+   */
+  type?: string;
 };
+
+/**
+ * Provenance
+ *
+ * Adapter and page where a fact was found.
+ */
+export type Provenance = {
+  /**
+   * Source
+   */
+  source: string;
+  /**
+   * Url
+   */
+  url?: string | null;
+};
+
+export type Query = TrackQuery | AlbumQuery | ArtistQuery | LabelQuery | UnresolvedQuery;
+
+/**
+ * Rating
+ *
+ * Score given by a review.
+ */
+export type Rating = {
+  /**
+   * Scale
+   */
+  scale?: number | null;
+  /**
+   * Text
+   *
+   * Score as printed, such as 'B+'
+   */
+  text?: string | null;
+  /**
+   * Value
+   */
+  value?: number | null;
+};
+
+/**
+ * RecordIdentity
+ *
+ * Canonical identity of a track or album and disagreements between sources.
+ */
+export type RecordIdentity = {
+  artist?: SourcedStr | null;
+  /**
+   * Tempo in beats per minute
+   */
+  bpm?: SourcedFloat | null;
+  /**
+   * Copyrights
+   *
+   * Copyright (©) and phonographic copyright (℗) lines
+   */
+  copyrights?: Array<SourcedStr>;
+  /**
+   * ISO date, possibly partial
+   */
+  date?: SourcedStr | null;
+  /**
+   * Discrepancies
+   */
+  discrepancies?: Array<Discrepancy>;
+  /**
+   * External Ids
+   */
+  external_ids?: Array<ExternalId>;
+  /**
+   * Isrcs
+   */
+  isrcs?: Array<SourcedStr>;
+  /**
+   * Musical key as a source gives it
+   */
+  key?: SourcedStr | null;
+  /**
+   * Track, album, or unknown
+   */
+  kind?: EntityKind | null;
+  /**
+   * Labels
+   */
+  labels?: Array<LabelRef>;
+  title?: SourcedStr | null;
+  /**
+   * Upcs
+   */
+  upcs?: Array<SourcedStr>;
+  version?: VersionInfo;
+};
+
+/**
+ * Relation
+ *
+ * Connection between the record and another entity.
+ */
+export type Relation = {
+  /**
+   * Element
+   *
+   * Sound element identified in a sample connection
+   */
+  element?: string | null;
+  kind: RelationKind;
+  /**
+   * Note
+   */
+  note?: string | null;
+  /**
+   * Recording Offset
+   *
+   * Seconds into the queried recording
+   */
+  recording_offset?: number | null;
+  scope: Scope;
+  /**
+   * Similarity Observations
+   */
+  similarity_observations?: Array<SimilarityObservation>;
+  /**
+   * Sources
+   */
+  sources: Array<Provenance>;
+  target: Entity;
+  /**
+   * Target Offset
+   *
+   * Seconds into the related recording
+   */
+  target_offset?: number | null;
+};
+
+/**
+ * RelationKind
+ *
+ * How a related entity is connected to the record.
+ */
+export type RelationKind =
+  | 'member'
+  | 'project'
+  | 'associated'
+  | 'alias'
+  | 'label'
+  | 'parent_label'
+  | 'sublabel'
+  | 'label_release'
+  | 'release'
+  | 'appears_on'
+  | 'compilation'
+  | 'mix'
+  | 'broadcast'
+  | 'cover_of'
+  | 'covered_by'
+  | 'remix_of'
+  | 'remixed_by'
+  | 'samples'
+  | 'sampled_by'
+  | 'interpolates'
+  | 'interpolated_by'
+  | 'reposted_by'
+  | 'charted_by'
+  | 'charted_in'
+  | 'similar'
+  | 'similar_artist_recording'
+  | 'co_played'
+  | 'other_version';
+
+/**
+ * ResetTechField
+ *
+ * The tech field to restore to its dossier value.
+ */
+export type ResetTechField = {
+  field: TechField;
+};
+
+/**
+ * Review
+ *
+ * A review with its tech part and lookup state.
+ */
+export type Review = {
+  /**
+   * Album Query
+   */
+  album_query: string;
+  /**
+   * Artist Query
+   */
+  artist_query: string;
+  /**
+   * Body
+   *
+   * ProseMirror document
+   */
+  body: {
+    [key: string]: JsonValue;
+  } | null;
+  /**
+   * Cover Id
+   */
+  cover_id: string | null;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Lookup Error
+   */
+  lookup_error: string | null;
+  lookup_status: LookupStatus;
+  post_mode: PostMode;
+  status: ReviewStatus;
+  tech: TechPart;
+  /**
+   * Tech part derived from the dossier
+   */
+  tech_auto: TechPart | null;
+  /**
+   * Updated At
+   */
+  updated_at: string;
+};
+
+/**
+ * ReviewLink
+ *
+ * Page containing a review of the record.
+ */
+export type ReviewLink = {
+  /**
+   * Publication
+   */
+  publication?: string | null;
+  /**
+   * Sources
+   */
+  sources: Array<Provenance>;
+  /**
+   * Url
+   */
+  url: string;
+};
+
+export type ReviewStatus = 'draft' | 'scheduled' | 'published' | 'missed';
+
+/**
+ * ReviewSummary
+ *
+ * A review in the list.
+ */
+export type ReviewSummary = {
+  /**
+   * Album
+   */
+  album: string;
+  /**
+   * Artist
+   */
+  artist: string;
+  /**
+   * Cover Id
+   */
+  cover_id: string | null;
+  /**
+   * Id
+   */
+  id: string;
+  lookup_status: LookupStatus;
+  status: ReviewStatus;
+  /**
+   * Updated At
+   */
+  updated_at: string;
+};
+
+/**
+ * Scope
+ *
+ * What a fact describes: the recording itself, its release, or something wider.
+ */
+export type Scope = 'recording' | 'work' | 'release' | 'release_group' | 'artist' | 'label';
+
+/**
+ * SimilarityObservation
+ *
+ * A source's score and position for a similarity relation.
+ */
+export type SimilarityObservation = {
+  provenance: Provenance;
+  /**
+   * Rank
+   *
+   * One-based position in the source response
+   */
+  rank: number;
+  /**
+   * Score
+   *
+   * Original score from the source
+   */
+  score?: number | null;
+};
+
+/**
+ * SourceAccess
+ *
+ * Configured routes used to obtain a source's answers.
+ */
+export type SourceAccess = {
+  /**
+   * Api
+   */
+  api?: boolean;
+  /**
+   * Browser Headless
+   */
+  browser_headless?: boolean | null;
+  /**
+   * Headed Fallback
+   */
+  headed_fallback?: boolean;
+  /**
+   * Html Transports
+   */
+  html_transports?: Array<string>;
+};
+
+/**
+ * Sourced[ArtistType]
+ */
+export type SourcedArtistType = {
+  /**
+   * Sources
+   */
+  sources: Array<Provenance>;
+  value: ArtistType;
+};
+
+/**
+ * Sourced[float]
+ */
+export type SourcedFloat = {
+  /**
+   * Sources
+   */
+  sources: Array<Provenance>;
+  /**
+   * Value
+   */
+  value: number;
+};
+
+/**
+ * Sourced[str]
+ */
+export type SourcedStr = {
+  /**
+   * Sources
+   */
+  sources: Array<Provenance>;
+  /**
+   * Value
+   */
+  value: string;
+};
+
+/**
+ * Tag
+ *
+ * Genre, style, mood, or free-form tag.
+ */
+export type Tag = {
+  /**
+   * Context Url
+   *
+   * Episode or set whose context this tag describes, rather than the record
+   */
+  context_url?: string | null;
+  kind?: TagKind;
+  /**
+   * Name
+   */
+  name: string;
+  scope: Scope;
+  /**
+   * Sources
+   */
+  sources: Array<Provenance>;
+  /**
+   * Weight
+   *
+   * Relative weight in the source, scaled to 0-1
+   */
+  weight?: number | null;
+};
+
+/**
+ * TagKind
+ *
+ * Vocabulary a tag comes from.
+ */
+export type TagKind =
+  'genre' | 'secondary_genre' | 'style' | 'mood' | 'theme' | 'descriptor' | 'tag';
+
+/**
+ * TagSuggestion
+ *
+ * A ranked genre tag of the dossier with its hashtag.
+ */
+export type TagSuggestion = {
+  /**
+   * Hashtag
+   */
+  hashtag: string;
+  /**
+   * Kind
+   */
+  kind: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Source Count
+   */
+  source_count: number;
+  /**
+   * Weight
+   */
+  weight: number | null;
+};
+
+export type TechField = 'artist' | 'title' | 'year' | 'label' | 'tags' | 'links';
+
+/**
+ * TechPart
+ *
+ * Artist, album, year, label, hashtags, and links of a post.
+ */
+export type TechPart = {
+  /**
+   * Artist
+   */
+  artist: string;
+  /**
+   * Label
+   */
+  label?: string | null;
+  /**
+   * Links
+   *
+   * One slot per service in the order apple, spotify, yandex, youtube, bandcamp
+   */
+  links: Array<LinkSlot>;
+  /**
+   * Tags
+   */
+  tags?: Array<string>;
+  /**
+   * Title
+   */
+  title: string;
+  /**
+   * Year
+   */
+  year?: number | null;
+};
+
+/**
+ * Text
+ *
+ * Review, description, or note about the record.
+ */
+export type Text = {
+  /**
+   * Author
+   */
+  author?: string | null;
+  /**
+   * Body
+   */
+  body: string;
+  /**
+   * Date
+   */
+  date?: string | null;
+  kind: TextKind;
+  /**
+   * Language
+   */
+  language?: string | null;
+  /**
+   * Publication
+   */
+  publication?: string | null;
+  rating?: Rating | null;
+  scope: Scope;
+  /**
+   * Sources
+   */
+  sources: Array<Provenance>;
+  /**
+   * Title
+   */
+  title?: string | null;
+};
+
+/**
+ * TextKind
+ *
+ * Origin of a text about the record.
+ */
+export type TextKind =
+  'review' | 'editorial' | 'label' | 'shop' | 'wiki' | 'user' | 'lyrics' | 'broadcast';
+
+/**
+ * TrackQuery
+ *
+ * Track named by artist and title, or the URL of its page.
+ */
+export type TrackQuery = {
+  /**
+   * Artist
+   */
+  artist?: string | null;
+  /**
+   * Ids
+   *
+   * Identifiers recognized in the URL, and an ISRC the caller knows
+   */
+  ids?: {
+    [key in IdKind]?: string;
+  };
+  /**
+   * Kind
+   */
+  kind?: 'track';
+  /**
+   * Title
+   */
+  title?: string | null;
+  /**
+   * Url
+   */
+  url?: string | null;
+};
+
+/**
+ * UnresolvedQuery
+ *
+ * URL of a page whose record kind only the resolving source can tell.
+ */
+export type UnresolvedQuery = {
+  /**
+   * Ids
+   *
+   * Identifiers recognized in the URL, and an ISRC the caller knows
+   */
+  ids?: {
+    [key in IdKind]?: string;
+  };
+  /**
+   * Kind
+   */
+  kind?: null;
+  /**
+   * Url
+   */
+  url: string;
+};
+
+/**
+ * UpdateReview
+ *
+ * Partial update; omitted fields stay unchanged, a null `cover_id` clears the cover.
+ */
+export type UpdateReview = {
+  /**
+   * Body
+   */
+  body?: {
+    [key: string]: JsonValue;
+  } | null;
+  /**
+   * Cover Id
+   */
+  cover_id?: string | null;
+  post_mode?: PostMode | null;
+  tech?: TechPart | null;
+};
+
+/**
+ * VersionInfo
+ *
+ * Version of a record with the title marker it was derived from.
+ */
+export type VersionInfo = {
+  /**
+   * Detail
+   *
+   * Marker text, such as 'Four Tet Remix'
+   */
+  detail?: string | null;
+  kind?: VersionKind;
+};
+
+/**
+ * VersionKind
+ *
+ * Version of a recording or release; `original` means no version marker was found.
+ */
+export type VersionKind =
+  | 'original'
+  | 'remix'
+  | 'live'
+  | 'demo'
+  | 'cover'
+  | 'instrumental'
+  | 'acoustic'
+  | 'edit'
+  | 'extended'
+  | 'dub'
+  | 'alternate'
+  | 'reissue'
+  | 'remaster';
+
+/**
+ * Cover
+ *
+ * A cover candidate of a review.
+ */
+export type CoverWritable = {
+  /**
+   * Has Thumbnail
+   */
+  has_thumbnail: boolean;
+  /**
+   * Height
+   */
+  height: number;
+  /**
+   * Id
+   */
+  id: string;
+  origin: CoverOrigin;
+  /**
+   * Position
+   */
+  position: number;
+  /**
+   * Public Url
+   */
+  public_url: string | null;
+  /**
+   * Source
+   */
+  source: string | null;
+  /**
+   * Width
+   */
+  width: number;
+};
+
+export type CoversImageData = {
+  body?: never;
+  path: {
+    /**
+     * Cover Id
+     */
+    cover_id: string;
+  };
+  query?: never;
+  url: '/api/v1/covers/{cover_id}/image';
+};
+
+export type CoversImageErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type CoversImageError = CoversImageErrors[keyof CoversImageErrors];
+
+export type CoversImageResponses = {
+  /**
+   * JPEG image
+   */
+  200: unknown;
+};
+
+export type CoversThumbnailData = {
+  body?: never;
+  path: {
+    /**
+     * Cover Id
+     */
+    cover_id: string;
+  };
+  query?: never;
+  url: '/api/v1/covers/{cover_id}/thumbnail';
+};
+
+export type CoversThumbnailErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type CoversThumbnailError = CoversThumbnailErrors[keyof CoversThumbnailErrors];
+
+export type CoversThumbnailResponses = {
+  /**
+   * JPEG image
+   */
+  200: unknown;
+};
+
+export type ReviewsListData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Status
+     */
+    status?: ReviewStatus | null;
+    /**
+     * Q
+     *
+     * Words of artist or album
+     */
+    q?: string | null;
+  };
+  url: '/api/v1/reviews';
+};
+
+export type ReviewsListErrors = {
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ReviewsListError = ReviewsListErrors[keyof ReviewsListErrors];
+
+export type ReviewsListResponses = {
+  /**
+   * Response Reviews-List
+   *
+   * Successful Response
+   */
+  200: Array<ReviewSummary>;
+};
+
+export type ReviewsListResponse = ReviewsListResponses[keyof ReviewsListResponses];
+
+export type ReviewsCreateData = {
+  body: CreateReview;
+  path?: never;
+  query?: never;
+  url: '/api/v1/reviews';
+};
+
+export type ReviewsCreateErrors = {
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ReviewsCreateError = ReviewsCreateErrors[keyof ReviewsCreateErrors];
+
+export type ReviewsCreateResponses = {
+  /**
+   * Successful Response
+   */
+  201: Review;
+};
+
+export type ReviewsCreateResponse = ReviewsCreateResponses[keyof ReviewsCreateResponses];
+
+export type ReviewsDeleteData = {
+  body?: never;
+  path: {
+    /**
+     * Review Id
+     */
+    review_id: string;
+  };
+  query?: never;
+  url: '/api/v1/reviews/{review_id}';
+};
+
+export type ReviewsDeleteErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ReviewsDeleteError = ReviewsDeleteErrors[keyof ReviewsDeleteErrors];
+
+export type ReviewsDeleteResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type ReviewsDeleteResponse = ReviewsDeleteResponses[keyof ReviewsDeleteResponses];
+
+export type ReviewsReadData = {
+  body?: never;
+  path: {
+    /**
+     * Review Id
+     */
+    review_id: string;
+  };
+  query?: never;
+  url: '/api/v1/reviews/{review_id}';
+};
+
+export type ReviewsReadErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ReviewsReadError = ReviewsReadErrors[keyof ReviewsReadErrors];
+
+export type ReviewsReadResponses = {
+  /**
+   * Successful Response
+   */
+  200: Review;
+};
+
+export type ReviewsReadResponse = ReviewsReadResponses[keyof ReviewsReadResponses];
+
+export type ReviewsUpdateData = {
+  body: UpdateReview;
+  path: {
+    /**
+     * Review Id
+     */
+    review_id: string;
+  };
+  query?: never;
+  url: '/api/v1/reviews/{review_id}';
+};
+
+export type ReviewsUpdateErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ReviewsUpdateError = ReviewsUpdateErrors[keyof ReviewsUpdateErrors];
+
+export type ReviewsUpdateResponses = {
+  /**
+   * Successful Response
+   */
+  200: Review;
+};
+
+export type ReviewsUpdateResponse = ReviewsUpdateResponses[keyof ReviewsUpdateResponses];
+
+export type CoversListData = {
+  body?: never;
+  path: {
+    /**
+     * Review Id
+     */
+    review_id: string;
+  };
+  query?: never;
+  url: '/api/v1/reviews/{review_id}/covers';
+};
+
+export type CoversListErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type CoversListError = CoversListErrors[keyof CoversListErrors];
+
+export type CoversListResponses = {
+  /**
+   * Response Covers-List
+   *
+   * Successful Response
+   */
+  200: Array<Cover>;
+};
+
+export type CoversListResponse = CoversListResponses[keyof CoversListResponses];
+
+export type CoversUploadData = {
+  body: BodyCoversUpload;
+  path: {
+    /**
+     * Review Id
+     */
+    review_id: string;
+  };
+  query?: never;
+  url: '/api/v1/reviews/{review_id}/covers';
+};
+
+export type CoversUploadErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type CoversUploadError = CoversUploadErrors[keyof CoversUploadErrors];
+
+export type CoversUploadResponses = {
+  /**
+   * Successful Response
+   */
+  201: Cover;
+};
+
+export type CoversUploadResponse = CoversUploadResponses[keyof CoversUploadResponses];
+
+export type ReviewsDossierData = {
+  body?: never;
+  path: {
+    /**
+     * Review Id
+     */
+    review_id: string;
+  };
+  query?: never;
+  url: '/api/v1/reviews/{review_id}/dossier';
+};
+
+export type ReviewsDossierErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ReviewsDossierError = ReviewsDossierErrors[keyof ReviewsDossierErrors];
+
+export type ReviewsDossierResponses = {
+  /**
+   * Successful Response
+   */
+  200: Dossier;
+};
+
+export type ReviewsDossierResponse = ReviewsDossierResponses[keyof ReviewsDossierResponses];
+
+export type ReviewsLookupData = {
+  body?: never;
+  path: {
+    /**
+     * Review Id
+     */
+    review_id: string;
+  };
+  query?: never;
+  url: '/api/v1/reviews/{review_id}/lookup';
+};
+
+export type ReviewsLookupErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Conflict
+   */
+  409: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ReviewsLookupError = ReviewsLookupErrors[keyof ReviewsLookupErrors];
+
+export type ReviewsLookupResponses = {
+  /**
+   * Successful Response
+   */
+  202: Review;
+};
+
+export type ReviewsLookupResponse = ReviewsLookupResponses[keyof ReviewsLookupResponses];
+
+export type ReviewsTagSuggestionsData = {
+  body?: never;
+  path: {
+    /**
+     * Review Id
+     */
+    review_id: string;
+  };
+  query?: never;
+  url: '/api/v1/reviews/{review_id}/tag-suggestions';
+};
+
+export type ReviewsTagSuggestionsErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ReviewsTagSuggestionsError =
+  ReviewsTagSuggestionsErrors[keyof ReviewsTagSuggestionsErrors];
+
+export type ReviewsTagSuggestionsResponses = {
+  /**
+   * Response Reviews-Tag-Suggestions
+   *
+   * Successful Response
+   */
+  200: Array<TagSuggestion>;
+};
+
+export type ReviewsTagSuggestionsResponse =
+  ReviewsTagSuggestionsResponses[keyof ReviewsTagSuggestionsResponses];
+
+export type ReviewsResetTechData = {
+  body: ResetTechField;
+  path: {
+    /**
+     * Review Id
+     */
+    review_id: string;
+  };
+  query?: never;
+  url: '/api/v1/reviews/{review_id}/tech/reset';
+};
+
+export type ReviewsResetTechErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Conflict
+   */
+  409: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ReviewsResetTechError = ReviewsResetTechErrors[keyof ReviewsResetTechErrors];
+
+export type ReviewsResetTechResponses = {
+  /**
+   * Successful Response
+   */
+  200: Review;
+};
+
+export type ReviewsResetTechResponse = ReviewsResetTechResponses[keyof ReviewsResetTechResponses];
+
+export type HealthLiveData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/live';
+};
+
+export type HealthLiveResponses = {
+  /**
+   * Response Health-Live
+   *
+   * Successful Response
+   */
+  200: {
+    [key: string]: string;
+  };
+};
+
+export type HealthLiveResponse = HealthLiveResponses[keyof HealthLiveResponses];
+
+export type HealthReadyData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/ready';
+};
+
+export type HealthReadyResponses = {
+  /**
+   * Response Health-Ready
+   *
+   * Successful Response
+   */
+  200: {
+    [key: string]: unknown;
+  };
+};
+
+export type HealthReadyResponse = HealthReadyResponses[keyof HealthReadyResponses];

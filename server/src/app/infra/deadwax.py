@@ -1,0 +1,116 @@
+from collections.abc import AsyncIterator, Collection, Iterable
+from contextlib import asynccontextmanager
+from importlib.metadata import version
+from typing import Final, final
+
+import httpx
+from deadwax import (
+    AlbumQuery,
+    CacheSettings,
+    Deadwax,
+    Dossier,
+    Link,
+    LookupConfig,
+    PerSourceSettings,
+    Provenance,
+    RecordIdentity,
+    Request,
+    Tag,
+)
+
+from app.config import Settings
+from app.services.lookup import LinkCandidate, LookupResult, TagCandidate
+
+DISTRIBUTION: Final[str] = "deadwax"
+
+
+def lookup_config(settings: Settings) -> LookupConfig:
+    """Configure deadwax from the application settings."""
+    credentials = settings.deadwax
+    sources = PerSourceSettings.model_validate(
+        {
+            "lastfm": {"api_key": credentials.lastfm_api_key},
+            "discogs": {"token": credentials.discogs_token},
+            "spotify": {
+                "client_id": credentials.spotify_client_id,
+                "client_secret": credentials.spotify_client_secret,
+            },
+            "youtube": {"api_key": credentials.youtube_api_key},
+        },
+    )
+    return LookupConfig(
+        cache=CacheSettings(path=settings.deadwax_cache_path),
+        adapter_timeout=credentials.adapter_timeout,
+        concurrency=credentials.concurrency,
+        sources=sources,
+    )
+
+
+def source_count(sources: Iterable[Provenance]) -> int:
+    """Count the distinct adapters behind a fact."""
+    return len({provenance.source for provenance in sources})
+
+
+def tag_candidate(tag: Tag) -> TagCandidate:
+    """Map a deadwax tag."""
+    return TagCandidate(
+        name=tag.name,
+        kind=tag.kind.value,
+        weight=tag.weight,
+        source_count=source_count(tag.sources),
+    )
+
+
+def link_candidate(link: Link) -> LinkCandidate:
+    """Map a deadwax link."""
+    return LinkCandidate(
+        service=link.service,
+        url=link.url,
+        target=link.target.value,
+        source_count=source_count(link.sources),
+    )
+
+
+def to_lookup_result(dossier: Dossier, deadwax_version: str) -> LookupResult:
+    """Map a dossier to the facts the tech part needs, keeping the whole dossier as JSON."""
+    identity = dossier.identity
+    record = identity if isinstance(identity, RecordIdentity) else RecordIdentity()
+    return LookupResult(
+        artist=record.artist.value if record.artist is not None else None,
+        title=record.title.value if record.title is not None else None,
+        date=record.date.value if record.date is not None else None,
+        labels=tuple(label.name for label in record.labels),
+        # Tags of a radio episode or DJ set describe that context, not the album.
+        tags=tuple(tag_candidate(tag) for tag in dossier.tags if tag.context_url is None),
+        links=tuple(link_candidate(link) for link in dossier.links),
+        dossier_json=dossier.model_dump(mode="json"),
+        deadwax_version=deadwax_version,
+    )
+
+
+@final
+class DeadwaxLookup:
+    """Reference lookups through one open deadwax client; implements `ReferenceLookup`."""
+
+    def __init__(self, client: Deadwax, *, include: Collection[str] | None = None) -> None:
+        self._client = client
+        self._include = include
+        self._version = version(DISTRIBUTION)
+
+    async def lookup(self, artist: str, album: str) -> LookupResult:
+        """Look the album up in the configured deadwax sources."""
+        request = Request(query=AlbumQuery(artist=artist, title=album))
+        dossier = await self._client.lookup(request, include=self._include)
+        return to_lookup_result(dossier, self._version)
+
+
+@asynccontextmanager
+async def open_deadwax_lookup(
+    settings: Settings,
+    *,
+    transport: httpx.AsyncBaseTransport | None = None,
+    include: Collection[str] | None = None,
+) -> AsyncIterator[DeadwaxLookup]:
+    """Open the deadwax client and its response cache for one application lifespan."""
+    async with Deadwax(lookup_config(settings), transport=transport) as client:
+        yield DeadwaxLookup(client, include=include)

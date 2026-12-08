@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
+from tests.fakes import FakeLookup
 
 
 @pytest.fixture(autouse=True)
@@ -46,9 +47,15 @@ def settings(tmp_path: Path) -> Settings:
 
 
 @pytest.fixture
-def app(settings: Settings, tmp_path: Path) -> FastAPI:
-    """Create an application from the test settings, without a built client."""
-    return create_app(settings, frontend_dir=tmp_path / "no-frontend")
+def lookup() -> FakeLookup:
+    """Provide the reference lookup of the test application in place of deadwax."""
+    return FakeLookup()
+
+
+@pytest.fixture
+def app(settings: Settings, tmp_path: Path, lookup: FakeLookup) -> FastAPI:
+    """Create an application from the test settings, without a built client or deadwax."""
+    return create_app(settings, frontend_dir=tmp_path / "no-frontend", reference_lookup=lookup)
 
 
 @pytest.fixture

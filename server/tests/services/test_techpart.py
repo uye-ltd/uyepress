@@ -1,0 +1,219 @@
+from dataclasses import replace
+
+import pytest
+
+from app.services.errors import InvalidInputError
+from app.services.lookup import LinkCandidate, TagCandidate
+from app.services.techpart import (
+    LINK_SERVICES,
+    LinkSlot,
+    TechPart,
+    derive_tech,
+    initial_tech,
+    map_links,
+    merge_tech,
+    normalize_hashtag,
+    normalize_tech,
+    parse_year,
+    rank_tags,
+    reset_field,
+)
+from tests.fakes import lookup_result
+
+
+@pytest.mark.parametrize(
+    ("name", "hashtag"),
+    [
+        ("Dungeon Synth", "dungeon_synth"),
+        ("Post-Rock", "post_rock"),
+        ("  #Hip Hop ", "hip_hop"),
+        ("Drum & Bass", "drum_bass"),
+        ("R&B", "rb"),
+        ("Neo-Psychedelia / Space Rock", "neo_psychedelia_space_rock"),
+        ("Лоу-фай", "лоу_фай"),
+        ("Musique concrète", "musique_concrète"),
+        ("!!!", ""),
+    ],
+)
+def test_normalize_hashtag(name: str, hashtag: str) -> None:
+    assert normalize_hashtag(name) == hashtag
+
+
+def test_rank_tags_orders_by_weight_then_sources_and_dedupes() -> None:
+    tags = [
+        TagCandidate("Ambient", "style", 0.5, 1),
+        TagCandidate("Electronic", "genre", 0.5, 3),
+        TagCandidate("Dungeon Synth", "genre", 0.9, 1),
+        TagCandidate("dungeon-synth", "style", 0.2, 5),
+        TagCandidate("Dark", "mood", 1.0, 9),
+        TagCandidate("Drone", "secondary_genre", None, 4),
+        TagCandidate("Field Recordings", "tag", 1.0, 9),
+        TagCandidate("???", "genre", 1.0, 9),
+    ]
+
+    suggestions = rank_tags(tags)
+
+    assert [s.hashtag for s in suggestions] == ["dungeon_synth", "electronic", "ambient", "drone"]
+    assert suggestions[0].name == "Dungeon Synth"
+    assert suggestions[0].source_count == 1
+
+
+def test_rank_tags_breaks_ties_by_kind_then_name() -> None:
+    tags = [
+        TagCandidate("Zeuhl", "style", 0.5, 1),
+        TagCandidate("Ambient", "style", 0.5, 1),
+        TagCandidate("Rock", "genre", 0.5, 1),
+    ]
+
+    assert [s.hashtag for s in rank_tags(tags)] == ["rock", "ambient", "zeuhl"]
+
+
+def test_map_links_fills_slots_with_preferred_album_pages() -> None:
+    links = [
+        LinkCandidate("youtube", "https://youtube.com/playlist?list=a", "album", 3),
+        LinkCandidate("youtube_music", "https://music.youtube.com/playlist?list=b", "album", 1),
+        LinkCandidate("spotify", "https://open.spotify.com/track/1", "track", 5),
+        LinkCandidate("spotify", "https://open.spotify.com/album/1", "album", 1),
+        LinkCandidate("spotify", "https://open.spotify.com/album/2", "album", 2),
+        LinkCandidate("itunes_store", "https://itunes.apple.com/us/album/1", "album", 4),
+        LinkCandidate("yandex", "https://music.yandex.ru/album/1", "album", 1),
+        LinkCandidate("deezer", "https://deezer.com/album/1", "album", 1),
+        LinkCandidate("bandcamp", "https://x.bandcamp.com", "artist", 1),
+    ]
+
+    slots = map_links(links)
+
+    assert slots == (
+        LinkSlot("apple", "https://itunes.apple.com/us/album/1"),
+        LinkSlot("spotify", "https://open.spotify.com/album/2"),
+        LinkSlot("yandex", "https://music.yandex.ru/album/1"),
+        LinkSlot("youtube", "https://music.youtube.com/playlist?list=b"),
+        LinkSlot("bandcamp", None),
+    )
+
+
+@pytest.mark.parametrize(
+    ("date", "year"),
+    [("1994-05-02", 1994), ("1994", 1994), ("94", None), (None, None), ("", None)],
+)
+def test_parse_year(date: str | None, year: int | None) -> None:
+    assert parse_year(date) == year
+
+
+def test_derive_tech_from_lookup() -> None:
+    tech = derive_tech(lookup_result(), "daniel crommie", "animosity")
+
+    assert tech == TechPart(
+        artist="Daniel Crommie",
+        title="Animosity",
+        year=2019,
+        label="Mental Experience",
+        tags=("dungeon_synth", "electronic", "ambient"),
+        links=(
+            LinkSlot("apple", "https://music.apple.com/us/album/animosity/1"),
+            LinkSlot("spotify"),
+            LinkSlot("yandex"),
+            LinkSlot("youtube"),
+            LinkSlot("bandcamp", "https://crommie.bandcamp.com/album/animosity"),
+        ),
+    )
+
+
+def test_derive_tech_selects_top_four_tags_and_falls_back_to_query() -> None:
+    tags = tuple(TagCandidate(f"Genre {n}", "genre", n / 10, 1) for n in range(6))
+    result = lookup_result(artist=None, title=None, date=None, labels=(), tags=tags, links=())
+
+    tech = derive_tech(result, "Artist", "Album")
+
+    assert (tech.artist, tech.title, tech.year, tech.label) == ("Artist", "Album", None, None)
+    assert tech.tags == ("genre_5", "genre_4", "genre_3", "genre_2")
+    assert tech.links == initial_tech("a", "b").links
+
+
+def test_initial_tech_has_every_slot_in_order() -> None:
+    tech = initial_tech("Artist", "Album")
+
+    assert [slot.service for slot in tech.links] == list(LINK_SERVICES)
+    assert all(slot.url is None and slot.enabled for slot in tech.links)
+
+
+def test_merge_keeps_author_edits_and_takes_new_values_elsewhere() -> None:
+    previous = derive_tech(lookup_result(), "a", "b")
+    current = replace(
+        previous,
+        label="Edited Label",
+        tags=("my_tag",),
+        links=(replace(previous.links[0], enabled=False), *previous.links[1:]),
+    )
+    new = replace(
+        previous,
+        year=2020,
+        label="New Label",
+        tags=("new",),
+        links=tuple(replace(slot, url=f"https://new/{slot.service}") for slot in previous.links),
+    )
+
+    merged = merge_tech(current, previous, new)
+
+    assert merged.year == 2020
+    assert merged.artist == previous.artist
+    assert merged.label == "Edited Label"
+    assert merged.tags == ("my_tag",)
+    assert merged.links[0] == current.links[0]
+    assert [slot.url for slot in merged.links[1:]] == [
+        f"https://new/{service}" for service in LINK_SERVICES[1:]
+    ]
+
+
+def test_reset_field_restores_dossier_value() -> None:
+    auto = derive_tech(lookup_result(), "a", "b")
+    current = replace(auto, label="Mine", tags=())
+
+    assert reset_field(current, auto, "label") == replace(current, label=auto.label)
+    assert reset_field(current, auto, "tags").tags == auto.tags
+
+
+def test_normalize_tech_cleans_author_input() -> None:
+    tech = TechPart(
+        artist="  Artist ",
+        title=" Album",
+        year=2001,
+        label="  ",
+        tags=("#Post Rock", "post-rock", "", "Ambient"),
+        links=(
+            LinkSlot("bandcamp", " https://x.bandcamp.com/album/y "),
+            LinkSlot("youtube", ""),
+            LinkSlot("yandex", None, enabled=False),
+            LinkSlot("spotify"),
+            LinkSlot("apple"),
+        ),
+    )
+
+    normalized = normalize_tech(tech)
+
+    assert normalized == TechPart(
+        artist="Artist",
+        title="Album",
+        year=2001,
+        label=None,
+        tags=("post_rock", "ambient"),
+        links=(
+            LinkSlot("apple"),
+            LinkSlot("spotify"),
+            LinkSlot("yandex", None, enabled=False),
+            LinkSlot("youtube"),
+            LinkSlot("bandcamp", "https://x.bandcamp.com/album/y"),
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    "links",
+    [
+        (LinkSlot("apple"),),
+        (*(LinkSlot(service) for service in LINK_SERVICES), LinkSlot("apple")),
+    ],
+)
+def test_normalize_tech_requires_each_slot_once(links: tuple[LinkSlot, ...]) -> None:
+    with pytest.raises(InvalidInputError, match="one slot"):
+        normalize_tech(TechPart(artist="a", title="b", links=links))

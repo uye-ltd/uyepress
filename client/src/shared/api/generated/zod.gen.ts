@@ -3,14 +3,885 @@
 import * as z from 'zod';
 
 /**
+ * ArtistType
+ *
+ * What kind of performer an artist is.
+ */
+export const zArtistType = z.enum(['person', 'group', 'orchestra', 'choir', 'character', 'other']);
+
+/**
+ * Body_covers-upload
+ */
+export const zBodyCoversUpload = z.object({
+  file: z.string(),
+});
+
+export const zCoverOrigin = z.enum(['upload', 'deadwax']);
+
+/**
+ * Cover
+ *
+ * A cover candidate of a review.
+ */
+export const zCover = z.object({
+  has_thumbnail: z.boolean(),
+  height: z.int(),
+  id: z.string(),
+  image_url: z.string().readonly(),
+  origin: zCoverOrigin,
+  position: z.int(),
+  public_url: z.string().nullable(),
+  source: z.string().nullable(),
+  thumbnail_url: z.string().nullable(),
+  width: z.int(),
+});
+
+/**
+ * CreateReview
+ *
+ * Artist and album of a new review.
+ */
+export const zCreateReview = z.object({
+  album: z.string().min(1).max(300),
+  artist: z.string().min(1).max(300),
+});
+
+/**
+ * EntityKind
+ *
+ * Kind of record a query asks about.
+ */
+export const zEntityKind = z.enum(['track', 'album', 'artist', 'label']);
+
+/**
+ * EntityType
+ *
+ * Type of a related entity.
+ */
+export const zEntityType = z.enum([
+  'recording',
+  'release',
+  'artist',
+  'label',
+  'work',
+  'mix',
+  'broadcast',
+  'chart',
+]);
+
+/**
+ * ErrorKind
+ *
+ * Why an adapter contributed nothing or only part of its data.
+ */
+export const zErrorKind = z.enum([
+  'skipped',
+  'unsupported',
+  'failed',
+  'timeout',
+  'blocked',
+  'rate_limited',
+  'not_found',
+  'no_match',
+]);
+
+/**
+ * IdKind
+ *
+ * Namespace of an external identifier.
+ */
+export const zIdKind = z.enum([
+  'musicbrainz_recording',
+  'musicbrainz_track',
+  'musicbrainz_release',
+  'musicbrainz_release_group',
+  'musicbrainz_artist',
+  'musicbrainz_work',
+  'musicbrainz_label',
+  'discogs_release',
+  'discogs_master',
+  'discogs_artist',
+  'discogs_label',
+  'wikidata',
+  'bandcamp_album',
+  'bandcamp_track',
+  'bandcamp_account',
+  'spotify',
+  'apple_music',
+  'deezer',
+  'soundcloud',
+  'beatport_track',
+  'beatport_release',
+  'beatport_artist',
+  'beatport_label',
+  'isrc',
+]);
+
+/**
+ * AlbumQuery
+ *
+ * Album named by artist and title, or the URL of its page.
+ */
+export const zAlbumQuery = z.object({
+  artist: z.string().nullish(),
+  ids: z.record(z.string(), z.string()).optional(),
+  kind: z.literal('album').optional().default('album'),
+  title: z.string().nullish(),
+  url: z.string().nullish(),
+});
+
+/**
+ * ArtistQuery
+ *
+ * Artist named by name, or the URL of their page.
+ */
+export const zArtistQuery = z.object({
+  ids: z.record(z.string(), z.string()).optional(),
+  kind: z.literal('artist').optional().default('artist'),
+  name: z.string().nullish(),
+  url: z.string().nullish(),
+});
+
+/**
+ * Entity
+ *
+ * Something the record is related to.
+ */
+export const zEntity = z.object({
+  artist: z.string().nullish(),
+  date: z.string().nullish(),
+  ids: z.record(z.string(), z.string()).optional().default({}),
+  name: z.string(),
+  type: zEntityType,
+  url: z.string().nullish(),
+});
+
+export const zJsonValue = z.unknown();
+
+/**
+ * LabelQuery
+ *
+ * Label named by name, or the URL of its page.
+ */
+export const zLabelQuery = z.object({
+  ids: z.record(z.string(), z.string()).optional(),
+  kind: z.literal('label').optional().default('label'),
+  name: z.string().nullish(),
+  url: z.string().nullish(),
+});
+
+export const zLinkService = z.enum(['apple', 'spotify', 'yandex', 'youtube', 'bandcamp']);
+
+/**
+ * LinkSlot
+ *
+ * One fixed streaming link; a disabled or empty slot is left out of the post.
+ */
+export const zLinkSlot = z.object({
+  enabled: z.boolean().optional().default(true),
+  service: zLinkService,
+  url: z.string().max(2048).nullish(),
+});
+
+/**
+ * LinkTarget
+ *
+ * What a link opens.
+ */
+export const zLinkTarget = z.enum(['track', 'album', 'artist', 'label', 'other']);
+
+export const zLookupStatus = z.enum(['pending', 'running', 'done', 'failed']);
+
+/**
+ * MetricKind
+ *
+ * What a count measures.
+ */
+export const zMetricKind = z.enum([
+  'listens',
+  'listeners',
+  'likes',
+  'reposts',
+  'popularity',
+  'user_score',
+  'rating_votes',
+]);
+
+export const zPostMode = z.enum(['caption', 'text']);
+
+/**
+ * Problem
+ *
  * RFC 9457 problem details returned for every error response.
  */
 export const zProblem = z.object({
-  type: z.string().optional().default('about:blank'),
-  title: z.string(),
-  status: z.int(),
   detail: z.unknown().optional(),
-  instance: z.string().optional(),
-  request_id: z.string().optional(),
-  errors: z.array(z.record(z.string(), z.unknown())).optional(),
+  errors: z.array(z.record(z.string(), z.unknown())).nullish(),
+  instance: z.string().nullish(),
+  request_id: z.string().nullish(),
+  status: z.int(),
+  title: z.string(),
+  type: z.string().optional().default('about:blank'),
 });
+
+/**
+ * Provenance
+ *
+ * Adapter and page where a fact was found.
+ */
+export const zProvenance = z.object({
+  source: z.string(),
+  url: z.string().nullish(),
+});
+
+/**
+ * ExternalId
+ *
+ * Identifier of the record in an external namespace.
+ */
+export const zExternalId = z.object({
+  kind: zIdKind,
+  sources: z.array(zProvenance),
+  value: z.string(),
+});
+
+/**
+ * LabelRef
+ *
+ * Label and catalog number of a release.
+ */
+export const zLabelRef = z.object({
+  catalog_number: z.string().nullish(),
+  name: z.string(),
+  sources: z.array(zProvenance),
+});
+
+/**
+ * Link
+ *
+ * Page of the record or its artist on a service.
+ */
+export const zLink = z.object({
+  preview_url: z.string().nullish(),
+  service: z.string(),
+  sources: z.array(zProvenance),
+  target: zLinkTarget,
+  url: z.string(),
+});
+
+/**
+ * Rating
+ *
+ * Score given by a review.
+ */
+export const zRating = z.object({
+  scale: z.number().nullish(),
+  text: z.string().nullish(),
+  value: z.number().nullish(),
+});
+
+/**
+ * RelationKind
+ *
+ * How a related entity is connected to the record.
+ */
+export const zRelationKind = z.enum([
+  'member',
+  'project',
+  'associated',
+  'alias',
+  'label',
+  'parent_label',
+  'sublabel',
+  'label_release',
+  'release',
+  'appears_on',
+  'compilation',
+  'mix',
+  'broadcast',
+  'cover_of',
+  'covered_by',
+  'remix_of',
+  'remixed_by',
+  'samples',
+  'sampled_by',
+  'interpolates',
+  'interpolated_by',
+  'reposted_by',
+  'charted_by',
+  'charted_in',
+  'similar',
+  'similar_artist_recording',
+  'co_played',
+  'other_version',
+]);
+
+/**
+ * ReviewLink
+ *
+ * Page containing a review of the record.
+ */
+export const zReviewLink = z.object({
+  publication: z.string().nullish(),
+  sources: z.array(zProvenance),
+  url: z.string(),
+});
+
+export const zReviewStatus = z.enum(['draft', 'scheduled', 'published', 'missed']);
+
+/**
+ * ReviewSummary
+ *
+ * A review in the list.
+ */
+export const zReviewSummary = z.object({
+  album: z.string(),
+  artist: z.string(),
+  cover_id: z.string().nullable(),
+  id: z.string(),
+  lookup_status: zLookupStatus,
+  status: zReviewStatus,
+  updated_at: z.iso.datetime(),
+});
+
+/**
+ * Scope
+ *
+ * What a fact describes: the recording itself, its release, or something wider.
+ */
+export const zScope = z.enum(['recording', 'work', 'release', 'release_group', 'artist', 'label']);
+
+/**
+ * Credit
+ *
+ * Person or group with their role on the record.
+ */
+export const zCredit = z.object({
+  detail: z.string().nullish(),
+  name: z.string(),
+  role: z.string(),
+  scope: zScope,
+  sources: z.array(zProvenance),
+});
+
+/**
+ * Metric
+ *
+ * Count or score that one source reports; never combined across sources.
+ */
+export const zMetric = z.object({
+  kind: zMetricKind,
+  scale: z.number().nullish(),
+  scope: zScope,
+  sources: z.array(zProvenance),
+  value: z.number(),
+});
+
+/**
+ * SimilarityObservation
+ *
+ * A source's score and position for a similarity relation.
+ */
+export const zSimilarityObservation = z.object({
+  provenance: zProvenance,
+  rank: z.int().gte(1),
+  score: z.number().nullish(),
+});
+
+/**
+ * Relation
+ *
+ * Connection between the record and another entity.
+ */
+export const zRelation = z.object({
+  element: z.string().nullish(),
+  kind: zRelationKind,
+  note: z.string().nullish(),
+  recording_offset: z.int().gte(0).nullish(),
+  scope: zScope,
+  similarity_observations: z.array(zSimilarityObservation).optional().default([]),
+  sources: z.array(zProvenance),
+  target: zEntity,
+  target_offset: z.int().gte(0).nullish(),
+});
+
+/**
+ * SourceAccess
+ *
+ * Configured routes used to obtain a source's answers.
+ */
+export const zSourceAccess = z.object({
+  api: z.boolean().optional().default(false),
+  browser_headless: z.boolean().nullish(),
+  headed_fallback: z.boolean().optional().default(false),
+  html_transports: z.array(z.string()).optional(),
+});
+
+/**
+ * AdapterError
+ *
+ * Adapter that did not answer, or answered only in part, and why.
+ */
+export const zAdapterError = z.object({
+  access: zSourceAccess.nullish(),
+  kind: zErrorKind,
+  reason: z.string(),
+  source: z.string(),
+  url: z.string().nullish(),
+});
+
+/**
+ * Sourced[ArtistType]
+ */
+export const zSourcedArtistType = z.object({
+  sources: z.array(zProvenance),
+  value: zArtistType,
+});
+
+/**
+ * Sourced[float]
+ */
+export const zSourcedFloat = z.object({
+  sources: z.array(zProvenance),
+  value: z.number(),
+});
+
+/**
+ * Sourced[str]
+ */
+export const zSourcedStr = z.object({
+  sources: z.array(zProvenance),
+  value: z.string(),
+});
+
+/**
+ * Discrepancy
+ *
+ * Values of one field on which sources disagree.
+ */
+export const zDiscrepancy = z.object({
+  field: z.string(),
+  values: z.array(zSourcedStr),
+});
+
+/**
+ * ArtistIdentity
+ *
+ * Canonical identity of an artist and disagreements between sources.
+ */
+export const zArtistIdentity = z.object({
+  begin: zSourcedStr.nullish(),
+  country: zSourcedStr.nullish(),
+  disambiguation: zSourcedStr.nullish(),
+  discrepancies: z.array(zDiscrepancy).optional().default([]),
+  end: zSourcedStr.nullish(),
+  external_ids: z.array(zExternalId).optional().default([]),
+  kind: z.literal('artist').optional().default('artist'),
+  location: zSourcedStr.nullish(),
+  name: zSourcedStr.nullish(),
+  type: zSourcedArtistType.nullish(),
+});
+
+/**
+ * LabelIdentity
+ *
+ * Canonical identity of a label and disagreements between sources.
+ */
+export const zLabelIdentity = z.object({
+  begin: zSourcedStr.nullish(),
+  country: zSourcedStr.nullish(),
+  disambiguation: zSourcedStr.nullish(),
+  discrepancies: z.array(zDiscrepancy).optional().default([]),
+  end: zSourcedStr.nullish(),
+  external_ids: z.array(zExternalId).optional().default([]),
+  kind: z.literal('label').optional().default('label'),
+  location: zSourcedStr.nullish(),
+  name: zSourcedStr.nullish(),
+});
+
+/**
+ * TagKind
+ *
+ * Vocabulary a tag comes from.
+ */
+export const zTagKind = z.enum([
+  'genre',
+  'secondary_genre',
+  'style',
+  'mood',
+  'theme',
+  'descriptor',
+  'tag',
+]);
+
+/**
+ * Tag
+ *
+ * Genre, style, mood, or free-form tag.
+ */
+export const zTag = z.object({
+  context_url: z.string().nullish(),
+  kind: zTagKind.optional().default('tag'),
+  name: z.string(),
+  scope: zScope,
+  sources: z.array(zProvenance),
+  weight: z.number().gte(0).lte(1).nullish(),
+});
+
+/**
+ * TagSuggestion
+ *
+ * A ranked genre tag of the dossier with its hashtag.
+ */
+export const zTagSuggestion = z.object({
+  hashtag: z.string(),
+  kind: z.string(),
+  name: z.string(),
+  source_count: z.int(),
+  weight: z.number().nullable(),
+});
+
+export const zTechField = z.enum(['artist', 'title', 'year', 'label', 'tags', 'links']);
+
+/**
+ * ResetTechField
+ *
+ * The tech field to restore to its dossier value.
+ */
+export const zResetTechField = z.object({
+  field: zTechField,
+});
+
+/**
+ * TechPart
+ *
+ * Artist, album, year, label, hashtags, and links of a post.
+ */
+export const zTechPart = z.object({
+  artist: z.string().max(300),
+  label: z.string().max(300).nullish(),
+  links: z.array(zLinkSlot),
+  tags: z.array(z.string()).max(30).optional(),
+  title: z.string().max(300),
+  year: z.int().gte(1000).lte(9999).nullish(),
+});
+
+/**
+ * Review
+ *
+ * A review with its tech part and lookup state.
+ */
+export const zReview = z.object({
+  album_query: z.string(),
+  artist_query: z.string(),
+  body: z.record(z.string(), zJsonValue).nullable(),
+  cover_id: z.string().nullable(),
+  created_at: z.iso.datetime(),
+  id: z.string(),
+  lookup_error: z.string().nullable(),
+  lookup_status: zLookupStatus,
+  post_mode: zPostMode,
+  status: zReviewStatus,
+  tech: zTechPart,
+  tech_auto: zTechPart.nullable(),
+  updated_at: z.iso.datetime(),
+});
+
+/**
+ * TextKind
+ *
+ * Origin of a text about the record.
+ */
+export const zTextKind = z.enum([
+  'review',
+  'editorial',
+  'label',
+  'shop',
+  'wiki',
+  'user',
+  'lyrics',
+  'broadcast',
+]);
+
+/**
+ * Text
+ *
+ * Review, description, or note about the record.
+ */
+export const zText = z.object({
+  author: z.string().nullish(),
+  body: z.string(),
+  date: z.string().nullish(),
+  kind: zTextKind,
+  language: z.string().nullish(),
+  publication: z.string().nullish(),
+  rating: zRating.nullish(),
+  scope: zScope,
+  sources: z.array(zProvenance),
+  title: z.string().nullish(),
+});
+
+/**
+ * TrackQuery
+ *
+ * Track named by artist and title, or the URL of its page.
+ */
+export const zTrackQuery = z.object({
+  artist: z.string().nullish(),
+  ids: z.record(z.string(), z.string()).optional(),
+  kind: z.literal('track').optional().default('track'),
+  title: z.string().nullish(),
+  url: z.string().nullish(),
+});
+
+/**
+ * UnresolvedQuery
+ *
+ * URL of a page whose record kind only the resolving source can tell.
+ */
+export const zUnresolvedQuery = z.object({
+  ids: z.record(z.string(), z.string()).optional(),
+  kind: z.null().optional(),
+  url: z.string(),
+});
+
+export const zQuery = z.union([
+  zTrackQuery,
+  zAlbumQuery,
+  zArtistQuery,
+  zLabelQuery,
+  zUnresolvedQuery,
+]);
+
+/**
+ * UpdateReview
+ *
+ * Partial update; omitted fields stay unchanged, a null `cover_id` clears the cover.
+ */
+export const zUpdateReview = z.object({
+  body: z.record(z.string(), zJsonValue).nullish(),
+  cover_id: z.string().nullish(),
+  post_mode: zPostMode.nullish(),
+  tech: zTechPart.nullish(),
+});
+
+/**
+ * VersionKind
+ *
+ * Version of a recording or release; `original` means no version marker was found.
+ */
+export const zVersionKind = z.enum([
+  'original',
+  'remix',
+  'live',
+  'demo',
+  'cover',
+  'instrumental',
+  'acoustic',
+  'edit',
+  'extended',
+  'dub',
+  'alternate',
+  'reissue',
+  'remaster',
+]);
+
+/**
+ * VersionInfo
+ *
+ * Version of a record with the title marker it was derived from.
+ */
+export const zVersionInfo = z.object({
+  detail: z.string().nullish(),
+  kind: zVersionKind.optional().default('original'),
+});
+
+/**
+ * RecordIdentity
+ *
+ * Canonical identity of a track or album and disagreements between sources.
+ */
+export const zRecordIdentity = z.object({
+  artist: zSourcedStr.nullish(),
+  bpm: zSourcedFloat.nullish(),
+  copyrights: z.array(zSourcedStr).optional().default([]),
+  date: zSourcedStr.nullish(),
+  discrepancies: z.array(zDiscrepancy).optional().default([]),
+  external_ids: z.array(zExternalId).optional().default([]),
+  isrcs: z.array(zSourcedStr).optional().default([]),
+  key: zSourcedStr.nullish(),
+  kind: zEntityKind.nullish(),
+  labels: z.array(zLabelRef).optional().default([]),
+  title: zSourcedStr.nullish(),
+  upcs: z.array(zSourcedStr).optional().default([]),
+  version: zVersionInfo.optional().default({ kind: 'original' }),
+});
+
+export const zIdentity = z.union([zRecordIdentity, zArtistIdentity, zLabelIdentity]);
+
+/**
+ * Dossier
+ *
+ * Everything known about one record, with the source of every fact.
+ */
+export const zDossier = z.object({
+  credits: z.array(zCredit).optional().default([]),
+  errors: z.array(zAdapterError).optional().default([]),
+  generated_at: z.iso.datetime(),
+  identity: zIdentity,
+  links: z.array(zLink).optional().default([]),
+  metrics: z.array(zMetric).optional().default([]),
+  query: zQuery,
+  relations: z.array(zRelation).optional().default([]),
+  review_links: z.array(zReviewLink).optional().default([]),
+  tags: z.array(zTag).optional().default([]),
+  texts: z.array(zText).optional().default([]),
+});
+
+/**
+ * Cover
+ *
+ * A cover candidate of a review.
+ */
+export const zCoverWritable = z.object({
+  has_thumbnail: z.boolean(),
+  height: z.int(),
+  id: z.string(),
+  origin: zCoverOrigin,
+  position: z.int(),
+  public_url: z.string().nullable(),
+  source: z.string().nullable(),
+  width: z.int(),
+});
+
+export const zCoversImagePath = z.object({
+  cover_id: z.string(),
+});
+
+export const zCoversThumbnailPath = z.object({
+  cover_id: z.string(),
+});
+
+export const zReviewsListQuery = z.object({
+  status: zReviewStatus.nullish(),
+  q: z.string().max(200).nullish(),
+});
+
+/**
+ * Response Reviews-List
+ *
+ * Successful Response
+ */
+export const zReviewsListResponse = z.array(zReviewSummary);
+
+export const zReviewsCreateBody = zCreateReview;
+
+/**
+ * Successful Response
+ */
+export const zReviewsCreateResponse = zReview;
+
+export const zReviewsDeletePath = z.object({
+  review_id: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zReviewsDeleteResponse = z.void();
+
+export const zReviewsReadPath = z.object({
+  review_id: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zReviewsReadResponse = zReview;
+
+export const zReviewsUpdateBody = zUpdateReview;
+
+export const zReviewsUpdatePath = z.object({
+  review_id: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zReviewsUpdateResponse = zReview;
+
+export const zCoversListPath = z.object({
+  review_id: z.string(),
+});
+
+/**
+ * Response Covers-List
+ *
+ * Successful Response
+ */
+export const zCoversListResponse = z.array(zCover);
+
+export const zCoversUploadBody = zBodyCoversUpload;
+
+export const zCoversUploadPath = z.object({
+  review_id: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zCoversUploadResponse = zCover;
+
+export const zReviewsDossierPath = z.object({
+  review_id: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zReviewsDossierResponse = zDossier;
+
+export const zReviewsLookupPath = z.object({
+  review_id: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zReviewsLookupResponse = zReview;
+
+export const zReviewsTagSuggestionsPath = z.object({
+  review_id: z.string(),
+});
+
+/**
+ * Response Reviews-Tag-Suggestions
+ *
+ * Successful Response
+ */
+export const zReviewsTagSuggestionsResponse = z.array(zTagSuggestion);
+
+export const zReviewsResetTechBody = zResetTechField;
+
+export const zReviewsResetTechPath = z.object({
+  review_id: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zReviewsResetTechResponse = zReview;
+
+/**
+ * Response Health-Live
+ *
+ * Successful Response
+ */
+export const zHealthLiveResponse = z.record(z.string(), z.string());
+
+/**
+ * Response Health-Ready
+ *
+ * Successful Response
+ */
+export const zHealthReadyResponse = z.record(z.string(), z.unknown());

@@ -5,3 +5,4 @@ playwright-report/
 test-results/
 *.d.css.ts
 plop/**/*.hbs
+openapi/openapi.json

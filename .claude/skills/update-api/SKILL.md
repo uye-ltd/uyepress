@@ -7,7 +7,7 @@ description: Change or extend the backend API contract (client/openapi/openapi.j
 
 Work in `client/`: run every command there (`cd client`) or with `pnpm --dir client`. Paths below are relative to `client/`.
 
-1. Change the endpoint in `server/` first; `client/openapi/openapi.json` is the server's exported schema (`create_app().openapi()`). Keep the `operationId` names stable; they become the SDK function names.
+1. Change the endpoint in `server/` first; `client/openapi/openapi.json` is the server's exported schema (`python -m app.openapi`, run by `pnpm api:generate`). Keep the `operationId` names stable; they become the SDK function names.
 2. Regenerate the client. Never edit `src/shared/api/generated/` by hand:
    ```bash
    pnpm api:generate

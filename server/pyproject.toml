@@ -30,6 +30,7 @@ dependencies = [
     "python-multipart>=0.0.34",
     "pillow>=13.0.0",
     "deadwax",
+    "httpx>=0.29.0",
 ]
 
 [project.urls]
@@ -265,7 +266,7 @@ forbidden_modules = ["app.api", "app.services", "app.infra"]
 name = "Application layers"
 type = "layers"
 containers = ["app"]
-layers = ["main", "api", "container", "infra", "services | core | config"]
+layers = ["openapi", "main", "api", "container", "infra", "services | core | config"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]
@@ -276,24 +277,31 @@ layers = ["v1 | health", "dependencies | errors"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]
+name = "API v1 modules layers"
+type = "layers"
+containers = ["app.api.v1"]
+layers = ["reviews | covers", "schemas"]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
 name = "API dependency providers layers"
 type = "layers"
 containers = ["app.api.dependencies"]
-layers = ["config | database", "container"]
+layers = ["config | database | reviews", "container"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]
 name = "Infrastructure modules layers"
 type = "layers"
 containers = ["app.infra"]
-layers = ["db", "models"]
+layers = ["repositories | deadwax | jobs | covers | clock", "db | models"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]
 name = "Service modules layers"
 type = "layers"
 containers = ["app.services"]
-layers = ["unit_of_work | errors"]
+layers = ["reviews", "techpart | covers", "lookup", "unit_of_work | errors"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]
@@ -330,7 +338,6 @@ forbidden_modules = [
     "hpack",
     "httpcore",
     "httpcore2",
-    "httpx",
     "hyperframe",
     "idna",
     "iniconfig",
@@ -373,6 +380,7 @@ typecheck = "mypy"
 test = "pytest --cov"
 test-fast = "pytest"
 migrate = "alembic upgrade head"
+openapi = "python -m app.openapi ../client/openapi/openapi.json"
 quick = ["lint", "lint-imports", "typecheck"]
 check = ["fmt-check", "lint", "lint-imports", "typecheck", "test"]
 

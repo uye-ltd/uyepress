@@ -1,0 +1,159 @@
+from collections.abc import Mapping
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Final
+
+import httpx
+from deadwax import (
+    AlbumQuery,
+    ArtistIdentity,
+    ArtistQuery,
+    Dossier,
+    LabelRef,
+    Link,
+    LinkTarget,
+    Provenance,
+    RecordIdentity,
+    Scope,
+    Sourced,
+    Tag,
+    TagKind,
+)
+from pydantic import SecretStr
+
+from app.config import Settings
+from app.config.settings import DeadwaxSettings
+from app.infra.deadwax import lookup_config, open_deadwax_lookup, to_lookup_result
+from app.services.lookup import LinkCandidate, TagCandidate
+
+ALBUM_URL: Final[str] = "https://music.apple.com/us/album/animosity/123"
+ITUNES_ALBUM: Final[Mapping[str, object]] = {
+    "wrapperType": "collection",
+    "artistName": "Daniel Crommie",
+    "collectionName": "Animosity",
+    "collectionId": 123,
+    "collectionViewUrl": ALBUM_URL,
+    "artistViewUrl": "https://music.apple.com/us/artist/daniel-crommie/9",
+    "releaseDate": "2019-03-01T08:00:00Z",
+    "primaryGenreName": "Electronic",
+}
+
+
+def sources(*names: str) -> list[Provenance]:
+    return [Provenance(source=name) for name in names]
+
+
+def test_lookup_config_uses_settings(tmp_path: Path) -> None:
+    settings = Settings(
+        data_dir=tmp_path,
+        deadwax=DeadwaxSettings(
+            lastfm_api_key=SecretStr("lastfm"),
+            spotify_client_id=SecretStr("id"),
+            adapter_timeout=5,
+            concurrency=3,
+        ),
+    )
+
+    config = lookup_config(settings)
+
+    assert config.cache.path == tmp_path / "deadwax-cache.sqlite"
+    assert (config.adapter_timeout, config.concurrency) == (5, 3)
+    assert config.sources.lastfm.api_key == SecretStr("lastfm")
+    assert config.sources.spotify.client_id == SecretStr("id")
+    assert config.sources.discogs.token is None
+
+
+def test_dossier_maps_to_lookup_result() -> None:
+    album = AlbumQuery(artist="daniel crommie", title="animosity")
+    dossier = Dossier(
+        query=album,
+        identity=RecordIdentity(
+            artist=Sourced[str](value="Daniel Crommie", sources=sources("musicbrainz")),
+            title=Sourced[str](value="Animosity", sources=sources("musicbrainz")),
+            date=Sourced[str](value="2019-03", sources=sources("musicbrainz")),
+            labels=[
+                LabelRef(name="Mental Experience", sources=sources("discogs")),
+                LabelRef(name="Other", sources=sources("musicbrainz")),
+            ],
+        ),
+        tags=[
+            Tag(
+                name="Dungeon Synth",
+                kind=TagKind.GENRE,
+                weight=0.8,
+                scope=Scope.RELEASE,
+                sources=sources("discogs", "lastfm", "discogs"),
+            ),
+            Tag(
+                name="Late Night",
+                kind=TagKind.STYLE,
+                scope=Scope.RELEASE,
+                context_url="https://nts.live/episode",
+                sources=sources("nts"),
+            ),
+        ],
+        links=[
+            Link(
+                service="bandcamp",
+                url="https://crommie.bandcamp.com/album/animosity",
+                target=LinkTarget.ALBUM,
+                sources=sources("bandcamp", "odesli"),
+            ),
+        ],
+        generated_at=datetime(2026, 12, 1, tzinfo=UTC),
+    )
+
+    result = to_lookup_result(dossier, "0.3.0")
+
+    assert (result.artist, result.title, result.date) == ("Daniel Crommie", "Animosity", "2019-03")
+    assert result.labels == ("Mental Experience", "Other")
+    assert result.tags == (TagCandidate("Dungeon Synth", "genre", 0.8, 2),)
+    assert result.links == (
+        LinkCandidate("bandcamp", "https://crommie.bandcamp.com/album/animosity", "album", 2),
+    )
+    assert result.cover_candidates == ()
+    assert result.deadwax_version == "0.3.0"
+    assert Dossier.model_validate(result.dossier_json) == dossier
+
+
+def test_non_record_identity_maps_to_empty_facts() -> None:
+    dossier = Dossier(
+        query=ArtistQuery(name="Burial"),
+        identity=ArtistIdentity(),
+        generated_at=datetime(2026, 12, 1, tzinfo=UTC),
+    )
+
+    result = to_lookup_result(dossier, "0.3.0")
+
+    assert (result.artist, result.title, result.date, result.labels) == (None, None, None, ())
+
+
+async def test_lookup_through_mock_transport(tmp_path: Path) -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json={"results": [ITUNES_ALBUM]})
+
+    settings = Settings(data_dir=tmp_path)
+    transport = httpx.MockTransport(handler)
+
+    async with open_deadwax_lookup(settings, transport=transport, include=["itunes"]) as lookup:
+        result = await lookup.lookup("Daniel Crommie", "Animosity")
+
+    assert [r.url.host for r in requests] == ["itunes.apple.com"]
+    assert (result.artist, result.title, result.date) == (
+        "Daniel Crommie",
+        "Animosity",
+        "2019-03-01",
+    )
+    assert result.tags == (TagCandidate("Electronic", "genre", None, 1),)
+    assert LinkCandidate("apple_music", ALBUM_URL, "album", 1) in result.links
+    assert result.dossier_json["query"] == {
+        "kind": "album",
+        "url": None,
+        "ids": {},
+        "artist": "Daniel Crommie",
+        "title": "Animosity",
+    }
+    assert (tmp_path / "deadwax-cache.sqlite").exists()

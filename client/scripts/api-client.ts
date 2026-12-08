@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
@@ -8,6 +9,18 @@ import { apiClientConfig } from '../openapi-ts.config.ts';
 
 /** Committed location of the generated API client. */
 export const GENERATED_DIR = resolve(import.meta.dirname, '../src/shared/api/generated');
+
+/** Committed OpenAPI schema exported from the server. */
+export const SCHEMA_PATH = resolve(import.meta.dirname, '..', apiClientConfig.input);
+
+const SERVER_DIR = resolve(import.meta.dirname, '../../server');
+
+/** Writes the server's OpenAPI schema to `outputPath` through `uv` (no running server needed). */
+export function exportServerSchema(outputPath: string): void {
+  execFileSync('uv', ['run', '--project', SERVER_DIR, 'python', '-m', 'app.openapi', outputPath], {
+    stdio: ['ignore', 'ignore', 'inherit'],
+  });
+}
 
 function listFiles(directory: string): string[] {
   return readdirSync(directory, { recursive: true, withFileTypes: true })
@@ -20,7 +33,7 @@ function listFiles(directory: string): string[] {
 export async function generateApiClient(outputDir: string): Promise<void> {
   await createClient({
     ...apiClientConfig,
-    input: resolve(import.meta.dirname, '..', apiClientConfig.input),
+    input: SCHEMA_PATH,
     output: { ...apiClientConfig.output, path: outputDir },
     logs: { file: false },
   });

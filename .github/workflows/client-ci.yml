@@ -3,9 +3,10 @@ name: Client CI
 on:
   push:
     branches: [main]
-    paths: ['client/**', '.github/workflows/client-ci.yml']
+    # The server exports the OpenAPI schema that `pnpm api:check` compares.
+    paths: ['client/**', 'server/src/**', 'server/pyproject.toml', 'server/uv.lock', '.github/workflows/client-ci.yml']
   pull_request:
-    paths: ['client/**', '.github/workflows/client-ci.yml']
+    paths: ['client/**', 'server/src/**', 'server/pyproject.toml', 'server/uv.lock', '.github/workflows/client-ci.yml']
 
 permissions:
   contents: read
@@ -28,6 +29,13 @@ jobs:
           working_directory: client
           # Hook-only tools (actionlint, gitleaks) are not needed in CI.
           install_args: node pnpm
+      # `pnpm api:check` exports the schema with `uv run --project ../server`.
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+          working-directory: server
+      - run: uv sync --locked
+        working-directory: server
       - id: store
         run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

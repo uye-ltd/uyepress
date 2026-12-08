@@ -27,7 +27,7 @@ Set `DEV_API_PROXY_TARGET` in `.env` to proxy `/api` elsewhere, or `APP_ENABLE_M
 | `pnpm typecheck`                                                    | CSS module types and `tsc -b`                                                                          |
 | `pnpm test` / `pnpm test:fast` / `pnpm test:watch`                  | Vitest with coverage / without coverage / watch                                                        |
 | `pnpm test:e2e`                                                     | Playwright against the production build                                                                |
-| `pnpm api:generate` / `pnpm api:check`                              | Regenerate the API client / fail when it is stale                                                      |
+| `pnpm api:generate` / `pnpm api:check`                              | Export the server schema and regenerate the API client / fail when either is stale (needs `uv`)        |
 | `pnpm gen`                                                          | Scaffold a slice or a shared UI component                                                              |
 | `pnpm deps:audit`                                                   | Audit production dependencies                                                                          |
 

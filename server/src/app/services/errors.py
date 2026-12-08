@@ -8,3 +8,7 @@ class NotFoundError(ServiceError):
 
 class ConflictError(ServiceError):
     """The request conflicts with the current state of a resource."""
+
+
+class InvalidInputError(ServiceError):
+    """The request is well-formed but its values break a business rule."""
