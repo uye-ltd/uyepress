@@ -1,6 +1,12 @@
-import { createRootRouteWithContext, createRoute, createRouter } from '@tanstack/react-router';
+import {
+  createRootRouteWithContext,
+  createRoute,
+  createRouter,
+  lazyRouteComponent,
+} from '@tanstack/react-router';
 import type { RouterHistory } from '@tanstack/react-router';
 
+import { reviewQueries } from '@/entities/review';
 import { HomePage } from '@/pages/home';
 import { NotFoundPage } from '@/pages/not-found';
 import { APP_NAME } from '@/shared/config';
@@ -9,6 +15,7 @@ import { Spinner } from '@/shared/ui';
 import type { AppDependencies } from '../composition/dependencies';
 import { RootLayout } from '../layouts/root-layout';
 import { RouteError } from '../layouts/route-error';
+import { WorkspaceLayout } from '../layouts/workspace-layout';
 
 /** `head` option that sets the document title; the deepest matched route wins. */
 const title = (page?: string) => () => ({
@@ -26,7 +33,31 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
   head: title(),
 });
 
-const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: HomePage });
+// Pathless layout: the review sidebar and draft saver stay mounted while switching reviews.
+const workspaceRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: 'workspace',
+  component: WorkspaceLayout,
+});
+
+const homeRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: '/',
+  component: HomePage,
+});
+
+const reviewRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: '/reviews/$reviewId',
+  head: title('Review'),
+  // Starts the request in parallel with the page chunk; the editor shows errors itself.
+  loader: async ({ context, params }) => {
+    await context.queryClient
+      .query(reviewQueries.detail(context.reviewRepository, params.reviewId))
+      .catch(() => undefined);
+  },
+  component: lazyRouteComponent(() => import('@/pages/review'), 'ReviewPage'),
+});
 
 const notFoundRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -35,7 +66,10 @@ const notFoundRoute = createRoute({
   component: NotFoundPage,
 });
 
-const routeTree = rootRoute.addChildren([homeRoute, notFoundRoute]);
+const routeTree = rootRoute.addChildren([
+  workspaceRoute.addChildren([homeRoute, reviewRoute]),
+  notFoundRoute,
+]);
 
 /** Creates the application router; tests pass a memory history. */
 export function createAppRouter(context: RouterContext, history?: RouterHistory) {

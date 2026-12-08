@@ -1,0 +1,86 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+
+import { ReviewEditor } from '@/widgets/review-editor';
+import { renderWithProviders } from '@tests/support';
+import { createFakeCoverRepository, makeCover } from '@tests/support/cover';
+import { createFakeReviewRepository, makeReview, makeTech } from '@tests/support/review';
+
+function renderEditor(review = makeReview({ id: 'r1', tech_auto: makeTech() })) {
+  const reviewRepository = createFakeReviewRepository([review]);
+  const onDeleted = vi.fn();
+  renderWithProviders(<ReviewEditor reviewId="r1" onDeleted={onDeleted} />, {
+    reviewRepository,
+    coverRepository: createFakeCoverRepository({ r1: [makeCover()] }),
+  });
+  return { reviewRepository, onDeleted };
+}
+
+describe('ReviewEditor', () => {
+  it('shows the cover, post format, body, and tech part, and saves edits', async () => {
+    const { reviewRepository } = renderEditor();
+    const update = vi.spyOn(reviewRepository, 'update');
+
+    expect(
+      await screen.findByRole('heading', { name: 'Daniel Crommie — Animosity' }),
+    ).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Review text' })).toBeVisible();
+    expect(await screen.findByRole('list', { name: 'Cover candidates' })).toBeVisible();
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Label' }), 'Cold Spring');
+    await waitFor(() => {
+      expect(update).toHaveBeenCalledWith(
+        'r1',
+        { tech: expect.objectContaining({ label: 'Cold Spring' }) },
+        { keepalive: false },
+      );
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Text' }));
+    await waitFor(() => {
+      expect(update).toHaveBeenCalledWith('r1', { post_mode: 'text' }, { keepalive: false });
+    });
+    expect(screen.getByRole('button', { name: 'Text' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('locks the tech part while the lookup runs', async () => {
+    renderEditor(makeReview({ id: 'r1', lookup_status: 'running' }));
+
+    expect(
+      await screen.findByText('The tech part fills in when the lookup finishes.'),
+    ).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Artist' })).toBeDisabled();
+  });
+
+  it('deletes the review', async () => {
+    const { onDeleted } = renderEditor();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete review' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => {
+      expect(onDeleted).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('shows a missing review and other load failures', async () => {
+    renderWithProviders(<ReviewEditor reviewId="missing" onDeleted={vi.fn()} />);
+    expect(await screen.findByText('Review not found')).toBeVisible();
+  });
+
+  it('retries a failed load', async () => {
+    const reviewRepository = createFakeReviewRepository([makeReview({ id: 'r1' })]);
+    vi.spyOn(reviewRepository, 'get').mockRejectedValueOnce(new Error('offline'));
+    renderWithProviders(<ReviewEditor reviewId="r1" onDeleted={vi.fn()} />, {
+      reviewRepository,
+      coverRepository: createFakeCoverRepository({ r1: [] }),
+    });
+
+    expect(await screen.findByText('Could not load the review')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Daniel Crommie — Animosity' }),
+    ).toBeVisible();
+  });
+});

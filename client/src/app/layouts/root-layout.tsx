@@ -3,6 +3,7 @@ import { lazy, Suspense } from 'react';
 import type { ReactNode } from 'react';
 
 import { ThemeSelect, useApplyTheme } from '@/features/toggle-theme';
+import { APP_NAME } from '@/shared/config';
 
 import styles from './root-layout.module.css';
 
@@ -18,8 +19,8 @@ export function RootLayout(): ReactNode {
       <HeadContent />
       <header className={styles.header}>
         <nav className={styles.nav} aria-label="Main">
-          <Link to="/" className={styles.link} activeOptions={{ exact: true }}>
-            Home
+          <Link to="/" className={styles.brand} activeOptions={{ exact: true }}>
+            {APP_NAME}
           </Link>
         </nav>
         <ThemeSelect />

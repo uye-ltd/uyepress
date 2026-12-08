@@ -1,5 +1,11 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 
+import { createHttpCoverRepository } from '@/entities/cover';
+import type { CoverRepository } from '@/entities/cover';
+import { createHttpDossierRepository } from '@/entities/dossier';
+import type { DossierRepository } from '@/entities/dossier';
+import { createHttpReviewRepository } from '@/entities/review';
+import type { ReviewRepository } from '@/entities/review';
 import { createApiClient, isTransientError } from '@/shared/api';
 import type { ApiClient } from '@/shared/api';
 import type { AppConfig } from '@/shared/config';
@@ -10,6 +16,9 @@ export interface AppDependencies {
   readonly logger: Logger;
   readonly queryClient: QueryClient;
   readonly apiClient: ApiClient;
+  readonly reviewRepository: ReviewRepository;
+  readonly dossierRepository: DossierRepository;
+  readonly coverRepository: CoverRepository;
 }
 
 /** Creates a query client that logs failed queries and mutations. */
@@ -37,9 +46,13 @@ export function createQueryClient(logger: Logger): QueryClient {
 
 /** Composition root: binds ports to adapters for the running application. */
 export function createDependencies(config: AppConfig, logger: Logger): AppDependencies {
+  const apiClient = createApiClient({ baseUrl: config.apiBaseUrl });
   return {
     logger,
     queryClient: createQueryClient(logger),
-    apiClient: createApiClient({ baseUrl: config.apiBaseUrl }),
+    apiClient,
+    reviewRepository: createHttpReviewRepository(apiClient),
+    dossierRepository: createHttpDossierRepository(apiClient),
+    coverRepository: createHttpCoverRepository(apiClient),
   };
 }

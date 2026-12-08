@@ -12,6 +12,21 @@ import {
 } from './client';
 import { client } from './client.gen';
 import type {
+  ChannelsCheckData,
+  ChannelsCheckErrors,
+  ChannelsCheckResponses,
+  ChannelsCreateData,
+  ChannelsCreateErrors,
+  ChannelsCreateResponses,
+  ChannelsDeleteData,
+  ChannelsDeleteErrors,
+  ChannelsDeleteResponses,
+  ChannelsListData,
+  ChannelsListErrors,
+  ChannelsListResponses,
+  ChannelsUpdateData,
+  ChannelsUpdateErrors,
+  ChannelsUpdateResponses,
   CoversImageData,
   CoversImageErrors,
   CoversImageResponses,
@@ -28,6 +43,9 @@ import type {
   HealthLiveResponses,
   HealthReadyData,
   HealthReadyResponses,
+  RenderPreviewData,
+  RenderPreviewErrors,
+  RenderPreviewResponses,
   ReviewsCreateData,
   ReviewsCreateErrors,
   ReviewsCreateResponses,
@@ -43,20 +61,48 @@ import type {
   ReviewsLookupData,
   ReviewsLookupErrors,
   ReviewsLookupResponses,
+  ReviewsPublishData,
+  ReviewsPublishErrors,
+  ReviewsPublishResponses,
   ReviewsReadData,
   ReviewsReadErrors,
   ReviewsReadResponses,
+  ReviewsRenderData,
+  ReviewsRenderErrors,
+  ReviewsRenderResponses,
   ReviewsResetTechData,
   ReviewsResetTechErrors,
   ReviewsResetTechResponses,
+  ReviewsScheduleData,
+  ReviewsScheduleErrors,
+  ReviewsScheduleResponses,
   ReviewsTagSuggestionsData,
   ReviewsTagSuggestionsErrors,
   ReviewsTagSuggestionsResponses,
+  ReviewsTestSendData,
+  ReviewsTestSendErrors,
+  ReviewsTestSendResponses,
+  ReviewsUnscheduleData,
+  ReviewsUnscheduleErrors,
+  ReviewsUnscheduleResponses,
   ReviewsUpdateData,
   ReviewsUpdateErrors,
+  ReviewsUpdatePostData,
+  ReviewsUpdatePostErrors,
+  ReviewsUpdatePostResponses,
   ReviewsUpdateResponses,
 } from './types.gen';
 import {
+  zChannelsCheckPath,
+  zChannelsCheckResponse,
+  zChannelsCreateBody,
+  zChannelsCreateResponse,
+  zChannelsDeletePath,
+  zChannelsDeleteResponse,
+  zChannelsListResponse,
+  zChannelsUpdateBody,
+  zChannelsUpdatePath,
+  zChannelsUpdateResponse,
   zCoversImagePath,
   zCoversListPath,
   zCoversListResponse,
@@ -66,6 +112,8 @@ import {
   zCoversUploadResponse,
   zHealthLiveResponse,
   zHealthReadyResponse,
+  zRenderPreviewBody,
+  zRenderPreviewResponse,
   zReviewsCreateBody,
   zReviewsCreateResponse,
   zReviewsDeletePath,
@@ -76,15 +124,30 @@ import {
   zReviewsListResponse,
   zReviewsLookupPath,
   zReviewsLookupResponse,
+  zReviewsPublishBody,
+  zReviewsPublishPath,
+  zReviewsPublishResponse,
   zReviewsReadPath,
   zReviewsReadResponse,
+  zReviewsRenderPath,
+  zReviewsRenderResponse,
   zReviewsResetTechBody,
   zReviewsResetTechPath,
   zReviewsResetTechResponse,
+  zReviewsScheduleBody,
+  zReviewsSchedulePath,
+  zReviewsScheduleResponse,
   zReviewsTagSuggestionsPath,
   zReviewsTagSuggestionsResponse,
+  zReviewsTestSendBody,
+  zReviewsTestSendPath,
+  zReviewsTestSendResponse,
+  zReviewsUnschedulePath,
+  zReviewsUnscheduleResponse,
   zReviewsUpdateBody,
   zReviewsUpdatePath,
+  zReviewsUpdatePostPath,
+  zReviewsUpdatePostResponse,
   zReviewsUpdateResponse,
 } from './zod.gen';
 
@@ -105,6 +168,124 @@ export type Options<
    */
   meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+/**
+ * List
+ *
+ * List channels by position.
+ */
+export const channelsList = <ThrowOnError extends boolean = false>(
+  options?: Options<ChannelsListData, ThrowOnError>,
+): RequestResult<ChannelsListResponses, ChannelsListErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ChannelsListResponses, ChannelsListErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: z.never().optional(),
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zChannelsListResponse.parseAsync(data),
+    url: '/api/v1/channels',
+    ...options,
+  });
+
+/**
+ * Create
+ *
+ * Add a channel.
+ */
+export const channelsCreate = <ThrowOnError extends boolean = false>(
+  options: Options<ChannelsCreateData, ThrowOnError>,
+): RequestResult<ChannelsCreateResponses, ChannelsCreateErrors, ThrowOnError> =>
+  (options.client ?? client).post<ChannelsCreateResponses, ChannelsCreateErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: zChannelsCreateBody,
+          path: z.never().optional(),
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zChannelsCreateResponse.parseAsync(data),
+    url: '/api/v1/channels',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Delete
+ *
+ * Delete a channel; its publications are kept.
+ */
+export const channelsDelete = <ThrowOnError extends boolean = false>(
+  options: Options<ChannelsDeleteData, ThrowOnError>,
+): RequestResult<ChannelsDeleteResponses, ChannelsDeleteErrors, ThrowOnError> =>
+  (options.client ?? client).delete<ChannelsDeleteResponses, ChannelsDeleteErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: zChannelsDeletePath,
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zChannelsDeleteResponse.parseAsync(data),
+    url: '/api/v1/channels/{channel_id}',
+    ...options,
+  });
+
+/**
+ * Update
+ *
+ * Change a channel.
+ */
+export const channelsUpdate = <ThrowOnError extends boolean = false>(
+  options: Options<ChannelsUpdateData, ThrowOnError>,
+): RequestResult<ChannelsUpdateResponses, ChannelsUpdateErrors, ThrowOnError> =>
+  (options.client ?? client).patch<ChannelsUpdateResponses, ChannelsUpdateErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: zChannelsUpdateBody,
+          path: zChannelsUpdatePath,
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zChannelsUpdateResponse.parseAsync(data),
+    url: '/api/v1/channels/{channel_id}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Check
+ *
+ * Ask Telegram whether the bot can post to the channel.
+ */
+export const channelsCheck = <ThrowOnError extends boolean = false>(
+  options: Options<ChannelsCheckData, ThrowOnError>,
+): RequestResult<ChannelsCheckResponses, ChannelsCheckErrors, ThrowOnError> =>
+  (options.client ?? client).post<ChannelsCheckResponses, ChannelsCheckErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: zChannelsCheckPath,
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zChannelsCheckResponse.parseAsync(data),
+    url: '/api/v1/channels/{channel_id}/check',
+    ...options,
+  });
 
 /**
  * Image
@@ -146,6 +327,32 @@ export const coversThumbnail = <ThrowOnError extends boolean = false>(
         .parseAsync(data),
     url: '/api/v1/covers/{cover_id}/thumbnail',
     ...options,
+  });
+
+/**
+ * Preview
+ *
+ * Render an unsaved body and tech part as the Telegram post, with its length and problems.
+ */
+export const renderPreview = <ThrowOnError extends boolean = false>(
+  options: Options<RenderPreviewData, ThrowOnError>,
+): RequestResult<RenderPreviewResponses, RenderPreviewErrors, ThrowOnError> =>
+  (options.client ?? client).post<RenderPreviewResponses, RenderPreviewErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: zRenderPreviewBody,
+          path: z.never().optional(),
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zRenderPreviewResponse.parseAsync(data),
+    url: '/api/v1/render',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   });
 
 /**
@@ -360,6 +567,106 @@ export const reviewsLookup = <ThrowOnError extends boolean = false>(
   });
 
 /**
+ * Publish
+ *
+ * Publish the review to a channel now; 422 lists the problems that block it.
+ */
+export const reviewsPublish = <ThrowOnError extends boolean = false>(
+  options: Options<ReviewsPublishData, ThrowOnError>,
+): RequestResult<ReviewsPublishResponses, ReviewsPublishErrors, ThrowOnError> =>
+  (options.client ?? client).post<ReviewsPublishResponses, ReviewsPublishErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: zReviewsPublishBody,
+          path: zReviewsPublishPath,
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zReviewsPublishResponse.parseAsync(data),
+    url: '/api/v1/reviews/{review_id}/publish',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Render
+ *
+ * Render the stored review as the Telegram post, with its length and problems.
+ */
+export const reviewsRender = <ThrowOnError extends boolean = false>(
+  options: Options<ReviewsRenderData, ThrowOnError>,
+): RequestResult<ReviewsRenderResponses, ReviewsRenderErrors, ThrowOnError> =>
+  (options.client ?? client).get<ReviewsRenderResponses, ReviewsRenderErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: zReviewsRenderPath,
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zReviewsRenderResponse.parseAsync(data),
+    url: '/api/v1/reviews/{review_id}/render',
+    ...options,
+  });
+
+/**
+ * Unschedule
+ *
+ * Cancel the schedule of a scheduled or missed review; it becomes a draft.
+ */
+export const reviewsUnschedule = <ThrowOnError extends boolean = false>(
+  options: Options<ReviewsUnscheduleData, ThrowOnError>,
+): RequestResult<ReviewsUnscheduleResponses, ReviewsUnscheduleErrors, ThrowOnError> =>
+  (options.client ?? client).delete<
+    ReviewsUnscheduleResponses,
+    ReviewsUnscheduleErrors,
+    ThrowOnError
+  >({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: zReviewsUnschedulePath,
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zReviewsUnscheduleResponse.parseAsync(data),
+    url: '/api/v1/reviews/{review_id}/schedule',
+    ...options,
+  });
+
+/**
+ * Schedule
+ *
+ * Schedule the review, or move its schedule; a missed review can be rescheduled.
+ */
+export const reviewsSchedule = <ThrowOnError extends boolean = false>(
+  options: Options<ReviewsScheduleData, ThrowOnError>,
+): RequestResult<ReviewsScheduleResponses, ReviewsScheduleErrors, ThrowOnError> =>
+  (options.client ?? client).post<ReviewsScheduleResponses, ReviewsScheduleErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: zReviewsScheduleBody,
+          path: zReviewsSchedulePath,
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zReviewsScheduleResponse.parseAsync(data),
+    url: '/api/v1/reviews/{review_id}/schedule',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
  * Tag-Suggestions
  *
  * Return the ranked genre hashtags of the dossier; empty before a lookup completes.
@@ -409,6 +716,58 @@ export const reviewsResetTech = <ThrowOnError extends boolean = false>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  });
+
+/**
+ * Test-Send
+ *
+ * Send the review to a channel as a test, without changing its status.
+ */
+export const reviewsTestSend = <ThrowOnError extends boolean = false>(
+  options: Options<ReviewsTestSendData, ThrowOnError>,
+): RequestResult<ReviewsTestSendResponses, ReviewsTestSendErrors, ThrowOnError> =>
+  (options.client ?? client).post<ReviewsTestSendResponses, ReviewsTestSendErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: zReviewsTestSendBody,
+          path: zReviewsTestSendPath,
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zReviewsTestSendResponse.parseAsync(data),
+    url: '/api/v1/reviews/{review_id}/test-send',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Update-Post
+ *
+ * Edit the published message to match the review.
+ */
+export const reviewsUpdatePost = <ThrowOnError extends boolean = false>(
+  options: Options<ReviewsUpdatePostData, ThrowOnError>,
+): RequestResult<ReviewsUpdatePostResponses, ReviewsUpdatePostErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    ReviewsUpdatePostResponses,
+    ReviewsUpdatePostErrors,
+    ThrowOnError
+  >({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: zReviewsUpdatePostPath,
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zReviewsUpdatePostResponse.parseAsync(data),
+    url: '/api/v1/reviews/{review_id}/update-post',
+    ...options,
   });
 
 /**

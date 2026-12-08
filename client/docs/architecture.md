@@ -82,6 +82,25 @@ Do not copy server data into Zustand. Invalidate query keys after a mutation (`<
 
 The contract comes from the uyepress FastAPI server: reviews, dossiers, tag suggestions, tech-field reset, and covers under `/api/v1`, plus `/live` and `/ready`. MSW handlers in `shared/mocks` implement the contract; any other `/api/*` request gets a `404` problem response.
 
+## Review workspace
+
+| Slice                                                        | Role                                                                                                                        |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `entities/review`, `entities/dossier`, `entities/cover`      | Types from the generated API, repository ports with HTTP adapters, query options; `ReviewListItem`, `CoverThumbnail`, facts |
+| `features/create-review`, `delete-review`                    | Artist and album form (also in a dialog); delete with confirmation                                                          |
+| `features/edit-review-body`                                  | TipTap editor limited to the body contract below, with toolbar, link dialog, and shortcuts                                  |
+| `features/edit-tech-part`                                    | Artist, album, year, label, hashtags with suggestions, link slots, per-field "Reset" to the dossier value (`tech_auto`)     |
+| `features/pick-cover`, `refresh-lookup`, `autosave-review`   | Cover gallery and upload; lookup retry and `useLookupSync`; background saving of drafts                                     |
+| `widgets/review-sidebar`, `review-editor`, `reference-panel` | Review list with search and filter; the editor column; the dossier in tabs                                                  |
+
+Layout: `app/layouts/workspace-layout.tsx` is a pathless route around `/` and `/reviews/$reviewId`. It keeps the sidebar and `ReviewDraftProvider` mounted while reviews switch. `pages/review` renders the editor and a side panel whose tabs come from `sideTabs` (Reference now; the post preview is the next tab there).
+
+Body contract: the server accepts `doc` → `paragraph | blockquote(paragraph+)`, inline `text` and `hardBreak`, and marks `bold`, `italic`, `underline`, `strike`, `code`, `spoiler`, `link` (`attrs.href` only). `createBodyExtensions()` limits the schema to it and `toReviewBody()` strips editor-only attributes. Shortcuts follow Telegram: ⌘B, ⌘I, ⌘U, ⌘⇧X strike, ⌘⇧P (or ⌘⇧S) spoiler, ⌘E monospace, ⌘K link, ⌘⇧B quote.
+
+Autosave: `useDraftStore` (Zustand) keeps a local draft of each opened review's body, tech part, and post mode for the session. `createDraftSaver()` debounces `PATCH` requests by 800 ms, sends one request per review at a time with only the changed fields, and keeps edits made during a request for the next one. It saves at once when another review opens, when the workspace unmounts, and as `keepalive` requests when the page is hidden or closed. A draft takes server data only when nothing is pending and the server's `updated_at` is newer; the body editor remounts only if the body itself changed. The tech part is read-only while a lookup runs, because the lookup rewrites unedited fields. Cover selection and upload are immediate mutations.
+
+Lookup: review queries poll every 1.5 s while `lookup_status` is `pending` or `running`; `useLookupSync` refreshes the dossier, covers, and tag suggestions when it finishes. The MSW mocks simulate the lookup (`createReviewsDb({ lookupDelayMs })`), fail it for artists named "fail", and seed two reviews when `APP_ENABLE_MOCKS=true`.
+
 ## Errors and logging
 
 - Invalid or missing runtime configuration (`/config.js`) stops startup and shows the message on the page.

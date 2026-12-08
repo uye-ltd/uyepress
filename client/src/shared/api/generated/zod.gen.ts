@@ -16,6 +16,43 @@ export const zBodyCoversUpload = z.object({
   file: z.string(),
 });
 
+/**
+ * Channel
+ *
+ * A Telegram channel or chat posts are published to.
+ */
+export const zChannel = z.object({
+  chat_id: z.string(),
+  created_at: z.iso.datetime(),
+  id: z.string(),
+  is_test: z.boolean(),
+  position: z.int(),
+  title: z.string(),
+});
+
+/**
+ * ChannelProblem
+ *
+ * A reason the bot cannot post to a channel.
+ */
+export const zChannelProblem = z.object({
+  code: z.string(),
+  message: z.string(),
+});
+
+/**
+ * ChannelCheck
+ *
+ * Whether the bot can post to a channel, with what Telegram reports about it.
+ */
+export const zChannelCheck = z.object({
+  chat_type: z.string().nullable(),
+  ok: z.boolean(),
+  problems: z.array(zChannelProblem),
+  title: z.string().nullable(),
+  username: z.string().nullable(),
+});
+
 export const zCoverOrigin = z.enum(['upload', 'deadwax']);
 
 /**
@@ -37,6 +74,18 @@ export const zCover = z.object({
 });
 
 /**
+ * CreateChannel
+ *
+ * A new channel; it goes last unless a position is given.
+ */
+export const zCreateChannel = z.object({
+  chat_id: z.string().min(1).max(64),
+  is_test: z.boolean().optional().default(false),
+  position: z.int().nullish(),
+  title: z.string().min(1).max(255),
+});
+
+/**
  * CreateReview
  *
  * Artist and album of a new review.
@@ -52,22 +101,6 @@ export const zCreateReview = z.object({
  * Kind of record a query asks about.
  */
 export const zEntityKind = z.enum(['track', 'album', 'artist', 'label']);
-
-/**
- * EntityType
- *
- * Type of a related entity.
- */
-export const zEntityType = z.enum([
-  'recording',
-  'release',
-  'artist',
-  'label',
-  'work',
-  'mix',
-  'broadcast',
-  'chart',
-]);
 
 /**
  * ErrorKind
@@ -142,20 +175,6 @@ export const zArtistQuery = z.object({
   url: z.string().nullish(),
 });
 
-/**
- * Entity
- *
- * Something the record is related to.
- */
-export const zEntity = z.object({
-  artist: z.string().nullish(),
-  date: z.string().nullish(),
-  ids: z.record(z.string(), z.string()).optional().default({}),
-  name: z.string(),
-  type: zEntityType,
-  url: z.string().nullish(),
-});
-
 export const zJsonValue = z.unknown();
 
 /**
@@ -224,6 +243,18 @@ export const zProblem = z.object({
   type: z.string().optional().default('about:blank'),
 });
 
+export const zProblemCode = z.enum(['too_long', 'empty_body', 'no_cover', 'no_public_cover_url']);
+
+/**
+ * PostProblem
+ *
+ * A reason the post cannot be sent as it is.
+ */
+export const zPostProblem = z.object({
+  code: zProblemCode,
+  message: z.string(),
+});
+
 /**
  * Provenance
  *
@@ -267,6 +298,38 @@ export const zLink = z.object({
   sources: z.array(zProvenance),
   target: zLinkTarget,
   url: z.string(),
+});
+
+export const zPublicationKind = z.enum(['channel', 'test']);
+
+/**
+ * Publication
+ *
+ * A send of a review: its channel post (scheduled, sent, or missed) or a test.
+ */
+export const zPublication = z.object({
+  channel_id: z.string().nullable(),
+  channel_title: z.string().nullable(),
+  edited_at: z.iso.datetime().nullable(),
+  error: z.string().nullable(),
+  id: z.string(),
+  kind: zPublicationKind,
+  message_id: z.int().nullable(),
+  message_url: z.string().nullable(),
+  mode: zPostMode,
+  published_at: z.iso.datetime().nullable(),
+  scheduled_at: z.iso.datetime().nullable(),
+  silent: z.boolean(),
+});
+
+/**
+ * PublishRequest
+ *
+ * Channel to publish to now.
+ */
+export const zPublishRequest = z.object({
+  channel_id: z.string(),
+  silent: z.boolean().optional().default(false),
 });
 
 /**
@@ -345,6 +408,17 @@ export const zReviewSummary = z.object({
 });
 
 /**
+ * ScheduleRequest
+ *
+ * Channel and time of a scheduled publication.
+ */
+export const zScheduleRequest = z.object({
+  at: z.iso.datetime(),
+  channel_id: z.string(),
+  silent: z.boolean().optional().default(false),
+});
+
+/**
  * Scope
  *
  * What a fact describes: the recording itself, its release, or something wider.
@@ -386,23 +460,6 @@ export const zSimilarityObservation = z.object({
   provenance: zProvenance,
   rank: z.int().gte(1),
   score: z.number().nullish(),
-});
-
-/**
- * Relation
- *
- * Connection between the record and another entity.
- */
-export const zRelation = z.object({
-  element: z.string().nullish(),
-  kind: zRelationKind,
-  note: z.string().nullish(),
-  recording_offset: z.int().gte(0).nullish(),
-  scope: zScope,
-  similarity_observations: z.array(zSimilarityObservation).optional().default([]),
-  sources: z.array(zProvenance),
-  target: zEntity,
-  target_offset: z.int().gte(0).nullish(),
 });
 
 /**
@@ -567,9 +624,21 @@ export const zTechPart = z.object({
 });
 
 /**
+ * RenderRequest
+ *
+ * An unsaved body and tech part to render.
+ */
+export const zRenderRequest = z.object({
+  body: z.record(z.string(), zJsonValue).nullable(),
+  cover_id: z.string().nullish(),
+  post_mode: zPostMode,
+  tech: zTechPart,
+});
+
+/**
  * Review
  *
- * A review with its tech part and lookup state.
+ * A review with its tech part, lookup state, and channel publication.
  */
 export const zReview = z.object({
   album_query: z.string(),
@@ -581,10 +650,20 @@ export const zReview = z.object({
   lookup_error: z.string().nullable(),
   lookup_status: zLookupStatus,
   post_mode: zPostMode,
+  publication: zPublication.nullable(),
   status: zReviewStatus,
   tech: zTechPart,
   tech_auto: zTechPart.nullable(),
   updated_at: z.iso.datetime(),
+});
+
+/**
+ * TestSendRequest
+ *
+ * Channel or chat to send a test post to.
+ */
+export const zTestSendRequest = z.object({
+  channel_id: z.string(),
 });
 
 /**
@@ -654,6 +733,18 @@ export const zQuery = z.union([
 ]);
 
 /**
+ * UpdateChannel
+ *
+ * Partial update of a channel; omitted fields stay unchanged.
+ */
+export const zUpdateChannel = z.object({
+  chat_id: z.string().min(1).max(64).nullish(),
+  is_test: z.boolean().nullish(),
+  position: z.int().nullish(),
+  title: z.string().min(1).max(255).nullish(),
+});
+
+/**
  * UpdateReview
  *
  * Partial update; omitted fields stay unchanged, a null `cover_id` clears the cover.
@@ -719,6 +810,90 @@ export const zRecordIdentity = z.object({
 
 export const zIdentity = z.union([zRecordIdentity, zArtistIdentity, zLabelIdentity]);
 
+export const zAppServicesRenderEntityType = z.enum([
+  'bold',
+  'italic',
+  'underline',
+  'strikethrough',
+  'spoiler',
+  'code',
+  'text_link',
+  'blockquote',
+]);
+
+/**
+ * PostEntity
+ *
+ * A Telegram message entity; offset and length count UTF-16 code units.
+ */
+export const zPostEntity = z.object({
+  length: z.int(),
+  offset: z.int(),
+  type: zAppServicesRenderEntityType,
+  url: z.string().nullish(),
+});
+
+/**
+ * RenderedPost
+ *
+ * Post text and entities exactly as they are sent to Telegram.
+ */
+export const zRenderedPost = z.object({
+  entities: z.array(zPostEntity),
+  length: z.int(),
+  limit: z.int(),
+  mode: zPostMode,
+  problems: z.array(zPostProblem),
+  text: z.string(),
+});
+
+/**
+ * EntityType
+ *
+ * Type of a related entity.
+ */
+export const zDeadwaxCoreModelsEntityType = z.enum([
+  'recording',
+  'release',
+  'artist',
+  'label',
+  'work',
+  'mix',
+  'broadcast',
+  'chart',
+]);
+
+/**
+ * Entity
+ *
+ * Something the record is related to.
+ */
+export const zEntity = z.object({
+  artist: z.string().nullish(),
+  date: z.string().nullish(),
+  ids: z.record(z.string(), z.string()).optional().default({}),
+  name: z.string(),
+  type: zDeadwaxCoreModelsEntityType,
+  url: z.string().nullish(),
+});
+
+/**
+ * Relation
+ *
+ * Connection between the record and another entity.
+ */
+export const zRelation = z.object({
+  element: z.string().nullish(),
+  kind: zRelationKind,
+  note: z.string().nullish(),
+  recording_offset: z.int().gte(0).nullish(),
+  scope: zScope,
+  similarity_observations: z.array(zSimilarityObservation).optional().default([]),
+  sources: z.array(zProvenance),
+  target: zEntity,
+  target_offset: z.int().gte(0).nullish(),
+});
+
 /**
  * Dossier
  *
@@ -754,6 +929,49 @@ export const zCoverWritable = z.object({
   width: z.int(),
 });
 
+/**
+ * Response Channels-List
+ *
+ * Successful Response
+ */
+export const zChannelsListResponse = z.array(zChannel);
+
+export const zChannelsCreateBody = zCreateChannel;
+
+/**
+ * Successful Response
+ */
+export const zChannelsCreateResponse = zChannel;
+
+export const zChannelsDeletePath = z.object({
+  channel_id: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zChannelsDeleteResponse = z.void();
+
+export const zChannelsUpdateBody = zUpdateChannel;
+
+export const zChannelsUpdatePath = z.object({
+  channel_id: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zChannelsUpdateResponse = zChannel;
+
+export const zChannelsCheckPath = z.object({
+  channel_id: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zChannelsCheckResponse = zChannelCheck;
+
 export const zCoversImagePath = z.object({
   cover_id: z.string(),
 });
@@ -761,6 +979,13 @@ export const zCoversImagePath = z.object({
 export const zCoversThumbnailPath = z.object({
   cover_id: z.string(),
 });
+
+export const zRenderPreviewBody = zRenderRequest;
+
+/**
+ * Successful Response
+ */
+export const zRenderPreviewResponse = zRenderedPost;
 
 export const zReviewsListQuery = z.object({
   status: zReviewStatus.nullish(),
@@ -850,6 +1075,46 @@ export const zReviewsLookupPath = z.object({
  */
 export const zReviewsLookupResponse = zReview;
 
+export const zReviewsPublishBody = zPublishRequest;
+
+export const zReviewsPublishPath = z.object({
+  review_id: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zReviewsPublishResponse = zReview;
+
+export const zReviewsRenderPath = z.object({
+  review_id: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zReviewsRenderResponse = zRenderedPost;
+
+export const zReviewsUnschedulePath = z.object({
+  review_id: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zReviewsUnscheduleResponse = zReview;
+
+export const zReviewsScheduleBody = zScheduleRequest;
+
+export const zReviewsSchedulePath = z.object({
+  review_id: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zReviewsScheduleResponse = zReview;
+
 export const zReviewsTagSuggestionsPath = z.object({
   review_id: z.string(),
 });
@@ -871,6 +1136,26 @@ export const zReviewsResetTechPath = z.object({
  * Successful Response
  */
 export const zReviewsResetTechResponse = zReview;
+
+export const zReviewsTestSendBody = zTestSendRequest;
+
+export const zReviewsTestSendPath = z.object({
+  review_id: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zReviewsTestSendResponse = zPublication;
+
+export const zReviewsUpdatePostPath = z.object({
+  review_id: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zReviewsUpdatePostResponse = zReview;
 
 /**
  * Response Health-Live

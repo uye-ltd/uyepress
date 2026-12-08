@@ -3,6 +3,8 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 
+import { resetDraftStore } from '@/features/autosave-review/model/draft-store';
+
 import { server } from './msw';
 
 beforeAll(() => {
@@ -22,6 +24,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   server.resetHandlers();
+  // Drafts outlive components by design; each test starts without any.
+  resetDraftStore();
 });
 
 afterAll(() => {

@@ -1,0 +1,12 @@
+.positioner {
+  z-index: var(--z-tooltip);
+}
+
+.popup {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-text);
+  color: var(--color-bg);
+  font-size: var(--font-size-xs);
+  box-shadow: var(--shadow-popup);
+}

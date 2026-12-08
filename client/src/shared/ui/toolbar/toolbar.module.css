@@ -1,0 +1,47 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-2);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--space-8);
+  height: var(--space-8);
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.button:hover {
+  background-color: var(--color-surface-hover);
+}
+
+.button[aria-pressed='true'] {
+  border-color: var(--color-border);
+  background-color: var(--color-selected);
+  color: var(--color-primary);
+}
+
+.button[data-disabled] {
+  cursor: not-allowed;
+  opacity: var(--opacity-dim);
+}
+
+.separator {
+  width: 1px;
+  height: var(--space-6);
+  margin: 0 var(--space-1);
+  background-color: var(--color-border);
+}

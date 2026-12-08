@@ -146,6 +146,82 @@ export type BodyCoversUpload = {
 };
 
 /**
+ * Channel
+ *
+ * A Telegram channel or chat posts are published to.
+ */
+export type Channel = {
+  /**
+   * Chat Id
+   */
+  chat_id: string;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Is Test
+   */
+  is_test: boolean;
+  /**
+   * Position
+   */
+  position: number;
+  /**
+   * Title
+   */
+  title: string;
+};
+
+/**
+ * ChannelCheck
+ *
+ * Whether the bot can post to a channel, with what Telegram reports about it.
+ */
+export type ChannelCheck = {
+  /**
+   * Chat Type
+   */
+  chat_type: string | null;
+  /**
+   * Ok
+   */
+  ok: boolean;
+  /**
+   * Problems
+   */
+  problems: Array<ChannelProblem>;
+  /**
+   * Title
+   */
+  title: string | null;
+  /**
+   * Username
+   */
+  username: string | null;
+};
+
+/**
+ * ChannelProblem
+ *
+ * A reason the bot cannot post to a channel.
+ */
+export type ChannelProblem = {
+  /**
+   * Code
+   */
+  code: string;
+  /**
+   * Message
+   */
+  message: string;
+};
+
+/**
  * Cover
  *
  * A cover candidate of a review.
@@ -195,6 +271,32 @@ export type Cover = {
 };
 
 export type CoverOrigin = 'upload' | 'deadwax';
+
+/**
+ * CreateChannel
+ *
+ * A new channel; it goes last unless a position is given.
+ */
+export type CreateChannel = {
+  /**
+   * Chat Id
+   *
+   * Numeric chat ID such as -1001234567890, or a public @username
+   */
+  chat_id: string;
+  /**
+   * Is Test
+   */
+  is_test?: boolean;
+  /**
+   * Position
+   */
+  position?: number | null;
+  /**
+   * Title
+   */
+  title: string;
+};
 
 /**
  * CreateReview
@@ -325,7 +427,7 @@ export type Entity = {
    * Name
    */
   name: string;
-  type: EntityType;
+  type: DeadwaxCoreModelsEntityType;
   /**
    * Url
    */
@@ -338,14 +440,6 @@ export type Entity = {
  * Kind of record a query asks about.
  */
 export type EntityKind = 'track' | 'album' | 'artist' | 'label';
-
-/**
- * EntityType
- *
- * Type of a related entity.
- */
-export type EntityType =
-  'recording' | 'release' | 'artist' | 'label' | 'work' | 'mix' | 'broadcast' | 'chart';
 
 /**
  * ErrorKind
@@ -588,7 +682,41 @@ export type Metric = {
 export type MetricKind =
   'listens' | 'listeners' | 'likes' | 'reposts' | 'popularity' | 'user_score' | 'rating_votes';
 
+/**
+ * PostEntity
+ *
+ * A Telegram message entity; offset and length count UTF-16 code units.
+ */
+export type PostEntity = {
+  /**
+   * Length
+   */
+  length: number;
+  /**
+   * Offset
+   */
+  offset: number;
+  type: AppServicesRenderEntityType;
+  /**
+   * Url
+   */
+  url?: string | null;
+};
+
 export type PostMode = 'caption' | 'text';
+
+/**
+ * PostProblem
+ *
+ * A reason the post cannot be sent as it is.
+ */
+export type PostProblem = {
+  code: ProblemCode;
+  /**
+   * Message
+   */
+  message: string;
+};
 
 /**
  * Problem
@@ -628,6 +756,8 @@ export type Problem = {
   type?: string;
 };
 
+export type ProblemCode = 'too_long' | 'empty_body' | 'no_cover' | 'no_public_cover_url';
+
 /**
  * Provenance
  *
@@ -642,6 +772,82 @@ export type Provenance = {
    * Url
    */
   url?: string | null;
+};
+
+/**
+ * Publication
+ *
+ * A send of a review: its channel post (scheduled, sent, or missed) or a test.
+ */
+export type Publication = {
+  /**
+   * Channel Id
+   *
+   * None once the channel is deleted
+   */
+  channel_id: string | null;
+  /**
+   * Channel Title
+   */
+  channel_title: string | null;
+  /**
+   * Edited At
+   */
+  edited_at: string | null;
+  /**
+   * Error
+   *
+   * Why a scheduled post was missed
+   */
+  error: string | null;
+  /**
+   * Id
+   */
+  id: string;
+  kind: PublicationKind;
+  /**
+   * Message Id
+   */
+  message_id: number | null;
+  /**
+   * Message Url
+   *
+   * t.me link for @username and -100… chats
+   */
+  message_url: string | null;
+  mode: PostMode;
+  /**
+   * Published At
+   */
+  published_at: string | null;
+  /**
+   * Scheduled At
+   */
+  scheduled_at: string | null;
+  /**
+   * Silent
+   */
+  silent: boolean;
+};
+
+export type PublicationKind = 'channel' | 'test';
+
+/**
+ * PublishRequest
+ *
+ * Channel to publish to now.
+ */
+export type PublishRequest = {
+  /**
+   * Channel Id
+   */
+  channel_id: string;
+  /**
+   * Silent
+   *
+   * Send without a notification sound
+   */
+  silent?: boolean;
 };
 
 export type Query = TrackQuery | AlbumQuery | ArtistQuery | LabelQuery | UnresolvedQuery;
@@ -798,6 +1004,61 @@ export type RelationKind =
   | 'other_version';
 
 /**
+ * RenderRequest
+ *
+ * An unsaved body and tech part to render.
+ */
+export type RenderRequest = {
+  /**
+   * Body
+   *
+   * ProseMirror document
+   */
+  body: {
+    [key: string]: JsonValue;
+  } | null;
+  /**
+   * Cover Id
+   */
+  cover_id?: string | null;
+  post_mode: PostMode;
+  tech: TechPart;
+};
+
+/**
+ * RenderedPost
+ *
+ * Post text and entities exactly as they are sent to Telegram.
+ */
+export type RenderedPost = {
+  /**
+   * Entities
+   */
+  entities: Array<PostEntity>;
+  /**
+   * Length
+   *
+   * UTF-16 code units of the text
+   */
+  length: number;
+  /**
+   * Limit
+   *
+   * 1024 for a caption, 4096 for a text message
+   */
+  limit: number;
+  mode: PostMode;
+  /**
+   * Problems
+   */
+  problems: Array<PostProblem>;
+  /**
+   * Text
+   */
+  text: string;
+};
+
+/**
  * ResetTechField
  *
  * The tech field to restore to its dossier value.
@@ -809,7 +1070,7 @@ export type ResetTechField = {
 /**
  * Review
  *
- * A review with its tech part and lookup state.
+ * A review with its tech part, lookup state, and channel publication.
  */
 export type Review = {
   /**
@@ -846,6 +1107,10 @@ export type Review = {
   lookup_error: string | null;
   lookup_status: LookupStatus;
   post_mode: PostMode;
+  /**
+   * Channel post of the review: scheduled, published, or missed
+   */
+  publication: Publication | null;
   status: ReviewStatus;
   tech: TechPart;
   /**
@@ -908,6 +1173,30 @@ export type ReviewSummary = {
    * Updated At
    */
   updated_at: string;
+};
+
+/**
+ * ScheduleRequest
+ *
+ * Channel and time of a scheduled publication.
+ */
+export type ScheduleRequest = {
+  /**
+   * At
+   *
+   * Future time with a time zone
+   */
+  at: string;
+  /**
+   * Channel Id
+   */
+  channel_id: string;
+  /**
+   * Silent
+   *
+   * Send without a notification sound
+   */
+  silent?: boolean;
 };
 
 /**
@@ -1104,6 +1393,18 @@ export type TechPart = {
 };
 
 /**
+ * TestSendRequest
+ *
+ * Channel or chat to send a test post to.
+ */
+export type TestSendRequest = {
+  /**
+   * Channel Id
+   */
+  channel_id: string;
+};
+
+/**
  * Text
  *
  * Review, description, or note about the record.
@@ -1207,6 +1508,32 @@ export type UnresolvedQuery = {
 };
 
 /**
+ * UpdateChannel
+ *
+ * Partial update of a channel; omitted fields stay unchanged.
+ */
+export type UpdateChannel = {
+  /**
+   * Chat Id
+   *
+   * Numeric chat ID such as -1001234567890, or a public @username
+   */
+  chat_id?: string | null;
+  /**
+   * Is Test
+   */
+  is_test?: boolean | null;
+  /**
+   * Position
+   */
+  position?: number | null;
+  /**
+   * Title
+   */
+  title?: string | null;
+};
+
+/**
  * UpdateReview
  *
  * Partial update; omitted fields stay unchanged, a null `cover_id` clears the cover.
@@ -1261,6 +1588,24 @@ export type VersionKind =
   | 'reissue'
   | 'remaster';
 
+export type AppServicesRenderEntityType =
+  | 'bold'
+  | 'italic'
+  | 'underline'
+  | 'strikethrough'
+  | 'spoiler'
+  | 'code'
+  | 'text_link'
+  | 'blockquote';
+
+/**
+ * EntityType
+ *
+ * Type of a related entity.
+ */
+export type DeadwaxCoreModelsEntityType =
+  'recording' | 'release' | 'artist' | 'label' | 'work' | 'mix' | 'broadcast' | 'chart';
+
 /**
  * Cover
  *
@@ -1297,6 +1642,208 @@ export type CoverWritable = {
    */
   width: number;
 };
+
+export type ChannelsListData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/channels';
+};
+
+export type ChannelsListErrors = {
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ChannelsListError = ChannelsListErrors[keyof ChannelsListErrors];
+
+export type ChannelsListResponses = {
+  /**
+   * Response Channels-List
+   *
+   * Successful Response
+   */
+  200: Array<Channel>;
+};
+
+export type ChannelsListResponse = ChannelsListResponses[keyof ChannelsListResponses];
+
+export type ChannelsCreateData = {
+  body: CreateChannel;
+  path?: never;
+  query?: never;
+  url: '/api/v1/channels';
+};
+
+export type ChannelsCreateErrors = {
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ChannelsCreateError = ChannelsCreateErrors[keyof ChannelsCreateErrors];
+
+export type ChannelsCreateResponses = {
+  /**
+   * Successful Response
+   */
+  201: Channel;
+};
+
+export type ChannelsCreateResponse = ChannelsCreateResponses[keyof ChannelsCreateResponses];
+
+export type ChannelsDeleteData = {
+  body?: never;
+  path: {
+    /**
+     * Channel Id
+     */
+    channel_id: string;
+  };
+  query?: never;
+  url: '/api/v1/channels/{channel_id}';
+};
+
+export type ChannelsDeleteErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ChannelsDeleteError = ChannelsDeleteErrors[keyof ChannelsDeleteErrors];
+
+export type ChannelsDeleteResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type ChannelsDeleteResponse = ChannelsDeleteResponses[keyof ChannelsDeleteResponses];
+
+export type ChannelsUpdateData = {
+  body: UpdateChannel;
+  path: {
+    /**
+     * Channel Id
+     */
+    channel_id: string;
+  };
+  query?: never;
+  url: '/api/v1/channels/{channel_id}';
+};
+
+export type ChannelsUpdateErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ChannelsUpdateError = ChannelsUpdateErrors[keyof ChannelsUpdateErrors];
+
+export type ChannelsUpdateResponses = {
+  /**
+   * Successful Response
+   */
+  200: Channel;
+};
+
+export type ChannelsUpdateResponse = ChannelsUpdateResponses[keyof ChannelsUpdateResponses];
+
+export type ChannelsCheckData = {
+  body?: never;
+  path: {
+    /**
+     * Channel Id
+     */
+    channel_id: string;
+  };
+  query?: never;
+  url: '/api/v1/channels/{channel_id}/check';
+};
+
+export type ChannelsCheckErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Bad Gateway
+   */
+  502: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ChannelsCheckError = ChannelsCheckErrors[keyof ChannelsCheckErrors];
+
+export type ChannelsCheckResponses = {
+  /**
+   * Successful Response
+   */
+  200: ChannelCheck;
+};
+
+export type ChannelsCheckResponse = ChannelsCheckResponses[keyof ChannelsCheckResponses];
 
 export type CoversImageData = {
   body?: never;
@@ -1377,6 +1924,43 @@ export type CoversThumbnailResponses = {
    */
   200: unknown;
 };
+
+export type RenderPreviewData = {
+  body: RenderRequest;
+  path?: never;
+  query?: never;
+  url: '/api/v1/render';
+};
+
+export type RenderPreviewErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type RenderPreviewError = RenderPreviewErrors[keyof RenderPreviewErrors];
+
+export type RenderPreviewResponses = {
+  /**
+   * Successful Response
+   */
+  200: RenderedPost;
+};
+
+export type RenderPreviewResponse = RenderPreviewResponses[keyof RenderPreviewResponses];
 
 export type ReviewsListData = {
   body?: never;
@@ -1757,6 +2341,195 @@ export type ReviewsLookupResponses = {
 
 export type ReviewsLookupResponse = ReviewsLookupResponses[keyof ReviewsLookupResponses];
 
+export type ReviewsPublishData = {
+  body: PublishRequest;
+  path: {
+    /**
+     * Review Id
+     */
+    review_id: string;
+  };
+  query?: never;
+  url: '/api/v1/reviews/{review_id}/publish';
+};
+
+export type ReviewsPublishErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Conflict
+   */
+  409: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Bad Gateway
+   */
+  502: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ReviewsPublishError = ReviewsPublishErrors[keyof ReviewsPublishErrors];
+
+export type ReviewsPublishResponses = {
+  /**
+   * Successful Response
+   */
+  200: Review;
+};
+
+export type ReviewsPublishResponse = ReviewsPublishResponses[keyof ReviewsPublishResponses];
+
+export type ReviewsRenderData = {
+  body?: never;
+  path: {
+    /**
+     * Review Id
+     */
+    review_id: string;
+  };
+  query?: never;
+  url: '/api/v1/reviews/{review_id}/render';
+};
+
+export type ReviewsRenderErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ReviewsRenderError = ReviewsRenderErrors[keyof ReviewsRenderErrors];
+
+export type ReviewsRenderResponses = {
+  /**
+   * Successful Response
+   */
+  200: RenderedPost;
+};
+
+export type ReviewsRenderResponse = ReviewsRenderResponses[keyof ReviewsRenderResponses];
+
+export type ReviewsUnscheduleData = {
+  body?: never;
+  path: {
+    /**
+     * Review Id
+     */
+    review_id: string;
+  };
+  query?: never;
+  url: '/api/v1/reviews/{review_id}/schedule';
+};
+
+export type ReviewsUnscheduleErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Conflict
+   */
+  409: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ReviewsUnscheduleError = ReviewsUnscheduleErrors[keyof ReviewsUnscheduleErrors];
+
+export type ReviewsUnscheduleResponses = {
+  /**
+   * Successful Response
+   */
+  200: Review;
+};
+
+export type ReviewsUnscheduleResponse =
+  ReviewsUnscheduleResponses[keyof ReviewsUnscheduleResponses];
+
+export type ReviewsScheduleData = {
+  body: ScheduleRequest;
+  path: {
+    /**
+     * Review Id
+     */
+    review_id: string;
+  };
+  query?: never;
+  url: '/api/v1/reviews/{review_id}/schedule';
+};
+
+export type ReviewsScheduleErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Conflict
+   */
+  409: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ReviewsScheduleError = ReviewsScheduleErrors[keyof ReviewsScheduleErrors];
+
+export type ReviewsScheduleResponses = {
+  /**
+   * Successful Response
+   */
+  200: Review;
+};
+
+export type ReviewsScheduleResponse = ReviewsScheduleResponses[keyof ReviewsScheduleResponses];
+
 export type ReviewsTagSuggestionsData = {
   body?: never;
   path: {
@@ -1848,6 +2621,115 @@ export type ReviewsResetTechResponses = {
 };
 
 export type ReviewsResetTechResponse = ReviewsResetTechResponses[keyof ReviewsResetTechResponses];
+
+export type ReviewsTestSendData = {
+  body: TestSendRequest;
+  path: {
+    /**
+     * Review Id
+     */
+    review_id: string;
+  };
+  query?: never;
+  url: '/api/v1/reviews/{review_id}/test-send';
+};
+
+export type ReviewsTestSendErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Conflict
+   */
+  409: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Bad Gateway
+   */
+  502: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ReviewsTestSendError = ReviewsTestSendErrors[keyof ReviewsTestSendErrors];
+
+export type ReviewsTestSendResponses = {
+  /**
+   * Successful Response
+   */
+  200: Publication;
+};
+
+export type ReviewsTestSendResponse = ReviewsTestSendResponses[keyof ReviewsTestSendResponses];
+
+export type ReviewsUpdatePostData = {
+  body?: never;
+  path: {
+    /**
+     * Review Id
+     */
+    review_id: string;
+  };
+  query?: never;
+  url: '/api/v1/reviews/{review_id}/update-post';
+};
+
+export type ReviewsUpdatePostErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Conflict
+   */
+  409: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Bad Gateway
+   */
+  502: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ReviewsUpdatePostError = ReviewsUpdatePostErrors[keyof ReviewsUpdatePostErrors];
+
+export type ReviewsUpdatePostResponses = {
+  /**
+   * Successful Response
+   */
+  200: Review;
+};
+
+export type ReviewsUpdatePostResponse =
+  ReviewsUpdatePostResponses[keyof ReviewsUpdatePostResponses];
 
 export type HealthLiveData = {
   body?: never;

@@ -1,5 +1,5 @@
 import { createMemoryHistory } from '@tanstack/react-router';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -9,12 +9,26 @@ import { createApiClient } from '@/shared/api';
 import { APP_NAME } from '@/shared/config';
 import { createNoopLogger } from '@/shared/lib/logger';
 import { createTestQueryClient } from '@tests/support';
+import { createFakeCoverRepository } from '@tests/support/cover';
+import { createFakeDossierRepository, makeDossier } from '@tests/support/dossier';
+import { createFakeReviewRepository, makeReview, makeTech } from '@tests/support/review';
+
+const first = makeReview({
+  id: 'r1',
+  tech: makeTech({ artist: 'Lustmord', title: 'Heresy' }),
+  artist_query: 'Lustmord',
+  album_query: 'Heresy',
+});
+const second = makeReview({ id: 'r2' });
 
 function renderApp(path: string): void {
   const dependencies: AppDependencies = {
     logger: createNoopLogger(),
     queryClient: createTestQueryClient(),
     apiClient: createApiClient({ baseUrl: '' }),
+    reviewRepository: createFakeReviewRepository([first, second]),
+    dossierRepository: createFakeDossierRepository({ r1: makeDossier(), r2: makeDossier() }),
+    coverRepository: createFakeCoverRepository({ r1: [], r2: [] }),
   };
   render(
     <App dependencies={dependencies} history={createMemoryHistory({ initialEntries: [path] })} />,
@@ -22,16 +36,55 @@ function renderApp(path: string): void {
 }
 
 describe('App', () => {
-  it('renders the home page', async () => {
+  it('renders the home page with the review sidebar', async () => {
     renderApp('/');
 
     expect(await screen.findByRole('heading', { name: APP_NAME })).toBeVisible();
     expect(document.title).toBe(APP_NAME);
-    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('data-status', 'active');
+    expect(screen.getByRole('link', { name: APP_NAME })).toHaveAttribute('data-status', 'active');
+    const list = await screen.findByRole('list', { name: 'Review list' });
+    expect(within(list).getAllByRole('link')).toHaveLength(2);
+  });
+
+  it('opens a review from the sidebar and switches between reviews', async () => {
+    renderApp('/');
+
+    await userEvent.click(await screen.findByRole('link', { name: /Lustmord/ }));
+
+    expect(await screen.findByRole('heading', { name: 'Lustmord — Heresy' })).toBeVisible();
+    await waitFor(() => {
+      expect(document.title).toBe(`Review · ${APP_NAME}`);
+    });
+    expect(screen.getByRole('link', { name: /Lustmord/ })).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByRole('tablist', { name: 'Dossier' })).toBeVisible();
+
+    await userEvent.click(screen.getByRole('link', { name: /Daniel Crommie/ }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Daniel Crommie — Animosity' }),
+    ).toBeVisible();
+  });
+
+  it('creates a review and opens it', async () => {
+    renderApp('/');
+
+    const form = await screen.findByRole('form', { name: 'New review' });
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Artist' }), 'Thomas Köner');
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Album' }), 'Permafrost');
+    await userEvent.click(within(form).getByRole('button', { name: 'Create review' }));
+
+    expect(await screen.findByRole('heading', { name: 'Thomas Köner — Permafrost' })).toBeVisible();
+    expect(screen.getByRole('status', { name: 'Looking up the dossier' })).toBeVisible();
+  });
+
+  it('shows that a review does not exist', async () => {
+    renderApp('/reviews/missing');
+
+    expect(await screen.findByText('Review not found')).toBeVisible();
   });
 
   it('renders the not-found page for unknown URLs and links back home', async () => {
-    renderApp('/missing');
+    renderApp('/missing/page');
 
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible();
     await waitFor(() => {

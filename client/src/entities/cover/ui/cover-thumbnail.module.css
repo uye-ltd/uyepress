@@ -1,0 +1,19 @@
+.image,
+.placeholder {
+  display: block;
+  width: var(--thumb-size);
+  height: var(--thumb-size);
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.image[data-size='lg'],
+.placeholder[data-size='lg'] {
+  width: var(--cover-size);
+  height: var(--cover-size);
+}
+
+.placeholder {
+  border: 1px dashed var(--color-border);
+  background-color: var(--color-surface-2);
+}

@@ -63,6 +63,7 @@ Read `docs/architecture.md`. In short:
 - Server state lives in TanStack Query: query options in `entities/*/model`, mutations in `features/*/model`, invalidated through query keys. URL state lives in the router. Zustand is only for client-only state.
 - A `.tsx` module exports only components (and types), so Fast Refresh keeps state; put hooks, contexts, and helpers in `.ts` files (`use-toast.ts`, `repository-context.ts`). ESLint (`react-refresh`) enforces this.
 - Styles are CSS Modules next to the component, using tokens from `src/app/styles/tokens.css`. Accessible behavior comes from Base UI primitives in `shared/ui`.
+- Review edits go through `useReviewDraft()` from `features/autosave-review`; never `PATCH` body, tech, or post mode directly, or drafts and the server diverge. See "Review workspace" in `docs/architecture.md` for the body contract and layout seams.
 - To add code, run `pnpm gen` first, then follow the "Adding code" section of `docs/architecture.md`. Register routes in `app/router/router.tsx`.
 
 ### Configuration

@@ -5,8 +5,6 @@
     "tests/e2e/**/*.spec.ts",
     "scripts/*.ts",
     "*.config.{ts,mjs}",
-    "src/shared/api/index.ts",
-    "src/shared/ui/index.ts",
     "tests/support/index.ts"
   ],
   "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts", "tests/**/*.{ts,tsx}"],

@@ -1,0 +1,57 @@
+.chip,
+.chipButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-2);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height);
+}
+
+.text {
+  overflow-wrap: anywhere;
+}
+
+.remove {
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.remove:hover {
+  background-color: var(--color-surface-hover);
+  color: var(--color-danger);
+}
+
+.chipButton {
+  border-style: dashed;
+  background-color: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.chipButton:hover {
+  border-color: var(--color-primary);
+  color: var(--color-text);
+}
+
+.chipButton[aria-pressed='true'] {
+  border-style: solid;
+  background-color: var(--color-selected);
+  color: var(--color-text);
+}
+
+.chipButton:disabled,
+.remove:disabled {
+  cursor: not-allowed;
+  opacity: var(--opacity-dim);
+}

@@ -1,14 +1,30 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { createHandlers } from '@/shared/mocks/handlers';
+import { createReviewsDb } from '@/shared/mocks/reviews-db';
 import { server } from '@tests/support';
 
-beforeEach(() => {
-  server.use(...createHandlers());
+function setup(options: Parameters<typeof createReviewsDb>[0] = {}) {
+  let now = Date.parse('2026-01-01T00:00:00Z');
+  const db = createReviewsDb({ now: () => now, ...options });
+  server.use(...createHandlers(db));
+  return {
+    db,
+    advance: (ms: number) => {
+      now += ms;
+    },
+  };
+}
+
+const json = (body: unknown): RequestInit => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
 });
 
 describe('mock handlers', () => {
   it('answers unknown API routes with a 404 problem', async () => {
+    setup();
     const response = await fetch('/api/v1/unknown', { method: 'POST' });
 
     expect(response.status).toBe(404);
@@ -18,10 +34,142 @@ describe('mock handlers', () => {
 
   it('prefixes routes with the API origin', async () => {
     const origin = window.location.origin;
-    server.use(...createHandlers(origin));
+    server.use(...createHandlers(createReviewsDb(), origin));
 
     const response = await fetch(`${origin}/api/v1/unknown`);
 
     expect(response.status).toBe(404);
+  });
+
+  it('runs a lookup through pending, running, and done', async () => {
+    const { advance } = setup({ lookupDelayMs: 1000 });
+    const created = (await (
+      await fetch('/api/v1/reviews', json({ artist: 'Daniel Crommie', album: 'Animosity' }))
+    ).json()) as { id: string };
+    const read = async () =>
+      (await (await fetch(`/api/v1/reviews/${created.id}`)).json()) as Record<string, unknown>;
+
+    expect((await fetch(`/api/v1/reviews/${created.id}/dossier`)).status).toBe(404);
+    advance(600);
+    expect(await read()).toMatchObject({ lookup_status: 'running' });
+    expect((await fetch(`/api/v1/reviews/${created.id}/lookup`, { method: 'POST' })).status).toBe(
+      409,
+    );
+    advance(600);
+    expect(await read()).toMatchObject({
+      lookup_status: 'done',
+      tech: {
+        year: 2023,
+        label: 'Cold Spring',
+        tags: ['dark_ambient', 'drone', 'space_ambient', 'electronic'],
+      },
+    });
+    expect((await fetch(`/api/v1/reviews/${created.id}/dossier`)).status).toBe(200);
+    const covers = (await (
+      await fetch(`/api/v1/reviews/${created.id}/covers`)
+    ).json()) as unknown[];
+    expect(covers).toHaveLength(2);
+    expect((await fetch(`/api/v1/reviews/${created.id}/lookup`, { method: 'POST' })).status).toBe(
+      202,
+    );
+  });
+
+  it('fails the lookup of an artist named "fail"', () => {
+    const { db } = setup();
+    const review = db.create('Fail Band', 'X');
+
+    expect(db.find(review.id)).toMatchObject({
+      lookup_status: 'failed',
+      lookup_error: expect.any(String),
+    });
+    expect(db.tagSuggestions(review.id)).toEqual([]);
+  });
+
+  it('validates input and reports missing reviews', async () => {
+    const { db } = setup();
+    const review = db.create('A', 'B');
+
+    expect((await fetch('/api/v1/reviews', json({ artist: ' ', album: 'x' }))).status).toBe(422);
+    expect(
+      (
+        await fetch(`/api/v1/reviews/${review.id}`, {
+          ...json({ post_mode: 'video' }),
+          method: 'PATCH',
+        })
+      ).status,
+    ).toBe(422);
+    expect(
+      (
+        await fetch(`/api/v1/reviews/${review.id}`, {
+          ...json({ cover_id: 'nope' }),
+          method: 'PATCH',
+        })
+      ).status,
+    ).toBe(404);
+    expect((await fetch('/api/v1/reviews/missing', { ...json({}), method: 'PATCH' })).status).toBe(
+      404,
+    );
+    expect(
+      (await fetch(`/api/v1/reviews/${review.id}/covers`, { method: 'POST', body: new FormData() }))
+        .status,
+    ).toBe(422);
+    for (const path of ['', '/lookup', '/tag-suggestions', '/covers']) {
+      const method = path === '/lookup' ? 'POST' : 'GET';
+      expect((await fetch(`/api/v1/reviews/missing${path}`, { method })).status).toBe(404);
+    }
+    expect((await fetch('/api/v1/reviews/missing', { method: 'DELETE' })).status).toBe(404);
+    expect((await fetch('/api/v1/covers/missing/image')).status).toBe(404);
+    expect((await fetch(`/api/v1/reviews/${review.id}`, { method: 'DELETE' })).status).toBe(204);
+  });
+
+  it('saves partial updates like the server and filters the list', async () => {
+    const { db } = setup({ seed: [{ artist: 'Lustmord', album: 'Heresy', done: true }] });
+    const [seeded] = db.list();
+    const review = db.find(seeded?.id ?? '');
+    const tech = {
+      ...review?.tech,
+      artist: 'Lustmord',
+      title: 'Heresy',
+      label: '  ',
+      tags: ['Post-Rock', 'post rock'],
+      links: review?.tech.links ?? [],
+    };
+
+    const response = await fetch(`/api/v1/reviews/${seeded?.id ?? ''}`, {
+      ...json({ tech, post_mode: 'text', body: null }),
+      method: 'PATCH',
+    });
+
+    await expect(response.json()).resolves.toMatchObject({
+      post_mode: 'text',
+      tech: { label: null, tags: ['post_rock'] },
+    });
+    expect(db.list({ q: 'heresy' })).toHaveLength(1);
+    expect(db.list({ q: 'nothing' })).toHaveLength(0);
+    expect(db.list({ status: 'published' })).toHaveLength(0);
+    const listed = (await (await fetch('/api/v1/reviews?status=draft&q=lust')).json()) as unknown[];
+    expect(listed).toHaveLength(1);
+  });
+
+  it('accepts an image upload and selects it when there is no cover', async () => {
+    const { db } = setup({ lookupDelayMs: 60_000 });
+    const review = db.create('A', 'B');
+    const form = new FormData();
+    form.set('file', new File(['x'], 'a.png', { type: 'image/png' }));
+
+    const response = await fetch(`/api/v1/reviews/${review.id}/covers`, {
+      method: 'POST',
+      body: form,
+    });
+    const cover = (await response.json()) as { id: string };
+
+    expect(response.status).toBe(201);
+    expect(db.find(review.id)?.cover_id).toBe(cover.id);
+    expect((await fetch(`/api/v1/covers/${cover.id}/thumbnail`)).headers.get('Content-Type')).toBe(
+      'image/svg+xml',
+    );
+    expect(db.addCover('missing', { width: 1, height: 1 })).toBeUndefined();
+    expect(db.update('missing', {})).toBeUndefined();
+    expect(db.lookup('missing')).toBeUndefined();
   });
 });
