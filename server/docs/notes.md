@@ -10,7 +10,7 @@ module-name = "app"
 module-root = "src"
 ```
 
-The wheel includes `py.typed`, so type checkers use the package's inline annotations.
+The wheel includes `py.typed`, so type checkers use the package's inline annotations. It also includes everything else under `src/app/`, regardless of `.gitignore`: the Alembic environment in `app/infra/migrations/` and the client build in `app/frontend/` (untracked, produced by `scripts/sync-frontend.sh`).
 
 ## structlog Integration
 

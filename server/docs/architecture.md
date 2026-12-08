@@ -1,6 +1,6 @@
 # Architecture and layer boundaries
 
-The service currently exposes only `/live` and `/ready`. The next stage adds SQLite persistence in `app/infra/db.py` and the review features on top of these layers.
+The service exposes `/live`, `/ready`, and, when the client is built into `app/frontend/`, the client with its `/config.js`. Persistence is a local SQLite file in `data_dir` (`app/infra/db.py`, models in `app/infra/models.py`, Alembic revisions in `app/infra/migrations/`); the review features build on these layers.
 
 ## Layers
 
@@ -25,7 +25,7 @@ Business dependencies follow **HTTP → services ← infrastructure**. Services 
 
 Import-linter checks these boundaries with `uv run poe lint-imports`; contracts are in `pyproject.toml`. Each package with several modules has an exhaustive `layers` contract, so a new module must be added to it; packages installed only transitively cannot be imported directly.
 
-`app.config.Settings` holds defaults in code and reads `UYEPRESS_*` values from `.env` and the process environment. `create_app()` loads a fresh settings instance unless one is supplied explicitly. During lifespan, it yields an `AppContainer` with the settings (and, from the next stage, the database) as lifespan state, which Starlette copies into each `request.state`. HTTP providers resolve that container from the current `Request`, so two application instances have separate resources. Lifespan closes resources on shutdown, including after a failed startup. FastAPI `dependency_overrides` remain available to tests and are never changed by startup code.
+`app.config.Settings` holds defaults in code and reads `UYEPRESS_*` values from `.env` and the process environment. `create_app()` loads a fresh settings instance unless one is supplied explicitly. During lifespan, it yields an `AppContainer` with the settings and the open `Database` as lifespan state, which Starlette copies into each `request.state`. HTTP providers resolve that container from the current `Request`, so two application instances have separate resources. Lifespan closes resources on shutdown, including after a failed startup. FastAPI `dependency_overrides` remain available to tests and are never changed by startup code.
 
 ## A request through the layers
 
@@ -63,6 +63,18 @@ task = asyncio.create_task(worker(), context=contextvars.Context())
 
 ## Resource and transaction ownership
 
-- The app lifespan creates long-lived clients, places them in the `AppContainer`, and closes them on shutdown or failed startup.
+- The app lifespan creates long-lived clients, places them in the `AppContainer`, and closes them on shutdown or failed startup. `Database.open()` first applies pending migrations (`upgrade head`) in a worker thread, creating `data_dir` if needed.
+
+## Storage
+
+| Table | Columns |
+| --- | --- |
+| `reviews` | `id`, `artist_query`, `album_query`, `status` (`draft`, `scheduled`, `published`, `missed`), `post_mode` (`caption`, `text`), `body` (ProseMirror JSON), `tech` and `tech_auto` (edited and dossier-derived tech part, JSON), `cover_id` → `covers` (`SET NULL`), `lookup_status` (`pending`, `running`, `done`, `failed`), `lookup_error`, `created_at`, `updated_at` |
+| `dossiers` | `review_id` (primary key) → `reviews` (`CASCADE`), `payload` (deadwax dossier JSON), `deadwax_version`, `generated_at` |
+| `covers` | `id`, `review_id` → `reviews` (`CASCADE`), `origin` (`upload`, `deadwax`), `source`, `public_url`, `path`, `thumbnail_path`, `width`, `height`, `position`, `created_at` |
+| `channels` | `id`, `title`, `chat_id`, `is_test`, `position`, `created_at` |
+| `publications` | `id`, `review_id` → `reviews` (`CASCADE`), `channel_id` → `channels` (`SET NULL`), `kind` (`channel`, `test`), `mode`, `message_id`, `silent`, `scheduled_at`, `published_at`, `edited_at`, `error`, `created_at` |
+
+IDs are UUID4 strings; timestamps are UTC. Cover file paths are relative to `covers/` in `data_dir`.
 - A use case decides which operations form one transaction; the concrete unit of work performs the commit or rollback and rolls back any still-active transaction on exit. Do not commit inside each CRUD method.
 - The application must start without credentials or external services; once publishing exists, a missing Telegram token makes its endpoints answer 503 instead of blocking startup.

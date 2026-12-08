@@ -25,6 +25,11 @@ dependencies = [
     "structlog>=26.1.0",
     "sqlalchemy[asyncio]>=2.1.4",
     "alembic>=1.20.0",
+    "aiosqlite>=0.22.1",
+    "aiogram>=3.34.0",
+    "python-multipart>=0.0.34",
+    "pillow>=13.0.0",
+    "deadwax",
 ]
 
 [project.urls]
@@ -66,6 +71,9 @@ module-root = "src"
 source-exclude = ["**/.DS_Store"]
 wheel-exclude = ["**/.DS_Store"]
 
+[tool.uv.sources]
+deadwax = { git = "https://github.com/rwrotson/deadwax", rev = "v0.3.0" }
+
 
 # PYTEST -----------------------------------------------------------------------
 [tool.pytest.ini_options]
@@ -96,7 +104,7 @@ fail_under = 95
 python_version = "3.14"
 mypy_path = "src"
 explicit_package_bases = true
-files = ["src", "tests", "migrations"]
+files = ["src", "tests"]
 exclude_gitignore = true
 strict = true
 disallow_any_unimported = true
@@ -180,7 +188,7 @@ select = [
     "D102",
     "D103"
 ]
-"migrations/**" = ["ERA"]
+"src/app/infra/migrations/**" = ["ERA"]
 # Banned-API ownership: only these places may use the APIs banned below.
 "src/app/config/**" = ["TID251"]
 "src/app/core/logging.py" = ["TID251"]
@@ -271,7 +279,21 @@ exhaustive = true
 name = "API dependency providers layers"
 type = "layers"
 containers = ["app.api.dependencies"]
-layers = ["config", "container"]
+layers = ["config | database", "container"]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "Infrastructure modules layers"
+type = "layers"
+containers = ["app.infra"]
+layers = ["db", "models"]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "Service modules layers"
+type = "layers"
+containers = ["app.services"]
+layers = ["unit_of_work | errors"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]
@@ -286,10 +308,17 @@ name = "Transitive dependencies are not imported directly"
 type = "forbidden"
 source_modules = ["app"]
 forbidden_modules = [
+    "aiofiles",
+    "aiohappyeyeballs",
+    "aiohttp",
+    "aiosignal",
     "annotated_doc",
     "annotated_types",
     "anyio",
     "ast_serialize",
+    "attr",
+    "attrs",
+    "certifi",
     "click",
     "coverage",
     "dotenv",
@@ -297,27 +326,37 @@ forbidden_modules = [
     "greenlet",
     "grimp",
     "h11",
+    "h2",
+    "hpack",
+    "httpcore",
     "httpcore2",
+    "httpx",
+    "hyperframe",
     "idna",
     "iniconfig",
     "librt",
+    "magic_filter",
     "mako",
     "markdown_it",
     "markupsafe",
     "mdurl",
+    "multidict",
     "mypy_extensions",
     "opentelemetry",
     "packaging",
     "pastel",
     "pathspec",
     "pluggy",
+    "propcache",
     "pydantic_core",
     "pygments",
     "rich",
+    "selectolax",
     "truststore",
     "typing_extensions",
     "typing_inspection",
     "yaml",
+    "yarl",
 ]
 # Direct dependencies import them internally.
 allow_indirect_imports = true
@@ -333,6 +372,7 @@ lint-imports = "lint-imports"
 typecheck = "mypy"
 test = "pytest --cov"
 test-fast = "pytest"
+migrate = "alembic upgrade head"
 quick = ["lint", "lint-imports", "typecheck"]
 check = ["fmt-check", "lint", "lint-imports", "typecheck", "test"]
 

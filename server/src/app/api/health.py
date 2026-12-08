@@ -1,4 +1,9 @@
-from fastapi import APIRouter
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Response
+
+from app.api.dependencies.database import get_database
+from app.infra.db import Database
 
 router = APIRouter(tags=["health"])
 
@@ -10,6 +15,12 @@ async def live() -> dict[str, str]:
 
 
 @router.get("/ready")
-async def ready() -> dict[str, object]:
-    """Report readiness of the application's dependencies; there are none yet."""
-    return {"status": "ok", "dependencies": {}}
+async def ready(
+    database: Annotated[Database, Depends(get_database)],
+    response: Response,
+) -> dict[str, object]:
+    """Report readiness of the database; 503 when it does not answer."""
+    status: Literal["ok", "unavailable"] = "ok" if await database.check() else "unavailable"
+    if status != "ok":
+        response.status_code = 503
+    return {"status": status, "dependencies": {"database": status}}

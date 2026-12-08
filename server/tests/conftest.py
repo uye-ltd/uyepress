@@ -14,10 +14,11 @@ from app.main import create_app
 
 @pytest.fixture(autouse=True)
 def isolated_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Keep the developer's UYEPRESS_* variables and .env file out of every test."""
+    """Keep the developer's UYEPRESS_*/APP_* variables, .env file, and home directory out."""
     for name in list(os.environ):
-        if name.startswith("UYEPRESS_"):
+        if name.startswith(("UYEPRESS_", "APP_")):
             monkeypatch.delenv(name)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.chdir(tmp_path)
 
 
@@ -39,15 +40,15 @@ def restore_logging() -> Iterator[None]:
 
 
 @pytest.fixture
-def settings() -> Settings:
+def settings(tmp_path: Path) -> Settings:
     """Provide settings for an isolated test application."""
-    return Settings(environment="test")
+    return Settings(environment="test", data_dir=tmp_path / "data")
 
 
 @pytest.fixture
-def app(settings: Settings) -> FastAPI:
-    """Create an application from the test settings."""
-    return create_app(settings)
+def app(settings: Settings, tmp_path: Path) -> FastAPI:
+    """Create an application from the test settings, without a built client."""
+    return create_app(settings, frontend_dir=tmp_path / "no-frontend")
 
 
 @pytest.fixture

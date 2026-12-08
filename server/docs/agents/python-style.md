@@ -8,7 +8,7 @@
 
 ## Typing
 
-- MyPy runs with `strict = true`, `explicit-override`, and the Pydantic plugin over `src/`, `tests/`, and `migrations/`. All new code must have complete type annotations. Prefer `X | Y` over `Optional[X]`.
+- MyPy runs with `strict = true`, `explicit-override`, and the Pydantic plugin over `src/` (including `src/app/infra/migrations/`) and `tests/`. All new code must have complete type annotations. Prefer `X | Y` over `Optional[X]`.
 - Annotate every module-level and class-level `UPPER_CASE` constant as `Final[T]` with an explicit type, never bare `Final`. Give constant collections a read-only type (`Mapping`, `tuple`, `frozenset`), because `Final` only prevents rebinding.
 - Mark concrete classes that are not extension points with `@final`: dataclasses, adapters, leaf errors, middleware. Leave base errors, `Protocol` ports, Pydantic models, and ORM models open.
 - Decorate every method that overrides a base class method with `@override`; MyPy enforces this.

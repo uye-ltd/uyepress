@@ -1,31 +1,34 @@
 # deadwax
 
-Draft. Stages 1, 2, and 5 of the review-editor plan complete it.
+Draft. Stages 2 and 5 of the review-editor plan complete it.
 
 [deadwax](https://github.com/rwrotson/deadwax) builds the reference dossier for an artist and album: identity, tags, links, texts, credits, metrics, and, from v0.4.0, artwork.
 
 ## Dependency pin
 
-`server/pyproject.toml` pins a git tag:
+`server/pyproject.toml` pins a git tag through a uv source (`uv add "deadwax @ git+https://github.com/rwrotson/deadwax@<tag>"` writes both entries):
 
 ```toml
 dependencies = [
-  "deadwax @ git+https://github.com/rwrotson/deadwax@v0.3.0",
+  "deadwax",
 ]
+
+[tool.uv.sources]
+deadwax = { git = "https://github.com/rwrotson/deadwax", rev = "v0.3.0" }
 ```
 
-Bump the tag only to a released deadwax version, then run `uv lock` in `server/` and commit `pyproject.toml` with `uv.lock`.
+Bump the tag only to a released deadwax version with the same `uv add` command in `server/`, and commit `pyproject.toml` with `uv.lock`.
 
 ## Local development against a checkout
 
-To work on deadwax and uyepress together, add this override to `server/pyproject.toml` and run `uv sync --all-groups` in `server/`:
+To work on deadwax and uyepress together, temporarily replace the `deadwax` entry in `[tool.uv.sources]` of `server/pyproject.toml` with a path source and run `uv sync --all-groups` in `server/`:
 
 ```toml
 [tool.uv.sources]
 deadwax = { path = "/Users/rwrotson/dev/personal/deadwax", editable = true }
 ```
 
-Never commit the override or the `uv.lock` it produces. Before committing, remove it and run `uv lock` so the lock points at the git tag again. Restart FastAPI after changing the checkout.
+Never commit the override or the `uv.lock` it produces. Before committing, restore the git source and run `uv lock` so the lock points at the git tag again. Restart FastAPI after changing the checkout.
 
 ## Mapping boundary
 

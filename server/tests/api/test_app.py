@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
+from app.infra.db import Database
 from app.main import create_app
 
 
@@ -11,8 +12,26 @@ def test_live(client: TestClient) -> None:
     assert client.get("/live").json() == {"status": "ok"}
 
 
-def test_ready_without_backends(client: TestClient) -> None:
-    assert client.get("/ready").json() == {"status": "ok", "dependencies": {}}
+def test_ready_checks_the_database(client: TestClient) -> None:
+    response = client.get("/ready")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "dependencies": {"database": "ok"}}
+
+
+def test_ready_reports_an_unavailable_database(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def fail(self: Database) -> bool:
+        return False
+
+    monkeypatch.setattr(Database, "check", fail)
+
+    response = client.get("/ready")
+
+    assert response.status_code == 503
+    assert response.json() == {"status": "unavailable", "dependencies": {"database": "unavailable"}}
 
 
 @pytest.mark.parametrize(

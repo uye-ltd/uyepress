@@ -22,7 +22,7 @@ uv run poe fmt              # ruff format . (rewrites files)
 uv run poe audit            # pip-audit over locked dependencies
 ```
 
-Other tasks: `fmt-check`, `lint`, `lint-imports`, `typecheck`, `test`.
+Other tasks: `fmt-check`, `lint`, `lint-imports`, `typecheck`, `test`, `migrate` (`alembic upgrade head` on the `data_dir` database).
 
 If the default uv cache is not writable (for example, in an agent sandbox) and dependencies are synced, run `UV_CACHE_DIR=<writable tmp dir> uv run --offline poe check`. A failed loopback request from a sandbox does not prove that a local server is down.
 
@@ -78,7 +78,7 @@ config    src/app/config/        Pydantic Settings and environment loading
 | Working in `src/app/infra/`, adding a database or external client or adapter | [Infrastructure guide](docs/agents/src/app/infra.md) |
 | Working in `src/app/config/`, settings, `.env.example` | [Config guide](docs/agents/src/app/config.md) |
 | Working in `src/app/core/` (logging, middleware, problem details) | [Core guide](docs/agents/src/app/core.md) |
-| ORM models, `migrations/`, Alembic | [Migrations guide](docs/agents/migrations.md) |
+| ORM models, `src/app/infra/migrations/`, Alembic | [Migrations guide](docs/agents/migrations.md) |
 | Working in `tests/` | [Test guide](docs/agents/tests.md) |
 | Working in `docs/` or Markdown docs | [Docs guide](docs/agents/docs.md) |
 | Dependencies, `pyproject.toml`, `uv.lock` | [Dependency guide](docs/agents/pyproject.md) |

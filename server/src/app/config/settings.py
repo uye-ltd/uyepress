@@ -1,9 +1,103 @@
-from collections.abc import Iterator
-from typing import Literal
+import os
+from collections.abc import Iterator, Mapping
+from pathlib import Path
+from typing import Final, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr, field_validator
 from pydantic.fields import FieldInfo
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEFAULT_DATA_DIR: Final[Path] = Path("~/Library/Application Support/Uyepress")
+
+# Mirrors appConfigSchema in client/src/shared/config/schema.ts; a test keeps them in sync.
+FRONTEND_CONFIG_KEYS: Final[tuple[str, ...]] = (
+    "API_BASE_URL",
+    "ENABLE_MOCKS",
+    "LOG_FORMAT",
+    "LOG_LEVEL",
+)
+
+
+class TelegramSettings(BaseModel):
+    """Telegram Bot API access for publishing."""
+
+    bot_token: SecretStr | None = Field(
+        default=None,
+        description="Bot token from @BotFather; publishing answers 503 without it",
+    )
+    api_base_url: str | None = Field(
+        default=None,
+        description="Bot API server URL; the official server when unset",
+    )
+
+
+class DeadwaxSettings(BaseModel):
+    """Credentials and limits for deadwax reference lookups."""
+
+    lastfm_api_key: SecretStr | None = Field(default=None, description="Last.fm API key")
+    discogs_token: SecretStr | None = Field(
+        default=None,
+        description="Discogs personal access token",
+    )
+    spotify_client_id: SecretStr | None = Field(default=None, description="Spotify client ID")
+    spotify_client_secret: SecretStr | None = Field(
+        default=None,
+        description="Spotify client secret",
+    )
+    youtube_api_key: SecretStr | None = Field(
+        default=None,
+        description="YouTube Data API key",
+    )
+    adapter_timeout: float = Field(
+        default=30.0,
+        gt=0,
+        description="Seconds one deadwax source may take before it is skipped",
+    )
+    concurrency: int = Field(
+        default=8,
+        ge=1,
+        description="Deadwax sources queried at the same time",
+    )
+
+
+class CoverSettings(BaseModel):
+    """Cover candidate selection."""
+
+    min_size: int = Field(
+        default=1000,
+        ge=1,
+        description="Minimum width and height in pixels of a cover candidate",
+    )
+    max_candidates: int = Field(
+        default=6,
+        ge=1,
+        description="Cover candidates downloaded per review",
+    )
+
+
+class SchedulerSettings(BaseModel):
+    """Scheduled publication loop."""
+
+    interval_seconds: float = Field(
+        default=30.0,
+        gt=0,
+        description="Seconds between scans for due publications",
+    )
+    missed_grace_minutes: int = Field(
+        default=15,
+        ge=0,
+        description="Minutes past its time after which a publication is marked missed",
+    )
+
+
+class LookupSettings(BaseModel):
+    """Background reference lookup jobs."""
+
+    max_concurrent_jobs: int = Field(
+        default=2,
+        ge=1,
+        description="Reference lookups running at the same time",
+    )
 
 
 class Settings(BaseSettings):
@@ -49,6 +143,49 @@ class Settings(BaseSettings):
         default_factory=lambda: ["localhost", "127.0.0.1"],
         description="Accepted Host headers; localhost is always allowed for probes",
     )
+    data_dir: Path = Field(
+        default=DEFAULT_DATA_DIR,
+        validate_default=True,
+        description="Directory for the database, covers, and deadwax cache",
+    )
+    telegram: TelegramSettings = Field(
+        default_factory=TelegramSettings,
+        description="Telegram publishing",
+    )
+    deadwax: DeadwaxSettings = Field(
+        default_factory=DeadwaxSettings,
+        description="Deadwax reference lookups",
+    )
+    covers: CoverSettings = Field(default_factory=CoverSettings, description="Cover candidates")
+    scheduler: SchedulerSettings = Field(
+        default_factory=SchedulerSettings,
+        description="Scheduled publications",
+    )
+    lookup: LookupSettings = Field(
+        default_factory=LookupSettings,
+        description="Background reference lookups",
+    )
+
+    @field_validator("data_dir")
+    @classmethod
+    def expand_data_dir(cls, value: Path) -> Path:
+        """Expand `~` in the data directory."""
+        return value.expanduser()
+
+    @property
+    def database_path(self) -> Path:
+        """SQLite database file."""
+        return self.data_dir / "uyepress.db"
+
+    @property
+    def covers_dir(self) -> Path:
+        """Directory for stored cover images."""
+        return self.data_dir / "covers"
+
+    @property
+    def deadwax_cache_path(self) -> Path:
+        """SQLite cache file of deadwax responses."""
+        return self.data_dir / "deadwax-cache.sqlite"
 
     @property
     def resolved_log_format(self) -> Literal["json", "console"]:
@@ -90,3 +227,9 @@ def env_fields(
 def load_settings() -> Settings:
     """Load environment and .env settings for one application instance."""
     return Settings()
+
+
+def load_frontend_config(env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Read the `APP_*` values published to the client, without the prefix."""
+    source = os.environ if env is None else env
+    return {key: source[f"APP_{key}"] for key in FRONTEND_CONFIG_KEYS if f"APP_{key}" in source}

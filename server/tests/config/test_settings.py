@@ -11,11 +11,13 @@ from pydantic import BaseModel, Field
 from app.api.dependencies.config import get_config
 from app.api.dependencies.container import get_container
 from app.config import Settings, load_settings
-from app.config.settings import env_fields
+from app.config.settings import FRONTEND_CONFIG_KEYS, env_fields, load_frontend_config
 from app.container import AppContainer
 from app.main import create_app
 
-ENV_EXAMPLE: Final[Path] = Path(__file__).parents[2] / ".env.example"
+SERVER: Final[Path] = Path(__file__).parents[2]
+ENV_EXAMPLE: Final[Path] = SERVER / ".env.example"
+CLIENT_CONFIG_SCHEMA: Final[Path] = SERVER.parent / "client/src/shared/config/schema.ts"
 
 
 class Section(BaseModel):
@@ -126,3 +128,61 @@ def test_no_uyepress_variables_leak_into_tests() -> None:
 
 def test_every_setting_has_a_description() -> None:
     assert [name for name, field in env_fields() if not field.description] == []
+
+
+def test_data_dir_defaults_under_home_and_derives_paths(tmp_path: Path) -> None:
+    settings = Settings()
+    data_dir = tmp_path / "home" / "Library" / "Application Support" / "Uyepress"
+
+    assert settings.data_dir == data_dir
+    assert settings.database_path == data_dir / "uyepress.db"
+    assert settings.covers_dir == data_dir / "covers"
+    assert settings.deadwax_cache_path == data_dir / "deadwax-cache.sqlite"
+    assert Settings(data_dir=Path("~/elsewhere")).data_dir == tmp_path / "home" / "elsewhere"
+
+
+def test_nested_sections_and_secrets_load_from_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("UYEPRESS_TELEGRAM__BOT_TOKEN", "123:secret")
+    monkeypatch.setenv("UYEPRESS_DEADWAX__SPOTIFY_CLIENT_SECRET", "spotify-secret")
+    monkeypatch.setenv("UYEPRESS_SCHEDULER__INTERVAL_SECONDS", "5")
+    monkeypatch.setenv("UYEPRESS_COVERS__MIN_SIZE", "600")
+
+    settings = load_settings()
+
+    assert settings.telegram.bot_token is not None
+    assert settings.telegram.bot_token.get_secret_value() == "123:secret"
+    assert settings.deadwax.spotify_client_secret is not None
+    assert settings.scheduler.interval_seconds == 5
+    assert settings.covers.min_size == 600
+    assert settings.covers.max_candidates == 6
+    assert settings.lookup.max_concurrent_jobs == 2
+    assert "123:secret" not in repr(settings)
+    assert "spotify-secret" not in repr(settings)
+
+
+def test_settings_start_without_credentials() -> None:
+    settings = Settings()
+
+    assert settings.telegram.bot_token is None
+    assert settings.deadwax.lastfm_api_key is None
+
+
+def test_frontend_config_keys_match_the_client_schema() -> None:
+    schema = CLIENT_CONFIG_SCHEMA.read_text(encoding="utf-8")
+    body = schema.split("export const appConfigSchema = z.object({", 1)[1].split("\n});", 1)[0]
+
+    keys = re.findall(r"^  ([A-Z][A-Z0-9_]*): z\b", body, flags=re.MULTILINE)
+
+    assert sorted(keys) == sorted(FRONTEND_CONFIG_KEYS)
+
+
+def test_frontend_config_publishes_only_schema_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    values = {"APP_LOG_LEVEL": "debug", "APP_SECRET": "x", "LOG_FORMAT": "json"}
+
+    assert load_frontend_config(values) == {"LOG_LEVEL": "debug"}
+
+    monkeypatch.setenv("APP_ENABLE_MOCKS", "true")
+
+    assert load_frontend_config() == {"ENABLE_MOCKS": "true"}
