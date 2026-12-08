@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+coverage/
+dist/
+playwright-report/
+test-results/
+*.d.css.ts
+plop/**/*.hbs

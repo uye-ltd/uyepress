@@ -1,7 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: uv
-    directory: "/"
+    directory: /server
     schedule:
       interval: weekly
     groups:
@@ -10,25 +10,22 @@ updates:
       development:
         dependency-type: development
 
-  - package-ecosystem: docker
-    directory: "/"
+  - package-ecosystem: npm
+    directory: /client
     schedule:
       interval: weekly
-
-  - package-ecosystem: docker-compose
-    directory: "/"
-    schedule:
-      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      production:
+        dependency-type: production
+      development:
+        dependency-type: development
 
   - package-ecosystem: github-actions
-    directory: "/"
+    directory: /
     schedule:
       interval: weekly
     groups:
       actions:
-        patterns: ["*"]
-
-  - package-ecosystem: pre-commit
-    directory: "/"
-    schedule:
-      interval: weekly
+        patterns: ['*']

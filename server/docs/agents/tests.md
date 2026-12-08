@@ -1,0 +1,13 @@
+# Tests
+
+- `tests/` mirrors the layers: `api/`, `core/`, `config/`, plus `services/` and `infra/` as those layers gain code.
+- Tests run in parallel (pytest-xdist) and in random order (pytest-randomly); warnings are errors and each test has a 30-second timeout. `poe test` enforces 95% branch coverage. Reproduce an order-dependent failure serially with `uv run pytest -n 0 -p randomly --randomly-seed=<seed>`, using the seed pytest prints; under xdist the seed alone does not reproduce the order.
+- Shared fixtures live in `tests/conftest.py`. Autouse fixtures remove `UYEPRESS_*` variables, run each test in a temporary working directory (so a local `.env` is not read), and restore logging and structlog configuration. Use `app`, `client`, and `settings` for HTTP tests.
+- `tests/test_package.py` imports `app` and `app.main` in fresh interpreters and checks that import reads no `.env` and configures no logging; a further test imports every module found by `pkgutil.walk_packages` and runs the same checks.
+- Tests never use the network: pytest-socket disables sockets (Unix sockets stay allowed for xdist).
+- When tests need an external program, check for it once in `pytest_configure` and raise `pytest.UsageError` with one clear message.
+- For endpoint changes, test status codes, response schemas, and problem details.
+- Test use-case behavior without FastAPI or a database; test the HTTP mapping separately.
+- Test functions and fixtures need type annotations (mypy strict covers `tests/`) but no docstrings.
+- Wait on events, conditions, or fake clocks instead of fixed `sleep` calls.
+- Run a focused file or `-k` selection before the full suite.
