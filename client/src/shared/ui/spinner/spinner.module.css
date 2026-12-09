@@ -3,7 +3,7 @@
   width: var(--space-6);
   height: var(--space-6);
   border: var(--border);
-  border-top-color: var(--color-primary);
+  border-top-color: var(--color-link);
   border-radius: var(--radius-round);
   animation: spin 0.8s linear infinite;
 }

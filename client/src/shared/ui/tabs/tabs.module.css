@@ -58,7 +58,7 @@
 }
 
 .tab[data-variant='secondary'][data-active] {
-  border-bottom-color: var(--color-primary);
+  border-bottom-color: var(--color-link);
   background-color: transparent;
   color: var(--color-text);
 }

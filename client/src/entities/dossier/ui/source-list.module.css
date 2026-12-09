@@ -17,7 +17,7 @@
 }
 
 a.source {
-  color: var(--color-primary);
+  color: var(--color-link);
 }
 
 a.source:hover {

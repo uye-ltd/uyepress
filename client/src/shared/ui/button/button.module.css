@@ -42,12 +42,12 @@
 }
 
 .button[data-variant='danger'] {
-  background-color: var(--color-danger);
+  background-color: var(--color-danger-fill);
   color: var(--color-danger-contrast);
 }
 
 .button[data-variant='danger']:hover {
-  background-color: var(--color-danger-hover);
+  background-color: var(--color-danger-fill-hover);
 }
 
 .button[data-variant='ghost'] {

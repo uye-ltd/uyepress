@@ -18,13 +18,16 @@ The look of the client: a dense record catalogue made of sleeves, labels and ind
 | Panel             | `--color-surface`                                   | Panels, cards, secondary buttons                                |
 | Field             | `--color-field`                                     | Anything typed into, and chips                                  |
 | Ink and lines     | `--color-text`, `--color-text-muted`, `--color-border` | Text and outlines                                            |
-| Action            | `--color-primary` and its `-hover`, `-contrast`     | The main button, the selected segment, tab or card, links       |
+| Action            | `--color-primary` and its `-hover`, `-contrast`     | The main button, the selected segment, tab or card              |
+| Link              | `--color-link`                                      | Links and other accents drawn in the action color without a fill |
+| Destructive fill  | `--color-danger-fill` and its `-hover`, `--color-danger-contrast` | The `danger` button                            |
 | Highlight         | `--color-highlight`, `-contrast`                    | Marks that must be noticed: status, chosen cover, disagreement  |
 | Spine             | `--color-spine`, `-text`, `-muted`, `-hover`, `-warning`, `-danger` | Black blocks: the review header and the cover viewer. Text on them uses the `-text`, `-warning` and `-danger` colors, never the themed status colors |
 | Status            | `--color-danger`, `-success`, `-warning`, `-info`   | Outcomes, always with text or an icon                           |
 | Telegram          | `--tg-*`                                            | The post preview only                                           |
 
 - Highlight and spine colors are the same in both themes. The rest switch with `light-dark()`.
+- The dark theme is the light one with the lights dimmed, not inverted: the ground is a dark mustard, darker panels lie on it, the black spine stays the deepest block, and outlines are a warm grey of at least 3:1 against the panel rather than white. Fills keep white text; pastel tints are for text only.
 - At most one primary button is visible per panel or dialog. Dialog buttons run from the quietest to the main one: `secondary` actions, `Cancel`, then the primary (or `danger`) button on the right.
 - Selection uses the action color with its contrast color, never color alone: the state is also in `aria-*` or text.
 

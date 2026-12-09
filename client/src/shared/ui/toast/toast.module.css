@@ -39,6 +39,6 @@
 
 .link {
   justify-self: start;
-  color: var(--color-primary);
+  color: var(--color-link);
   font-size: var(--font-size-sm);
 }
