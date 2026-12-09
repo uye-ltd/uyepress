@@ -17,3 +17,9 @@
   border: var(--border-dashed);
   background-color: var(--color-hover);
 }
+
+.image[data-size='fill'],
+.placeholder[data-size='fill'] {
+  width: 100%;
+  height: 100%;
+}

@@ -149,7 +149,7 @@ function rank(dossier: Dossier): TagSuggestion[] {
 function makeCover(
   reviewId: string,
   position: number,
-  fields: Pick<Cover, 'origin' | 'source' | 'width' | 'height' | 'public_url'>,
+  fields: Pick<Cover, 'origin' | 'source' | 'width' | 'height' | 'public_url' | 'source_format'>,
 ): Cover {
   const id = `${reviewId.slice(0, 8)}-cover-${String(position)}-${crypto.randomUUID().slice(0, 8)}`;
   return {
@@ -201,6 +201,7 @@ export function createReviewsDb({
           width: 1200,
           height: 1200,
           public_url: 'https://f4.bcbits.com/img/a1_10.jpg',
+          source_format: 'JPEG',
         }),
         makeCover(review.id, stored.covers.length + 1, {
           origin: 'deadwax',
@@ -208,6 +209,7 @@ export function createReviewsDb({
           width: 600,
           height: 600,
           public_url: null,
+          source_format: 'PNG',
         }),
       ];
     }
@@ -346,6 +348,7 @@ export function createReviewsDb({
         width,
         height,
         public_url: null,
+        source_format: 'PNG',
       });
       stored.covers = [...stored.covers, cover];
       if (stored.review.cover_id === null) {

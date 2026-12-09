@@ -86,6 +86,8 @@
   --panel-width: 25rem;
   --thumb-size: 2.5rem;
   --cover-size: 10rem;
+  --vinyl-size: 9.5rem;
+  --vinyl-tuck: -5.75rem;
 
   --z-raised: 1;
   --z-sticky: 10;

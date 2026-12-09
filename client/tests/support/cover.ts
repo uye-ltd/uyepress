@@ -10,6 +10,7 @@ export function makeCover(overrides: Partial<Cover> = {}): Cover {
     source: 'bandcamp',
     width: 1200,
     height: 1200,
+    source_format: 'JPEG',
     position: 0,
     public_url: null,
     has_thumbnail: true,

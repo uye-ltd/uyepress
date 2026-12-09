@@ -22,6 +22,9 @@ class StoredImage:
     width: int
     height: int
 
+    # Image format before normalization ("JPEG", "PNG", "WEBP"); None when not recorded.
+    source_format: str | None = None
+
 
 @final
 @dataclass(frozen=True, slots=True)
@@ -43,6 +46,9 @@ class Cover:
     width: int
     height: int
     position: int
+
+    # Image format before normalization; None for covers stored before it was recorded.
+    source_format: str | None = None
 
     @property
     def has_thumbnail(self) -> bool:

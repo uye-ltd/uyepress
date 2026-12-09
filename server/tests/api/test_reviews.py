@@ -286,6 +286,7 @@ def test_upload_select_and_serve_covers(client: TestClient) -> None:
         "public_url": None,
         "width": 600,
         "height": 400,
+        "source_format": "PNG",
         "position": 0,
         "has_thumbnail": True,
         "image_url": f"/api/v1/covers/{cover['id']}/image",

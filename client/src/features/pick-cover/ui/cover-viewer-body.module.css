@@ -1,0 +1,161 @@
+.root {
+  position: relative;
+  display: grid;
+  grid-template-columns:
+    minmax(13.75rem, 1fr)
+    min(100dvh, calc(100vw - 27.5rem))
+    minmax(13.75rem, 1fr);
+  grid-template-rows: auto 1fr auto;
+  height: 100dvh;
+  overflow: hidden;
+  background-color: var(--color-spine);
+  color: var(--color-spine-text);
+}
+
+.stage,
+.empty {
+  grid-area: 1 / 2 / 4 / 3;
+  align-self: center;
+}
+
+.empty {
+  display: grid;
+  aspect-ratio: 1 / 1;
+  place-items: center;
+}
+
+.previous,
+.next {
+  display: grid;
+}
+
+.previous {
+  grid-area: 1 / 1 / 4 / 2;
+}
+
+.next {
+  grid-area: 1 / 3 / 4 / 4;
+}
+
+.topLeft,
+.topRight,
+.bottomLeft,
+.bottomRight {
+  position: relative;
+  z-index: var(--z-raised);
+  box-sizing: border-box;
+  padding: var(--space-5);
+
+  /* The arrow column behind stays clickable; only the controls take the pointer. */
+  pointer-events: none;
+}
+
+.topLeft > *,
+.topRight > *,
+.bottomLeft > *,
+.bottomRight > * {
+  pointer-events: auto;
+}
+
+.topLeft {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.counter {
+  font-size: var(--font-size-2xl);
+  line-height: var(--control-height-lg);
+}
+
+.topRight {
+  grid-area: 1 / 3;
+  display: flex;
+  justify-content: flex-end;
+
+  /* The 32px icon sits in a 44px target: pull the button out so the glyph edge meets the padding. */
+  --edge: calc(var(--space-5) - (var(--control-height-lg) - 2rem) / 2 - 2rem / 6);
+
+  padding-right: var(--edge);
+}
+
+.bottomLeft {
+  grid-area: 3 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.bottomRight {
+  grid-area: 3 / 3;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+
+.dropHint {
+  position: absolute;
+  z-index: var(--z-sticky);
+  inset: var(--space-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  border: var(--border-highlight);
+  border-style: dashed;
+  background-color: var(--color-spine);
+  color: var(--color-highlight);
+  font-size: var(--font-size-xl);
+  font-weight: var(--weight-strong);
+  pointer-events: none;
+}
+
+@media (width < 60rem) {
+  .root {
+    grid-template-columns: auto 1fr auto;
+    grid-template-rows: auto;
+    align-content: start;
+    height: 100dvh;
+    overflow-y: auto;
+  }
+
+  .stage,
+  .empty {
+    grid-area: 2 / 1 / 3 / 4;
+    align-self: start;
+  }
+
+  .topLeft {
+    grid-area: 1 / 1 / 2 / 3;
+    padding: var(--space-3);
+  }
+
+  .topRight {
+    grid-area: 1 / 3;
+    align-items: center;
+    padding: var(--space-3) var(--space-3) var(--space-3) 0;
+  }
+
+  .previous {
+    grid-area: 3 / 1;
+    padding: var(--space-3) 0 var(--space-3) var(--space-3);
+  }
+
+  .next {
+    grid-area: 3 / 3;
+    padding: var(--space-3) var(--space-3) var(--space-3) 0;
+  }
+
+  .bottomRight {
+    grid-area: 3 / 2;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-3);
+  }
+
+  .bottomLeft {
+    grid-area: 4 / 1 / 5 / 4;
+    padding: var(--space-3);
+  }
+}

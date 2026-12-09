@@ -61,9 +61,11 @@ def open_image(data: bytes) -> Image.Image:
     return image
 
 
-def normalize(data: bytes) -> tuple[bytes, bytes, int, int]:
-    """Convert an image to a Telegram-ready RGB JPEG and a thumbnail."""
-    image = to_rgb(ImageOps.exif_transpose(open_image(data)))
+def normalize(data: bytes) -> tuple[bytes, bytes, int, int, str | None]:
+    """Convert an image to a Telegram-ready RGB JPEG and a thumbnail, and name its source format."""
+    original = open_image(data)
+    source_format = original.format
+    image = to_rgb(ImageOps.exif_transpose(original))
     width, height = image.size
     if max(width, height) / min(width, height) > MAX_ASPECT:
         raise InvalidImageError("The image is more than 20 times longer than it is wide")
@@ -74,7 +76,8 @@ def normalize(data: bytes) -> tuple[bytes, bytes, int, int]:
     jpeg = encode_jpeg(image, QUALITIES, MAX_FILE_BYTES)
     thumbnail = image.copy()
     thumbnail.thumbnail((THUMBNAIL_SIZE, THUMBNAIL_SIZE), Image.Resampling.LANCZOS)
-    return jpeg, encode_jpeg(thumbnail, (THUMBNAIL_QUALITY,), MAX_FILE_BYTES), width, height
+    thumbnail_jpeg = encode_jpeg(thumbnail, (THUMBNAIL_QUALITY,), MAX_FILE_BYTES)
+    return jpeg, thumbnail_jpeg, width, height, source_format
 
 
 @final
@@ -89,12 +92,18 @@ class FileCoverStore:
         return f"{review_id}/{cover_id}.jpg", f"{review_id}/{cover_id}_thumb.jpg"
 
     def _write(self, review_id: str, cover_id: str, data: bytes) -> StoredImage:
-        jpeg, thumbnail, width, height = normalize(data)
+        jpeg, thumbnail, width, height, source_format = normalize(data)
         path, thumbnail_path = self._names(review_id, cover_id)
         (self.root / review_id).mkdir(parents=True, exist_ok=True)
         (self.root / path).write_bytes(jpeg)
         (self.root / thumbnail_path).write_bytes(thumbnail)
-        return StoredImage(path=path, thumbnail_path=thumbnail_path, width=width, height=height)
+        return StoredImage(
+            path=path,
+            thumbnail_path=thumbnail_path,
+            width=width,
+            height=height,
+            source_format=source_format,
+        )
 
     async def save(self, review_id: str, cover_id: str, data: bytes) -> StoredImage:
         """Validate an image, write it as JPEG with a thumbnail, or raise `InvalidImageError`."""

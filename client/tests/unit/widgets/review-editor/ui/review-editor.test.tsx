@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -7,7 +7,9 @@ import { renderWithProviders } from '@tests/support';
 import { createFakeCoverRepository, makeCover } from '@tests/support/cover';
 import { createFakeReviewRepository, makeReview, makeTech } from '@tests/support/review';
 
-function renderEditor(review = makeReview({ id: 'r1', tech_auto: makeTech() })) {
+function renderEditor(
+  review = makeReview({ id: 'r1', cover_id: 'cover-1', tech_auto: makeTech() }),
+) {
   const reviewRepository = createFakeReviewRepository([review]);
   const onDeleted = vi.fn();
   renderWithProviders(<ReviewEditor reviewId="r1" onDeleted={onDeleted} />, {
@@ -24,7 +26,7 @@ describe('ReviewEditor', () => {
 
     expect(await screen.findByRole('heading', { name: 'Daniel Crommie Animosity' })).toBeVisible();
     expect(screen.getByRole('textbox', { name: 'Review text' })).toBeVisible();
-    expect(await screen.findByRole('list', { name: 'Cover candidates' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Open covers' })).toBeVisible();
 
     await userEvent.type(screen.getByRole('textbox', { name: 'Label' }), 'Cold Spring');
     await waitFor(() => {
@@ -78,5 +80,29 @@ describe('ReviewEditor', () => {
     expect(await screen.findByText('Could not load the review')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('heading', { name: 'Daniel Crommie Animosity' })).toBeVisible();
+  });
+
+  it('opens the cover viewer from the header sleeve', async () => {
+    renderEditor();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Open covers' }));
+
+    const viewer = await screen.findByRole('dialog', { name: 'Covers' });
+    expect(within(viewer).getByText('1 / 1')).toBeVisible();
+  });
+
+  it('invites adding a cover when the review has none and retries a failed cover load', async () => {
+    const reviewRepository = createFakeReviewRepository([makeReview({ id: 'r1' })]);
+    const coverRepository = createFakeCoverRepository({ r1: [] });
+    vi.spyOn(coverRepository, 'list').mockRejectedValueOnce(new Error('offline'));
+    renderWithProviders(<ReviewEditor reviewId="r1" onDeleted={vi.fn()} />, {
+      reviewRepository,
+      coverRepository,
+    });
+
+    await userEvent.click(await screen.findByRole('button', { name: /Could not load covers/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add cover' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Covers' })).toBeVisible();
   });
 });

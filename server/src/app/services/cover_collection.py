@@ -127,6 +127,7 @@ class CoverCollector:
             width=image.width,
             height=image.height,
             position=0,
+            source_format=image.source_format,
         )
 
     async def _attach(self, review_id: str, downloaded: Sequence[Cover]) -> None:

@@ -110,7 +110,13 @@ class FakeCoverStore:
         width, height = 1200, 1000
         if data.startswith(b"IMG:"):
             width, height = (int(side) for side in data[4:].decode().split("x"))
-        return StoredImage(path=path, thumbnail_path=thumbnail, width=width, height=height)
+        return StoredImage(
+            path=path,
+            thumbnail_path=thumbnail,
+            width=width,
+            height=height,
+            source_format="PNG",
+        )
 
     async def delete(self, review_id: str, cover_id: str) -> None:
         self.files -= {f"{review_id}/{cover_id}.jpg", f"{review_id}/{cover_id}_thumb.jpg"}

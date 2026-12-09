@@ -16,9 +16,15 @@ test('sets up a channel, previews a review, and publishes and updates it', async
   await reviewForm.getByRole('textbox', { name: 'Album' }).fill('Permafrost');
   await reviewForm.getByRole('button', { name: 'Create review' }).click();
 
-  const candidate = page.getByRole('button', { name: /Use cover: discogs/ });
-  await candidate.click();
-  await expect(candidate).toHaveAttribute('aria-pressed', 'true');
+  // The mock lookup adds two covers and selects the first; choose the second one.
+  await page.getByRole('button', { name: 'Open covers' }).click();
+  const viewer = page.getByRole('dialog', { name: 'Covers' });
+  await viewer.getByRole('button', { name: 'Next cover' }).click();
+  await expect(viewer.getByText('Discogs')).toBeVisible();
+  await viewer.getByRole('checkbox', { name: 'Use this cover' }).click();
+  await expect(viewer.getByRole('checkbox', { name: 'Use this cover' })).toBeChecked();
+  await viewer.getByRole('button', { name: 'Close' }).click();
+  await expect(viewer).toBeHidden();
   const editor = page.getByRole('textbox', { name: 'Review text' });
   await editor.click();
   await page.getByRole('button', { name: 'Italic', exact: true }).click();

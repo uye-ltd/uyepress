@@ -14,4 +14,16 @@ describe('Icon', () => {
 
     expect(screen.getByRole('button', { name: 'Link' })).toBeInTheDocument();
   });
+
+  it('draws the thin variant, with a regular path where a glyph has no thin one', () => {
+    render(
+      <button type="button">
+        <Icon name="close" size="lg" thin />
+        <Icon name="link" size="xl" thin />
+        Both
+      </button>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Both' })).toBeInTheDocument();
+  });
 });

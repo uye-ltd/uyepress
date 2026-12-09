@@ -351,6 +351,7 @@ async def test_upload_cover_selects_the_first_one(world: World) -> None:
 
     assert first.source == "x" * 64
     assert second.source is None
+    assert first.source_format == "PNG"
     assert (first.origin, first.width, first.height, first.has_thumbnail) == (
         "upload",
         1200,

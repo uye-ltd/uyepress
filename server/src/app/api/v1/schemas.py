@@ -188,6 +188,7 @@ class Cover(Schema):
     public_url: str | None
     width: int
     height: int
+    source_format: str | None
     position: int
     has_thumbnail: bool
 

@@ -10,13 +10,13 @@ import {
 import type { Review } from '@/entities/review';
 import { useReviewDraft } from '@/features/autosave-review';
 import { ReviewBodyEditor } from '@/features/edit-review-body';
-import { CoverPicker } from '@/features/pick-cover';
 import { PublishControls } from '@/features/publish-review';
 import { useLookupSync } from '@/features/refresh-lookup';
 import { getErrorMessage } from '@/shared/api';
 import { ErrorState, Panel, Spinner } from '@/shared/ui';
 
 import { PostModeControl } from './post-mode-control';
+import { ReviewCover } from './review-cover';
 import { ReviewHeader } from './review-header';
 import { ReviewMeta } from './review-meta';
 import { TechSection } from './tech-section';
@@ -29,7 +29,7 @@ export interface ReviewEditorProps {
   readonly onDeleted: () => void;
 }
 
-/** Editor of one review: header, publishing, cover, post, and tech part, saved in the background. */
+/** Editor of one review: header with the cover, publishing, post, and tech part, saved in the background. */
 export function ReviewEditor({ reviewId, onDeleted }: ReviewEditorProps): ReactNode {
   const repository = useReviewRepository();
   const review = useQuery(reviewQueries.detail(repository, reviewId));
@@ -75,7 +75,12 @@ function LoadedEditor({
 
   return (
     <article className={styles.root} aria-labelledby={titleId}>
-      <ReviewHeader review={review} tech={draft.tech} titleId={titleId}>
+      <ReviewHeader
+        review={review}
+        tech={draft.tech}
+        titleId={titleId}
+        cover={<ReviewCover review={review} tech={draft.tech} />}
+      >
         <ReviewMeta
           review={review}
           post={
@@ -100,8 +105,6 @@ function LoadedEditor({
         }
         saveDraft={draft.flush}
       />
-
-      <CoverPicker reviewId={review.id} selectedId={review.cover_id} />
 
       <Panel label="Review post">
         <ReviewBodyEditor

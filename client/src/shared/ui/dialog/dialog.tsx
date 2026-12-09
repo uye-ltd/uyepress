@@ -9,12 +9,15 @@ import styles from './dialog.module.css';
 export interface DialogProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
+  /** Heading of the dialog; a fullscreen dialog hides it visually. */
   readonly title: string;
   readonly description?: ReactNode;
   /** Content of a button that opens the dialog; omit to open it only through `open`. */
   readonly trigger?: ReactNode;
   readonly triggerVariant?: ButtonProps['variant'];
   readonly triggerSize?: ButtonProps['size'];
+  /** `fullscreen` fills the viewport with a black block that the content lays out itself. */
+  readonly size?: 'md' | 'fullscreen';
   readonly children: ReactNode;
 }
 
@@ -27,6 +30,7 @@ export function Dialog({
   trigger,
   triggerVariant = 'primary',
   triggerSize = 'md',
+  size = 'md',
   children,
 }: DialogProps): ReactNode {
   return (
@@ -42,8 +46,8 @@ export function Dialog({
         </BaseDialog.Trigger>
       )}
       <BaseDialog.Portal>
-        <BaseDialog.Backdrop className={styles.backdrop} />
-        <BaseDialog.Popup className={styles.popup}>
+        {size === 'md' && <BaseDialog.Backdrop className={styles.backdrop} />}
+        <BaseDialog.Popup className={styles.popup} data-size={size}>
           <BaseDialog.Title className={styles.title}>{title}</BaseDialog.Title>
           {description !== undefined && (
             <BaseDialog.Description className={styles.description}>

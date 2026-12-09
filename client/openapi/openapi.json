@@ -531,6 +531,17 @@
             ],
             "title": "Source"
           },
+          "source_format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Format"
+          },
           "thumbnail_url": {
             "anyOf": [
               {
@@ -556,6 +567,7 @@
           "public_url",
           "width",
           "height",
+          "source_format",
           "position",
           "has_thumbnail",
           "image_url",

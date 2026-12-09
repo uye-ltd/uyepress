@@ -33,9 +33,17 @@ async def test_png_with_alpha_becomes_rgb_jpeg_with_thumbnail(store: FileCoverSt
     thumbnail = open_file(store.locate(str(stored.thumbnail_path)))
     assert (stored.path, stored.thumbnail_path) == ("r1/c1.jpg", "r1/c1_thumb.jpg")
     assert (stored.width, stored.height) == (800, 600)
+    assert stored.source_format == "PNG"
     assert (image.format, image.mode, image.size) == ("JPEG", "RGB", (800, 600))
     assert image.getpixel((0, 0)) == pytest.approx((255, 255, 255), abs=3)
     assert thumbnail.size == (THUMBNAIL_SIZE, 240)
+
+
+@pytest.mark.parametrize("fmt", ["JPEG", "PNG", "WEBP", "GIF"])
+async def test_source_format_is_the_detected_one(store: FileCoverStore, fmt: str) -> None:
+    stored = await store.save("r1", "c1", image_bytes((40, 40), fmt=fmt))
+
+    assert stored.source_format == fmt
 
 
 async def test_oversized_image_is_scaled_to_the_long_side(store: FileCoverStore) -> None:

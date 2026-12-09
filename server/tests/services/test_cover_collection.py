@@ -88,6 +88,7 @@ async def test_downloads_candidates_and_selects_the_first(world: World) -> None:
         ("deadwax", "itunes", "b", 1),
     ]
     assert (stored[0].width, stored[0].height) == (1200, 1200)
+    assert [c.source_format for c in stored] == ["PNG", "PNG"]
     assert world.database.tables.reviews[review_id].cover_id == stored[0].id
 
 

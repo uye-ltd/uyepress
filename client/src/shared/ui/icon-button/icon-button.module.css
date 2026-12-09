@@ -27,3 +27,16 @@
   cursor: not-allowed;
   opacity: var(--opacity-dim);
 }
+
+.button[data-size='lg'] {
+  width: var(--control-height-lg);
+  height: var(--control-height-lg);
+}
+
+.button[data-tone='spine'] {
+  color: var(--color-spine-text);
+}
+
+.button[data-tone='spine']:hover {
+  background-color: var(--color-spine-hover);
+}

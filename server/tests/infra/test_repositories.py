@@ -64,6 +64,7 @@ def make_cover(cover_id: str, review_id: str, position: int) -> Cover:
         width=100,
         height=100,
         position=position,
+        source_format="WEBP",
     )
 
 

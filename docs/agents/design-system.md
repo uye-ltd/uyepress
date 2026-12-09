@@ -69,14 +69,17 @@ Components of `client/src/shared/ui` that carry the style. Use them instead of d
 | ------------------------------------- | ----------------------------------------------------------------- |
 | `Panel`                               | An outlined surface; an optional title is in small capitals       |
 | `Button`                              | Actions: `primary`, `strong` (ink fill: text colour as fill, surface as text; for a frequent action that must not compete with the primary button), `secondary`, `danger`, `ghost`, `spine` (outlined in spine text on a black block)                |
-| `IconButton`                          | An action shown as an icon with an accessible name                |
-| `Icon`                                | Every icon; text glyphs such as `×` are not icons                 |
+| `IconButton`                          | An action shown as an icon with an accessible name; `lg` with `spine` is the 44px target with a large thin icon on a black block |
+| `Icon`                                | Every icon; text glyphs such as `×` are not icons. `thin` is the 1.5 stroke with square caps for large icons (`lg`, `xl`) on black blocks |
 | `SegmentedControl`                    | One choice out of two to four                                     |
 | `Tabs`                                | Folder tabs (`primary`), or underlined ones inside a panel (`secondary`) |
 | `TextField`, `SelectField`            | Labelled inputs over a shared `Field`; `compact` is the dashed, shorter input that adds an item to a row |
 | `Switch`                              | An option that is on or off                                       |
+| `Checkbox`                            | A labelled choice; the `highlight` look is a 44px block outlined in highlight that fills with highlight when checked, for black blocks |
 | `Badge`, `Chip`, `ChipButton`         | Statuses (`highlight` tone: yellow, for the review header), removable values, suggestions |
 | `CellGrid`, `Cell`                    | A ruled grid of cells that share single outlines: `quad` is four cells (two, then one when narrow), `fit` packs cells of 12rem or more |
 | `SectionLabel`                        | Small uppercase caption of a row or group of fields               |
-| `Dialog`, `ConfirmDialog`, `Toast`    | Layers above the page                                             |
+| `Dialog`, `ConfirmDialog`, `Toast`    | Layers above the page; `Dialog` with `size="fullscreen"` is a black block over the whole viewport with a visually hidden title (the cover viewer) |
 | `ErrorState`, `Skeleton`, `Spinner`   | Failure and loading                                               |
+
+Entity components worth reusing: `CoverThumbnail` (square cover with placeholder) and `CoverSleeve` (the review header's cover: outlined in spine text, a record in `--color-vinyl` peeking out, a yellow position mark, or a dashed "Add cover" square).

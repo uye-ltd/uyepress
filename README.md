@@ -30,7 +30,7 @@ The LaunchAgents start both services at login. FastAPI serves the packaged front
 
 ## Writing and publishing
 
-Create a review with an artist and album. When the lookup finishes, the cover gallery shows candidate sources and dimensions. Pick one or upload an image. The **Preview** tab and the editor counter show the rendered Telegram post and its length. **Publish** sends it now or later, **Test send** keeps the review in its existing state, and **Update post** applies edits to the published message.
+Create a review with an artist and album. When the lookup finishes, the review header shows the selected cover with a record peeking out. Click it to open the cover viewer: page through the candidates, see their source, resolution, and format, zoom, tick **Use this cover**, or upload an image (button or drop). The **Preview** tab and the editor counter show the rendered Telegram post and its length. **Publish** sends it now or later, **Test send** keeps the review in its existing state, and **Update post** applies edits to the published message.
 
 ## Credentials
 

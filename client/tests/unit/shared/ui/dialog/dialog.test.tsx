@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { Dialog } from '@/shared/ui';
 
@@ -31,5 +31,22 @@ describe('Dialog', () => {
 
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('fills the screen with its title hidden and closes with Escape', async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <Dialog open onOpenChange={onOpenChange} title="Covers" size="fullscreen">
+        <button type="button">Inside</button>
+      </Dialog>,
+    );
+
+    expect(await screen.findByRole('dialog', { name: 'Covers' })).toHaveAttribute(
+      'data-size',
+      'fullscreen',
+    );
+    await userEvent.keyboard('{Escape}');
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

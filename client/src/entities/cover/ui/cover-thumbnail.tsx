@@ -8,7 +8,7 @@ export interface CoverThumbnailProps {
   readonly src: string | null;
   /** Text alternative; empty for decorative thumbnails next to a visible title. */
   readonly alt: string;
-  readonly size?: 'sm' | 'lg';
+  readonly size?: 'sm' | 'lg' | 'fill';
 }
 
 /** Square cover image with a placeholder. */

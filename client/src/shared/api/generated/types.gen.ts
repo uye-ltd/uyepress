@@ -304,6 +304,10 @@ export type Cover = {
    */
   source: string | null;
   /**
+   * Source Format
+   */
+  source_format: string | null;
+  /**
    * Thumbnail Url
    *
    * URL of the thumbnail, if there is one.
@@ -1698,6 +1702,10 @@ export type CoverWritable = {
    * Source
    */
   source: string | null;
+  /**
+   * Source Format
+   */
+  source_format: string | null;
   /**
    * Width
    */

@@ -20,6 +20,18 @@
   transform: translate(-50%, -50%);
 }
 
+.popup[data-size='fullscreen'] {
+  inset: 0;
+  display: block;
+  width: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: var(--color-spine);
+  color: var(--color-spine-text);
+  transform: none;
+}
+
 .title {
   font-size: var(--font-size-xl);
   font-weight: var(--weight-strong);
@@ -27,4 +39,13 @@
 
 .description {
   color: var(--color-text-muted);
+}
+
+.popup[data-size='fullscreen'] .title {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

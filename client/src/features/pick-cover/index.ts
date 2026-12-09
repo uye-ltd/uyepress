@@ -1,1 +1,1 @@
-export { CoverPicker, type CoverPickerProps } from './ui/cover-picker';
+export { CoverViewer, type CoverViewerProps } from './ui/cover-viewer';

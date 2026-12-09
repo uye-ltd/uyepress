@@ -76,6 +76,7 @@ export const zCover = z.object({
   position: z.int(),
   public_url: z.string().nullable(),
   source: z.string().nullable(),
+  source_format: z.string().nullable(),
   thumbnail_url: z.string().nullable(),
   width: z.int(),
 });
@@ -952,6 +953,7 @@ export const zCoverWritable = z.object({
   position: z.int(),
   public_url: z.string().nullable(),
   source: z.string().nullable(),
+  source_format: z.string().nullable(),
   width: z.int(),
 });
 

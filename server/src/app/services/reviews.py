@@ -447,6 +447,7 @@ class ReviewService:
                     width=image.width,
                     height=image.height,
                     position=max((item.position for item in existing), default=-1) + 1,
+                    source_format=image.source_format,
                 )
                 await uow.covers.add(cover)
                 if review.cover_id is None:

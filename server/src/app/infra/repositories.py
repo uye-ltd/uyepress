@@ -119,6 +119,7 @@ def cover_from_row(row: models.Cover) -> Cover:
         width=row.width,
         height=row.height,
         position=row.position,
+        source_format=row.source_format,
     )
 
 
@@ -271,6 +272,7 @@ class SqlCoverRepository:
                 width=cover.width,
                 height=cover.height,
                 position=cover.position,
+                source_format=cover.source_format,
             ),
         )
         await self._session.flush()
