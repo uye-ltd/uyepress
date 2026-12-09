@@ -250,6 +250,8 @@ export function createReviewsDb({
     lookup_status: review.lookup_status,
     cover_id: review.cover_id,
     updated_at: review.updated_at,
+    year: review.tech.year ?? null,
+    label: review.tech.label ?? null,
   });
 
   const create = (artist: string, album: string): Review => {

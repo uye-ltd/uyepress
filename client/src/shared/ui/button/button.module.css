@@ -23,6 +23,15 @@
   background-color: var(--color-primary-hover);
 }
 
+.button[data-variant='strong'] {
+  background-color: var(--color-text);
+  color: var(--color-surface);
+}
+
+.button[data-variant='strong']:hover {
+  background-color: var(--color-text-muted);
+}
+
 .button[data-variant='secondary'] {
   background-color: var(--color-surface);
   color: var(--color-text);

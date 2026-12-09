@@ -13,6 +13,8 @@ const review: ReviewSummary = {
   lookup_status: 'done',
   cover_id: null,
   updated_at: '2026-01-01T00:00:00Z',
+  year: 1990,
+  label: 'Cold Meat',
 };
 
 describe('ReviewListItem', () => {
@@ -28,7 +30,9 @@ describe('ReviewListItem', () => {
       />,
     );
 
-    const link = screen.getByRole('link', { name: /Lustmord.*Heresy.*Published/ });
+    const link = screen.getByRole('link', {
+      name: /Published.*Lustmord.*Heresy, 1990.*\(Cold Meat\)/s,
+    });
     expect(link).toHaveAttribute('aria-current', 'page');
     await userEvent.click(link);
 
@@ -73,7 +77,7 @@ describe('ReviewListItem', () => {
         onSelect={vi.fn()}
       />,
     );
-    expect(screen.getByTitle('Lookup failed')).toBeVisible();
+    expect(screen.getByRole('img', { name: 'Lookup failed' })).toBeVisible();
     expect(screen.getByText('Missed')).toBeVisible();
   });
 });

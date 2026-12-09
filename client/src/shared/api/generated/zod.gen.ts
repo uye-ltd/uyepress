@@ -409,9 +409,11 @@ export const zReviewSummary = z.object({
   artist: z.string(),
   cover_id: z.string().nullable(),
   id: z.string(),
+  label: z.string().nullish(),
   lookup_status: zLookupStatus,
   status: zReviewStatus,
   updated_at: z.iso.datetime(),
+  year: z.int().nullish(),
 });
 
 /**

@@ -1,4 +1,4 @@
-import { act, render, renderHook, screen } from '@testing-library/react';
+import { act, render, renderHook, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -22,7 +22,9 @@ describe('ThemeSelect', () => {
   it('stores the selected theme', async () => {
     render(<ThemeSelect />);
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Theme' }), 'Dark');
+    await userEvent.click(
+      within(screen.getByRole('group', { name: 'Theme' })).getByRole('button', { name: 'Dark' }),
+    );
 
     expect(useThemeStore.getState().theme).toBe('dark');
     expect(localStorage.getItem('app-theme')).toContain('"dark"');

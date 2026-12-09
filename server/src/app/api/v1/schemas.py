@@ -119,6 +119,8 @@ class ReviewSummary(Schema):
     lookup_status: LookupStatus
     updated_at: datetime
     cover_id: str | None
+    year: int | None = None
+    label: str | None = None
 
 
 class CreateReview(BaseModel):

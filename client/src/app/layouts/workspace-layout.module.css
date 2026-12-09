@@ -20,3 +20,14 @@
   min-height: 0;
   overflow: auto;
 }
+
+@media (width <= 72rem) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  .content {
+    overflow: visible;
+  }
+}

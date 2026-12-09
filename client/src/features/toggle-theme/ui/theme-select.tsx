@@ -1,38 +1,23 @@
 import type { ReactNode } from 'react';
 
+import { SegmentedControl } from '@/shared/ui';
+import type { SegmentedOption } from '@/shared/ui';
+
 import { THEMES, useThemeStore } from '../model/theme-store';
 import type { Theme } from '../model/theme-store';
 
-import styles from './theme-select.module.css';
-
 const labels: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' };
 
-function isTheme(value: string): value is Theme {
-  return (THEMES as readonly string[]).includes(value);
-}
+const options: readonly SegmentedOption<Theme>[] = THEMES.map((value) => ({
+  value,
+  label: labels[value],
+}));
 
 /** Selects the color theme. */
 export function ThemeSelect(): ReactNode {
   const theme = useThemeStore((state) => state.theme);
   const setTheme = useThemeStore((state) => state.setTheme);
   return (
-    <label className={styles.label}>
-      Theme
-      <select
-        className={styles.select}
-        value={theme}
-        onChange={(event) => {
-          if (isTheme(event.target.value)) {
-            setTheme(event.target.value);
-          }
-        }}
-      >
-        {THEMES.map((option) => (
-          <option key={option} value={option}>
-            {labels[option]}
-          </option>
-        ))}
-      </select>
-    </label>
+    <SegmentedControl label="Theme" value={theme} options={options} onValueChange={setTheme} />
   );
 }

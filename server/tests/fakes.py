@@ -174,6 +174,8 @@ class MemoryReviews:
                 lookup_status=r.lookup_status,
                 updated_at=r.updated_at,
                 cover_id=r.cover_id,
+                year=r.tech.year,
+                label=r.tech.label,
             )
             for r in reviews
             if status is None or r.status == status

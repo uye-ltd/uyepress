@@ -1,11 +1,10 @@
 import type { MouseEvent, ReactNode } from 'react';
 
-import { Spinner } from '@/shared/ui';
-
-import { isLookupActive } from '../model/review';
 import type { ReviewSummary } from '../model/review';
 
-import { ReviewStatusBadge } from './review-status-badge';
+import { AlbumCaption } from './album-caption';
+import { LookupIndicator } from './lookup-indicator';
+import { ReviewStatusTab } from './review-status-tab';
 
 import styles from './review-list-item.module.css';
 
@@ -18,7 +17,7 @@ export interface ReviewListItemProps {
   readonly onSelect: (id: string) => void;
 }
 
-/** Link to a review in a list: cover, artist and album, status, and lookup progress. */
+/** Card link to a review in a list: status tab, cover, record caption, and lookup progress. */
 export function ReviewListItem({
   review,
   href,
@@ -41,22 +40,18 @@ export function ReviewListItem({
       aria-current={active ? 'page' : undefined}
       onClick={select}
     >
-      <span className={styles.thumb}>{thumbnail}</span>
-      <span className={styles.text}>
-        <span className={styles.artist}>{review.artist}</span>
-        <span className={styles.album}>{review.album}</span>
-      </span>
-      <span className={styles.meta}>
-        {isLookupActive(review.lookup_status) ? (
-          <Spinner label="Looking up" size="sm" />
-        ) : (
-          review.lookup_status === 'failed' && (
-            <span className={styles.failed} title="Lookup failed">
-              !
-            </span>
-          )
-        )}
-        <ReviewStatusBadge status={review.status} />
+      <ReviewStatusTab status={review.status} selected={active} />
+      <span className={styles.card}>
+        <span className={styles.thumb}>{thumbnail}</span>
+        <span className={styles.caption}>
+          <AlbumCaption
+            artist={review.artist}
+            album={review.album}
+            year={review.year}
+            label={review.label}
+          />
+        </span>
+        <LookupIndicator status={review.lookup_status} />
       </span>
     </a>
   );

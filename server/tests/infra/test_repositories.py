@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from app.infra import models
 from app.infra.db import Database
 from app.infra.repositories import (
     SqlReviewUnitOfWork,
@@ -115,7 +116,13 @@ async def test_summaries_and_lookup_status_queries(database: Database) -> None:
                 "new",
                 "New",
                 updated_at=START + timedelta(hours=1),
-                tech=replace(initial_tech("New", "Album"), artist="", title="Canonical"),
+                tech=replace(
+                    initial_tech("New", "Album"),
+                    artist="",
+                    title="Canonical",
+                    year=1988,
+                    label="New Weave",
+                ),
             ),
         )
         await uow.commit()
@@ -129,9 +136,25 @@ async def test_summaries_and_lookup_status_queries(database: Database) -> None:
         ("new", "New", "Canonical"),
         ("old", "Old", "Album"),
     ]
+    assert [(s.year, s.label) for s in everything] == [(1988, "New Weave"), (None, None)]
     assert [s.id for s in published] == ["old"]
     assert everything[0].updated_at == START + timedelta(hours=1)
     assert pending == ["new"]
+
+
+async def test_summaries_tolerate_partial_tech_json(database: Database) -> None:
+    async with database.sessions() as session:
+        row = models.Review(id="r1", artist_query="Artist", album_query="Album")
+        row.tech = {"year": "1999", "label": 5}
+        row.updated_at = START
+        row.created_at = START
+        session.add(row)
+        await session.commit()
+
+    async with unit(database) as uow:
+        (summary,) = await uow.reviews.summaries()
+
+    assert (summary.artist, summary.year, summary.label) == ("Artist", None, None)
 
 
 async def test_dossier_put_replaces(database: Database) -> None:

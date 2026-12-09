@@ -1216,12 +1216,20 @@ export type ReviewSummary = {
    * Id
    */
   id: string;
+  /**
+   * Label
+   */
+  label?: string | null;
   lookup_status: LookupStatus;
   status: ReviewStatus;
   /**
    * Updated At
    */
   updated_at: string;
+  /**
+   * Year
+   */
+  year?: number | null;
 };
 
 /**

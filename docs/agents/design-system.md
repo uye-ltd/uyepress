@@ -67,7 +67,7 @@ Components of `client/src/shared/ui` that carry the style. Use them instead of d
 | Component                             | Use                                                               |
 | ------------------------------------- | ----------------------------------------------------------------- |
 | `Panel`                               | An outlined surface; an optional title is in small capitals       |
-| `Button`                              | Actions: `primary`, `secondary`, `danger`, `ghost`                |
+| `Button`                              | Actions: `primary`, `strong` (ink fill: text colour as fill, surface as text; for a frequent action that must not compete with the primary button), `secondary`, `danger`, `ghost`                |
 | `IconButton`                          | An action shown as an icon with an accessible name                |
 | `Icon`                                | Every icon; text glyphs such as `×` are not icons                 |
 | `SegmentedControl`                    | One choice out of two to four                                     |

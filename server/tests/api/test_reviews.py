@@ -108,6 +108,8 @@ def test_list_filters_and_searches(client: TestClient) -> None:
         "lookup_status",
         "updated_at",
         "cover_id",
+        "year",
+        "label",
     }
     assert found == []
     assert published == []

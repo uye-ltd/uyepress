@@ -2207,6 +2207,17 @@
             "title": "Id",
             "type": "string"
           },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
           "lookup_status": {
             "$ref": "#/components/schemas/LookupStatus"
           },
@@ -2217,6 +2228,17 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
           }
         },
         "required": [

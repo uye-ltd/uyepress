@@ -27,7 +27,7 @@ test('serves deep links and shows not found for unknown URLs', async ({ page }) 
 test('switches the color theme', async ({ page }) => {
   await page.goto('/');
 
-  await page.getByRole('combobox', { name: 'Theme' }).selectOption('dark');
+  await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Dark' }).click();
 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.reload();

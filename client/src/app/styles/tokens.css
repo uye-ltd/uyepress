@@ -42,6 +42,7 @@
   --color-info: light-dark(#1f3fae, #9db2ff);
 
   --border-width: 1.5px;
+  --border-overlap: calc(-1 * var(--border-width));
   --border: var(--border-width) solid var(--color-border);
   --border-dashed: var(--border-width) dashed var(--color-border);
   --border-transparent: var(--border-width) solid transparent;

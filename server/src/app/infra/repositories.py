@@ -29,6 +29,10 @@ def _text(value: object) -> str | None:
     return value if isinstance(value, str) else None
 
 
+def _year(value: object) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
 def _links(value: object) -> tuple[LinkSlot, ...]:
     stored: dict[LinkService, LinkSlot] = {}
     for item in value if isinstance(value, list) else []:
@@ -198,6 +202,8 @@ class SqlReviewRepository:
                 lookup_status=cast("LookupStatus", row.lookup_status),
                 updated_at=row.updated_at,
                 cover_id=row.cover_id,
+                year=_year(row.tech.get("year")),
+                label=_text(row.tech.get("label")),
             )
             for row in rows
         ]

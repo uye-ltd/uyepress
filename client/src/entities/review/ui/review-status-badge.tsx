@@ -4,6 +4,7 @@ import { Badge } from '@/shared/ui';
 import type { BadgeTone } from '@/shared/ui';
 
 import type { ReviewStatus } from '../model/review';
+import { STATUS_LABELS } from '../model/status-labels';
 
 const tones: Record<ReviewStatus, BadgeTone> = {
   draft: 'neutral',
@@ -12,14 +13,7 @@ const tones: Record<ReviewStatus, BadgeTone> = {
   missed: 'danger',
 };
 
-const labels: Record<ReviewStatus, string> = {
-  draft: 'Draft',
-  scheduled: 'Scheduled',
-  published: 'Published',
-  missed: 'Missed',
-};
-
 /** Publication status of a review. */
 export function ReviewStatusBadge({ status }: { readonly status: ReviewStatus }): ReactNode {
-  return <Badge tone={tones[status]}>{labels[status]}</Badge>;
+  return <Badge tone={tones[status]}>{STATUS_LABELS[status]}</Badge>;
 }

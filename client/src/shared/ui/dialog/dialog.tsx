@@ -14,6 +14,7 @@ export interface DialogProps {
   /** Content of a button that opens the dialog; omit to open it only through `open`. */
   readonly trigger?: ReactNode;
   readonly triggerVariant?: ButtonProps['variant'];
+  readonly triggerSize?: ButtonProps['size'];
   readonly children: ReactNode;
 }
 
@@ -25,6 +26,7 @@ export function Dialog({
   description,
   trigger,
   triggerVariant = 'primary',
+  triggerSize = 'md',
   children,
 }: DialogProps): ReactNode {
   return (
@@ -35,7 +37,7 @@ export function Dialog({
       }}
     >
       {trigger !== undefined && (
-        <BaseDialog.Trigger render={<Button variant={triggerVariant} />}>
+        <BaseDialog.Trigger render={<Button variant={triggerVariant} size={triggerSize} />}>
           {trigger}
         </BaseDialog.Trigger>
       )}
