@@ -2,11 +2,9 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 
 import type { Channel } from '@/entities/channel';
-import { Dialog } from '@/shared/ui';
+import { Dialog, VisuallyHidden } from '@/shared/ui';
 
 import { ChannelForm } from './channel-form';
-
-import styles from './manage-channels.module.css';
 
 /** Button that opens the channel form in a dialog: "Add channel", or "Edit" for `channel`. */
 export function ChannelDialog({ channel }: { readonly channel?: Channel }): ReactNode {
@@ -23,7 +21,7 @@ export function ChannelDialog({ channel }: { readonly channel?: Channel }): Reac
           'Add channel'
         ) : (
           <>
-            Edit<span className={styles.visuallyHidden}> {channel.title}</span>
+            Edit<VisuallyHidden> {channel.title}</VisuallyHidden>
           </>
         )
       }

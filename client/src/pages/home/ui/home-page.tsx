@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { CreateReviewForm } from '@/features/create-review';
 import { APP_NAME } from '@/shared/config';
+import { Panel } from '@/shared/ui';
 
 import styles from './home-page.module.css';
 
@@ -16,14 +17,13 @@ export function HomePage(): ReactNode {
         Music reviews, written here and published to Telegram. Pick a review on the left or start a
         new one.
       </p>
-      <div className={styles.card}>
-        <h2 className={styles.subtitle}>New review</h2>
+      <Panel title="New review">
         <CreateReviewForm
           onCreated={(review) => {
             void navigate({ to: '/reviews/$reviewId', params: { reviewId: review.id } });
           }}
         />
-      </div>
+      </Panel>
     </section>
   );
 }

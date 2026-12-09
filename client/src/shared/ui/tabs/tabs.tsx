@@ -10,6 +10,8 @@ export interface TabItem {
 }
 
 export interface TabsProps {
+  /** Folder tabs on a line, or small underlined tabs inside a panel. */
+  readonly variant?: 'primary' | 'secondary';
   /** Accessible name of the tab list. */
   readonly label: string;
   readonly items: readonly TabItem[];
@@ -19,7 +21,14 @@ export interface TabsProps {
 }
 
 /** Tab list with one panel per item; arrow keys move between tabs. */
-export function Tabs({ label, items, value, defaultValue, onValueChange }: TabsProps): ReactNode {
+export function Tabs({
+  label,
+  items,
+  variant = 'primary',
+  value,
+  defaultValue,
+  onValueChange,
+}: TabsProps): ReactNode {
   return (
     <BaseTabs.Root
       className={styles.root}
@@ -31,9 +40,14 @@ export function Tabs({ label, items, value, defaultValue, onValueChange }: TabsP
         }
       }}
     >
-      <BaseTabs.List className={styles.list} aria-label={label}>
+      <BaseTabs.List className={styles.list} data-variant={variant} aria-label={label}>
         {items.map((item) => (
-          <BaseTabs.Tab key={item.value} value={item.value} className={styles.tab}>
+          <BaseTabs.Tab
+            key={item.value}
+            value={item.value}
+            data-variant={variant}
+            className={styles.tab}
+          >
             {item.label}
           </BaseTabs.Tab>
         ))}

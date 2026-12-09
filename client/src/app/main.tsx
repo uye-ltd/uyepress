@@ -1,3 +1,5 @@
+import '@fontsource-variable/jetbrains-mono/wght-italic.css';
+import '@fontsource-variable/jetbrains-mono/wght.css';
 import './styles/global.css';
 
 import { StrictMode } from 'react';

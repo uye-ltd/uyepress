@@ -20,8 +20,8 @@
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border: var(--border);
+  border-radius: var(--radius);
   background-color: var(--color-surface);
 }
 
@@ -66,8 +66,9 @@
   display: grid;
   gap: var(--space-1);
   padding: var(--space-3);
-  border: 1px solid var(--color-warning);
-  border-radius: var(--radius-md);
+  border: var(--border);
+  border-color: var(--color-warning);
+  border-radius: var(--radius);
   font-size: var(--font-size-sm);
 }
 
@@ -92,13 +93,4 @@
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
-}
-
-.visuallyHidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }

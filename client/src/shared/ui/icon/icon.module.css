@@ -1,0 +1,16 @@
+.icon {
+  display: block;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.icon[data-size='sm'] {
+  width: 1rem;
+  height: 1rem;
+}
+
+.icon[data-size='lg'] {
+  width: 2rem;
+  height: 2rem;
+}

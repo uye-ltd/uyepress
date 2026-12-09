@@ -1,5 +1,7 @@
-import { Field } from '@base-ui/react/field';
+import { Field as BaseField } from '@base-ui/react/field';
 import type { ReactNode } from 'react';
+
+import { Field } from '../field';
 
 import styles from './text-field.module.css';
 
@@ -44,17 +46,16 @@ export function TextField({
   labelAction,
 }: TextFieldProps): ReactNode {
   return (
-    <Field.Root
-      {...(name === undefined ? {} : { name })}
-      invalid={error !== undefined}
+    <Field
+      label={label}
+      hideLabel={hideLabel}
+      labelAction={labelAction}
+      error={error}
       disabled={disabled}
-      className={styles.field}
+      {...(name === undefined ? {} : { name })}
+      {...(description === undefined ? {} : { description })}
     >
-      <div className={hideLabel ? styles.visuallyHidden : styles.labelRow}>
-        <Field.Label className={styles.label}>{label}</Field.Label>
-        {labelAction}
-      </div>
-      <Field.Control
+      <BaseField.Control
         type={type}
         value={value}
         placeholder={placeholder}
@@ -67,12 +68,6 @@ export function TextField({
         onKeyDown={onKeyDown}
         className={styles.control}
       />
-      {description !== undefined && (
-        <Field.Description className={styles.description}>{description}</Field.Description>
-      )}
-      <Field.Error match={error !== undefined} className={styles.error}>
-        {error}
-      </Field.Error>
-    </Field.Root>
+    </Field>
   );
 }

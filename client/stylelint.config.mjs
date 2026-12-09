@@ -31,6 +31,8 @@ export default {
         'font-weight',
         'opacity',
         'border-radius',
+        '/^border(-(top|right|bottom|left))?$/',
+        'border-width',
         '/^(margin|padding|gap)/',
       ],
       {

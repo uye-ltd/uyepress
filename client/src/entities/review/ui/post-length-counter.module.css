@@ -1,6 +1,5 @@
 .counter {
   color: var(--color-text-muted);
-  font-family: var(--font-mono);
   font-size: var(--font-size-sm);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

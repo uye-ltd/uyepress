@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import { VisuallyHidden } from '../visually-hidden';
+
 import styles from './spinner.module.css';
 
 /** Loading indicator announced to assistive technology. */
@@ -12,7 +14,7 @@ export function Spinner({
 }): ReactNode {
   return (
     <span role="status" className={styles.spinner} data-size={size}>
-      <span className={styles.visuallyHidden}>{label}</span>
+      <VisuallyHidden>{label}</VisuallyHidden>
     </span>
   );
 }

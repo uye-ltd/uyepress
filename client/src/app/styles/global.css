@@ -10,7 +10,7 @@ body {
   margin: 0;
   background: var(--color-bg);
   color: var(--color-text);
-  font-family: var(--font-sans);
+  font-family: var(--font-base);
   font-size: var(--font-size-md);
   line-height: var(--line-height);
   -webkit-font-smoothing: antialiased;

@@ -150,7 +150,7 @@ function DossierTabs({
   ];
   return (
     <div className={styles.root}>
-      <Tabs label="Dossier" items={items} />
+      <Tabs label="Dossier" variant="secondary" items={items} />
       <p className={styles.generated}>
         Looked up {new Date(dossier.generated_at).toLocaleString('en-GB')}
       </p>

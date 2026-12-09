@@ -41,4 +41,20 @@ describe('Tabs', () => {
 
     expect(screen.getByRole('tab', { name: 'B' })).toHaveAttribute('aria-selected', 'true');
   });
+
+  it('marks the variant on the list and tabs', () => {
+    render(
+      <Tabs
+        label="Dossier"
+        variant="secondary"
+        items={[{ value: 'a', label: 'First', content: 'Alpha' }]}
+      />,
+    );
+
+    expect(screen.getByRole('tablist', { name: 'Dossier' })).toHaveAttribute(
+      'data-variant',
+      'secondary',
+    );
+    expect(screen.getByRole('tab', { name: 'First' })).toHaveAttribute('data-variant', 'secondary');
+  });
 });

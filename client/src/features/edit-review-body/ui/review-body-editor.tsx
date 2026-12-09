@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 
 import type { ReviewBody } from '@/entities/review';
-import { Toolbar, ToolbarButton, ToolbarSeparator } from '@/shared/ui';
+import { Icon, Toolbar, ToolbarButton, ToolbarSeparator } from '@/shared/ui';
 
 import { toEditorContent, toReviewBody } from '../model/body';
 import { createBodyExtensions } from '../model/extensions';
@@ -27,8 +27,8 @@ const MARKS = [
   { mark: 'italic', label: 'Italic', shortcut: `${MOD}I`, text: 'I' },
   { mark: 'underline', label: 'Underline', shortcut: `${MOD}U`, text: 'U' },
   { mark: 'strike', label: 'Strikethrough', shortcut: `${MOD}Shift+X`, text: 'S' },
-  { mark: 'spoiler', label: 'Spoiler', shortcut: `${MOD}Shift+P`, text: '▒' },
-  { mark: 'code', label: 'Monospace', shortcut: `${MOD}E`, text: '</>' },
+  { mark: 'spoiler', label: 'Spoiler', shortcut: `${MOD}Shift+P`, icon: 'spoiler' },
+  { mark: 'code', label: 'Monospace', shortcut: `${MOD}E`, icon: 'code' },
 ] as const;
 
 type MarkName = (typeof MARKS)[number]['mark'];
@@ -129,9 +129,13 @@ export function ReviewBodyEditor({
               toggle(editor, item.mark);
             }}
           >
-            <span className={styles.icon} data-mark={item.mark} aria-hidden="true">
-              {item.text}
-            </span>
+            {'icon' in item ? (
+              <Icon name={item.icon} size="sm" />
+            ) : (
+              <span className={styles.icon} data-mark={item.mark} aria-hidden="true">
+                {item.text}
+              </span>
+            )}
           </ToolbarButton>
         ))}
         <ToolbarSeparator />
@@ -144,7 +148,7 @@ export function ReviewBodyEditor({
             setLinkUrl(state.href);
           }}
         >
-          <span aria-hidden="true">🔗</span>
+          <Icon name="link" size="sm" />
         </ToolbarButton>
         <ToolbarButton
           label="Quote"
@@ -155,7 +159,7 @@ export function ReviewBodyEditor({
             editor.chain().focus().toggleBlockquote().run();
           }}
         >
-          <span aria-hidden="true">❝</span>
+          <Icon name="quote" size="sm" />
         </ToolbarButton>
       </Toolbar>
       <EditorContent editor={editor} className={styles.editor} />

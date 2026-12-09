@@ -8,6 +8,7 @@ Before editing, read every guide that applies.
 
 - Work in `client/` → [Frontend](client/AGENTS.md).
 - Work in `server/`, including tests → [Backend](server/AGENTS.md).
+- Changing how the interface looks, or adding a visual component → [Design system](docs/agents/design-system.md) and [Styling](docs/agents/styling.md).
 - Rendering or publishing posts to Telegram on either side → [Telegram](docs/agents/telegram.md) alongside the frontend or backend guide.
 - Reference lookup through deadwax, or changing the deadwax pin → [deadwax](docs/agents/deadwax.md).
 - Work on `scripts/`, local services, or packaging → [Local development](docs/agents/local-dev.md).

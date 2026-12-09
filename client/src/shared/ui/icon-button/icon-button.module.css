@@ -1,0 +1,29 @@
+.button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  border: var(--border-transparent);
+  border-radius: var(--radius);
+  background-color: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.button:hover {
+  background-color: var(--color-hover);
+}
+
+.button[data-size='sm'] {
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 0;
+}
+
+.button[data-disabled] {
+  cursor: not-allowed;
+  opacity: var(--opacity-dim);
+}

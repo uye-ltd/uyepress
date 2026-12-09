@@ -2,25 +2,15 @@
   display: inline-block;
   width: var(--space-6);
   height: var(--space-6);
-  border: 3px solid var(--color-border);
+  border: var(--border);
   border-top-color: var(--color-primary);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-round);
   animation: spin 0.8s linear infinite;
 }
 
 .spinner[data-size='sm'] {
   width: var(--space-4);
   height: var(--space-4);
-  border-width: 2px;
-}
-
-.visuallyHidden {
-  position: absolute;
-  overflow: hidden;
-  width: 1px;
-  height: 1px;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 @keyframes spin {

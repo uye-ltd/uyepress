@@ -4,6 +4,8 @@ export { Chip, ChipButton, type ChipButtonProps, type ChipProps } from './chip';
 export { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog';
 export { Dialog, type DialogProps } from './dialog';
 export { ErrorState, type ErrorStateProps } from './error-state';
+export { Icon, type IconName, type IconProps } from './icon';
+export { Panel, type PanelProps } from './panel';
 export {
   SegmentedControl,
   type SegmentedControlProps,
@@ -24,3 +26,4 @@ export {
   ToolbarSeparator,
 } from './toolbar';
 export { TooltipProvider } from './tooltip';
+export { VisuallyHidden } from './visually-hidden';

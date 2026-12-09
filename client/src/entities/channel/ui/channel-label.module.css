@@ -7,11 +7,10 @@
 }
 
 .title {
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
 }
 
 .chat {
   color: var(--color-text-muted);
-  font-family: var(--font-mono);
   font-size: var(--font-size-sm);
 }

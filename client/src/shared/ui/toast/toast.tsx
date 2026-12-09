@@ -1,6 +1,8 @@
 import { Toast } from '@base-ui/react/toast';
 import type { ReactNode } from 'react';
 
+import { IconButton } from '../icon-button';
+
 import styles from './toast.module.css';
 
 /** What a toast reports; errors interrupt assistive technology, successes wait their turn. */
@@ -38,9 +40,9 @@ function ToastList(): ReactNode {
           {toast.data.label}
         </a>
       )}
-      <Toast.Close className={styles.close} aria-label="Dismiss notification">
-        ×
-      </Toast.Close>
+      <div className={styles.close}>
+        <Toast.Close render={<IconButton label="Dismiss notification" icon="close" size="sm" />} />
+      </div>
     </Toast.Root>
   ));
 }

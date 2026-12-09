@@ -2,18 +2,18 @@
   position: relative;
   display: inline-flex;
   flex: none;
+  align-items: center;
   width: var(--space-8);
-  height: var(--space-4);
+  height: var(--space-5);
   padding: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--space-4);
-  background-color: var(--color-surface-2);
+  border: var(--border);
+  border-radius: var(--radius);
+  background-color: var(--color-field);
   cursor: pointer;
   transition: background-color var(--duration-fast) ease;
 }
 
 .root[data-checked] {
-  border-color: var(--color-primary);
   background-color: var(--color-primary);
 }
 
@@ -23,17 +23,15 @@
 }
 
 .thumb {
-  width: calc(var(--space-4) - 4px);
-  height: calc(var(--space-4) - 4px);
-  position: absolute;
-  top: 1px;
-  left: 1px;
-  border-radius: var(--radius-full);
-  background-color: var(--color-surface);
-  box-shadow: var(--shadow-ring);
+  width: var(--space-3);
+  height: var(--space-3);
+  margin-left: var(--space-05);
+  border-radius: var(--radius);
+  background-color: var(--color-text);
   transition: translate var(--duration-fast) ease;
 }
 
 .thumb[data-checked] {
+  background-color: var(--color-primary-contrast);
   translate: var(--space-4) 0;
 }

@@ -7,8 +7,8 @@
 
 .source {
   padding: 0 var(--space-1);
-  border-radius: var(--radius-sm);
-  background-color: var(--color-surface-2);
+  border-radius: var(--radius);
+  background-color: var(--color-hover);
   color: var(--color-text-muted);
 }
 

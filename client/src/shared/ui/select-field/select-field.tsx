@@ -1,4 +1,7 @@
+import { Field as BaseField } from '@base-ui/react/field';
 import type { ReactNode } from 'react';
+
+import { Field } from '../field';
 
 import styles from './select-field.module.css';
 
@@ -25,24 +28,27 @@ export function SelectField<T extends string>({
   hideLabel = false,
 }: SelectFieldProps<T>): ReactNode {
   return (
-    <label className={styles.field}>
-      <span className={hideLabel ? styles.visuallyHidden : styles.label}>{label}</span>
-      <select
-        className={styles.select}
-        value={value}
-        onChange={(event) => {
-          const selected = options.find((option) => option.value === event.target.value);
-          if (selected !== undefined) {
-            onValueChange(selected.value);
-          }
-        }}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
+    <Field label={label} hideLabel={hideLabel}>
+      <BaseField.Control
+        render={
+          <select
+            className={styles.select}
+            value={value}
+            onChange={(event) => {
+              const selected = options.find((option) => option.value === event.target.value);
+              if (selected !== undefined) {
+                onValueChange(selected.value);
+              }
+            }}
+          >
+            {options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        }
+      />
+    </Field>
   );
 }

@@ -12,15 +12,6 @@
   font-size: var(--font-size-xl);
 }
 
-.section {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.subtitle {
-  font-size: var(--font-size-lg);
-}
-
 .lead {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);

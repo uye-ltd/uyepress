@@ -19,7 +19,7 @@ import { CoverPicker } from '@/features/pick-cover';
 import { PublishControls } from '@/features/publish-review';
 import { RefreshLookupButton, useLookupSync } from '@/features/refresh-lookup';
 import { getErrorMessage } from '@/shared/api';
-import { ErrorState, SegmentedControl, Spinner } from '@/shared/ui';
+import { ErrorState, Panel, SegmentedControl, Spinner } from '@/shared/ui';
 
 import styles from './review-editor.module.css';
 
@@ -134,7 +134,7 @@ function LoadedEditor({
 
       <ReviewBodyEditor key={draft.bodyKey} initialBody={draft.body} onChange={draft.setBody} />
 
-      <section className={styles.tech} aria-label="Tech part">
+      <Panel label="Tech part">
         {lookupActive && (
           <p className={styles.hint} role="status">
             The tech part fills in when the lookup finishes.
@@ -147,7 +147,7 @@ function LoadedEditor({
           disabled={lookupActive}
           onChange={draft.setTech}
         />
-      </section>
+      </Panel>
     </article>
   );
 }

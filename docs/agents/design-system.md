@@ -1,0 +1,79 @@
+# Design system
+
+The look of the client: a dense record catalogue made of sleeves, labels and index cards. Rules for writing it in code are in [Styling](styling.md). Values live in [`tokens.css`](../../client/src/app/styles/tokens.css); this guide gives their meaning.
+
+## Principles
+
+- Flat. Depth comes from outlines and color blocks, never from shadows or gradients.
+- Outlined. Every panel, control and cell has a `--border` line; `--border-dashed` marks something that can be added.
+- Dense. The basic gap is `--space-2`, controls are `--control-height` tall, and corners are `--radius`.
+- One typeface. Everything except the Telegram preview uses `--font-base`. Hierarchy comes from size, weight and small capitals.
+- Content first. Rare actions are icons; frequent ones are labelled buttons.
+
+## Color roles
+
+| Role              | Tokens                                              | Use                                                             |
+| ----------------- | --------------------------------------------------- | --------------------------------------------------------------- |
+| Ground            | `--color-bg`                                        | The page behind the panels and the top bar                      |
+| Panel             | `--color-surface`                                   | Panels, cards, secondary buttons                                |
+| Field             | `--color-field`                                     | Anything typed into, and chips                                  |
+| Ink and lines     | `--color-text`, `--color-text-muted`, `--color-border` | Text and outlines                                            |
+| Action            | `--color-primary` and its `-hover`, `-contrast`     | The main button, the selected segment, tab or card, links       |
+| Highlight         | `--color-highlight`, `-contrast`                    | Marks that must be noticed: status, chosen cover, disagreement  |
+| Spine             | `--color-spine`, `-text`, `-muted`                  | Black blocks: the review header and the cover viewer            |
+| Status            | `--color-danger`, `-success`, `-warning`, `-info`   | Outcomes, always with text or an icon                           |
+| Telegram          | `--tg-*`                                            | The post preview only                                           |
+
+- Highlight and spine colors are the same in both themes. The rest switch with `light-dark()`.
+- At most one primary button is visible per panel.
+- Selection uses the action color with its contrast color, never color alone: the state is also in `aria-*` or text.
+
+## Type
+
+| Token                                 | Use                                             |
+| ------------------------------------- | ----------------------------------------------- |
+| `--font-size-2xl`                     | The review title and the cover counter          |
+| `--font-size-xl`                      | Titles of dialogs, pages and the viewer         |
+| `--font-size-lg`                      | Panel titles and the review body                |
+| `--font-size-md`                      | Base text and field values                      |
+| `--font-size-sm`                      | Buttons, chips, secondary text                  |
+| `--font-size-xs`                      | Small capitals: field labels, statuses, sources |
+
+- Panel titles and field labels are uppercase, `--weight-strong`, `--tracking-caps`.
+- Nothing is smaller than `--font-size-xs`.
+- A record is written like in the Telegram post, in three lines of equal weight and natural case: `Artist`, `Album, Year`, `(Label)`.
+
+## Layout
+
+- The workspace has three columns: reviews, editor, side panel. Each scrolls by itself; below `72rem` they stack.
+- Panels are separated by `--space-2` of ground and have `--space-2` padding.
+- Controls in one row share a height: `--control-height`, `--control-height-sm` for chips, `--control-height-lg` in the cover viewer.
+- Toolbars align to the edges of their panel: tools on the left, modes on the right, free space between.
+
+## States
+
+| State    | Look                                                             |
+| -------- | ---------------------------------------------------------------- |
+| Hover    | `--color-hover` background, or the `-hover` color of the fill    |
+| Focus    | The global outline in `--color-focus`                            |
+| Selected | `--color-primary` fill with `--color-primary-contrast` text      |
+| Disabled | `--opacity-dim` and `cursor: not-allowed`                        |
+| Addable  | `--border-dashed`                                                |
+
+## Components
+
+Components of `client/src/shared/ui` that carry the style. Use them instead of drawing the same thing again.
+
+| Component                             | Use                                                               |
+| ------------------------------------- | ----------------------------------------------------------------- |
+| `Panel`                               | An outlined surface; an optional title is in small capitals       |
+| `Button`                              | Actions: `primary`, `secondary`, `danger`, `ghost`                |
+| `IconButton`                          | An action shown as an icon with an accessible name                |
+| `Icon`                                | Every icon; text glyphs such as `×` are not icons                 |
+| `SegmentedControl`                    | One choice out of two to four                                     |
+| `Tabs`                                | Folder tabs (`primary`), or underlined ones inside a panel (`secondary`) |
+| `TextField`, `SelectField`            | Labelled inputs over a shared `Field`                             |
+| `Switch`                              | An option that is on or off                                       |
+| `Badge`, `Chip`, `ChipButton`         | Statuses, removable values, suggestions                           |
+| `Dialog`, `ConfirmDialog`, `Toast`    | Layers above the page                                             |
+| `ErrorState`, `Skeleton`, `Spinner`   | Failure and loading                                               |

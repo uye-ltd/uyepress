@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import { IconButton } from '../icon-button';
+
 import styles from './chip.module.css';
 
 export interface ChipProps {
@@ -16,15 +18,13 @@ export function Chip({ children, removeLabel, onRemove, disabled = false }: Chip
     <span className={styles.chip}>
       <span className={styles.text}>{children}</span>
       {onRemove !== undefined && (
-        <button
-          type="button"
-          className={styles.remove}
-          aria-label={removeLabel ?? 'Remove'}
+        <IconButton
+          label={removeLabel ?? 'Remove'}
+          icon="close"
+          size="sm"
           disabled={disabled}
           onClick={onRemove}
-        >
-          ×
-        </button>
+        />
       )}
     </span>
   );
