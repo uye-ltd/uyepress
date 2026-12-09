@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -108,5 +108,162 @@ describe('TechPartForm', () => {
 
     expect(screen.getByRole('textbox', { name: 'Artist' })).toBeDisabled();
     expect(screen.getByRole('group', { name: 'Tech part' })).toBeDisabled();
+  });
+
+  describe('extra sources', () => {
+    const withExtra = makeTech({
+      extra_links: [{ name: 'Discogs', url: 'https://discogs.test/1', enabled: true }],
+    });
+
+    function ExtraHarness({
+      initial,
+      onChange,
+    }: {
+      readonly initial: TechPart;
+      readonly onChange: (tech: TechPart) => void;
+    }): ReactNode {
+      const [tech, setTech] = useState(initial);
+      return (
+        <TechPartForm
+          tech={tech}
+          techAuto={null}
+          suggestions={[]}
+          onChange={(next) => {
+            setTech(next);
+            onChange(next);
+          }}
+        />
+      );
+    }
+
+    it('adds a source from the inline form with focus and Enter', async () => {
+      const onChange = vi.fn();
+      render(<ExtraHarness initial={makeTech()} onChange={onChange} />);
+      const trigger = screen.getByRole('button', { name: 'Add source' });
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      await userEvent.click(trigger);
+
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      const form = screen.getByRole('group', { name: 'New source' });
+      expect(within(form).getByRole('textbox', { name: 'Name' })).toHaveFocus();
+      await userEvent.type(within(form).getByRole('textbox', { name: 'Name' }), ' Discogs ');
+      await userEvent.type(
+        within(form).getByRole('textbox', { name: 'URL' }),
+        'https://discogs.test/1{Enter}',
+      );
+
+      expect(onChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          extra_links: [{ name: 'Discogs', url: 'https://discogs.test/1', enabled: true }],
+        }),
+      );
+      expect(screen.queryByRole('group', { name: 'New source' })).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Add source' })).toHaveFocus();
+      });
+      expect(screen.getByRole('textbox', { name: 'Discogs URL' })).toHaveValue(
+        'https://discogs.test/1',
+      );
+    });
+
+    it('shows errors and adds nothing for invalid input', async () => {
+      const onChange = vi.fn();
+      render(<ExtraHarness initial={withExtra} onChange={onChange} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Add source' }));
+      const form = screen.getByRole('group', { name: 'New source' });
+
+      await userEvent.click(within(form).getByRole('button', { name: 'Add' }));
+      expect(within(form).getByText('Enter a name')).toBeInTheDocument();
+      expect(within(form).getByText('Enter a URL')).toBeInTheDocument();
+
+      await userEvent.type(within(form).getByRole('textbox', { name: 'Name' }), 'discogs');
+      await userEvent.type(within(form).getByRole('textbox', { name: 'URL' }), 'nope{Enter}');
+      expect(within(form).getByText('This name is already used')).toBeInTheDocument();
+      expect(within(form).getByText('Enter a full http:// or https:// URL')).toBeInTheDocument();
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('cancels with Escape and the Cancel button, returning focus to the trigger', async () => {
+      render(<ExtraHarness initial={makeTech()} onChange={vi.fn()} />);
+      const trigger = screen.getByRole('button', { name: 'Add source' });
+
+      await userEvent.click(trigger);
+      await userEvent.keyboard('{Escape}');
+      expect(screen.queryByRole('group', { name: 'New source' })).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(trigger).toHaveFocus();
+      });
+
+      await userEvent.click(trigger);
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('group', { name: 'New source' })).not.toBeInTheDocument();
+    });
+
+    it('never passes an invalid or blank URL on, and restores the last valid one on blur', async () => {
+      const onChange = vi.fn();
+      render(<ExtraHarness initial={withExtra} onChange={onChange} />);
+      const input = screen.getByRole('textbox', { name: 'Discogs URL' });
+
+      await userEvent.clear(input);
+      expect(input).toHaveValue('');
+      expect(input).toBeInvalid();
+      expect(screen.getByText('Enter a URL')).toBeInTheDocument();
+      await userEvent.type(input, 'htt');
+      expect(input).toHaveValue('htt');
+      expect(onChange).not.toHaveBeenCalled();
+
+      await userEvent.tab();
+      expect(input).toHaveValue('https://discogs.test/1');
+
+      await userEvent.clear(input);
+      await userEvent.type(input, 'https://new.test');
+      expect(onChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          extra_links: [{ name: 'Discogs', url: 'https://new.test', enabled: true }],
+        }),
+      );
+      for (const [tech] of onChange.mock.calls as [TechPart][]) {
+        expect(tech.extra_links?.every((link) => link.url.startsWith('http'))).toBe(true);
+      }
+    });
+
+    it('toggles and removes a source', async () => {
+      const onChange = vi.fn();
+      render(<ExtraHarness initial={withExtra} onChange={onChange} />);
+
+      await userEvent.click(screen.getByRole('switch', { name: 'Show Discogs link' }));
+      expect(onChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          extra_links: [{ name: 'Discogs', url: 'https://discogs.test/1', enabled: false }],
+        }),
+      );
+
+      await userEvent.click(screen.getByRole('button', { name: 'Remove Discogs' }));
+      expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ extra_links: [] }));
+      expect(screen.queryByRole('textbox', { name: 'Discogs URL' })).not.toBeInTheDocument();
+    });
+
+    it('disables adding at ten sources and says why', () => {
+      const full = makeTech({
+        extra_links: Array.from({ length: 10 }, (_, index) => ({
+          name: `Source ${String(index)}`,
+          url: 'https://a.test',
+          enabled: true,
+        })),
+      });
+      render(<ExtraHarness initial={full} onChange={vi.fn()} />);
+
+      const trigger = screen.getByRole('button', { name: 'Add source' });
+      expect(trigger).toBeDisabled();
+      expect(trigger).toHaveAccessibleDescription('Up to 10 extra sources');
+    });
+
+    it('treats a tech part without extra sources as empty', () => {
+      const bare: TechPart = { ...makeTech(), extra_links: undefined };
+      render(<ExtraHarness initial={bare} onChange={vi.fn()} />);
+
+      expect(screen.getByRole('button', { name: 'Add source' })).toBeEnabled();
+    });
   });
 });

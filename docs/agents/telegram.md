@@ -27,7 +27,7 @@ The client's TipTap editor and the server share this ProseMirror JSON shape; `se
 - Tech part, after the body, each section separated by `\n\n` and skipped with its separator when empty:
   1. `Artist`, `Album, Year` (`, Year` omitted without a year), `(Label)` (omitted without a label), joined by `\n` under one `code` entity;
   2. hashtags `#a #b`;
-  3. enabled link slots with a URL, labeled `apple // spotify // yandex // youtube // bandcamp`, each label a `text_link`.
+  3. enabled link slots with a URL, labeled `apple // spotify // yandex // youtube // bandcamp`, each label a `text_link`. The author's enabled extra sources (`extra_links`: name and URL) follow the fixed ones with the same separator (`apple // bandcamp // <name>`), each name a `text_link`; extras alone make the section.
 - Surrounding whitespace of the whole text is stripped and entities are clipped to it.
 - Length and entity offsets count UTF-16 code units, as the Bot API does: `len(text.encode("utf-16-le")) // 2` (an emoji outside the BMP counts 2).
 - A post may consist entirely of the tech part. The `empty_body` problem applies when the full rendered text is empty.

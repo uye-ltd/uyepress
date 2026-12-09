@@ -179,14 +179,17 @@ function appendTech(builder: TextBuilder, tech: TechPart): void {
     appendSeparator(builder);
     builder.append(tags.map((tag) => `#${tag}`).join(' '));
   }
-  const links = tech.links.filter((slot) => slot.enabled !== false && Boolean(slot.url));
+  const links = [
+    ...tech.links.map((slot) => ({ name: slot.service, url: slot.url, enabled: slot.enabled })),
+    ...(tech.extra_links ?? []),
+  ].filter((link) => link.enabled !== false && Boolean(link.url));
   if (links.length > 0) {
     appendSeparator(builder);
-    links.forEach((slot, index) => {
+    links.forEach((link, index) => {
       if (index > 0) {
         builder.append(' // ');
       }
-      builder.append(slot.service, [`text_link ${slot.url ?? ''}`]);
+      builder.append(link.name, [`text_link ${link.url ?? ''}`]);
     });
     builder.closeAll();
   }

@@ -60,6 +60,16 @@
   background-color: var(--color-hover);
 }
 
+.button[data-variant='dashed'] {
+  border: var(--border-dashed);
+  background-color: transparent;
+  color: var(--color-text);
+}
+
+.button[data-variant='dashed']:hover {
+  background-color: var(--color-hover);
+}
+
 .button[data-variant='spine'] {
   border: var(--border-spine);
   background-color: transparent;

@@ -14,7 +14,7 @@ from app.services.lookup import StoredDossier, TagSuggestion
 from app.services.publications import Channel, Publication, PublicationKind
 from app.services.render import PostMode
 from app.services.reviews import LookupStatus, Review, ReviewStatus, ReviewSummary
-from app.services.techpart import LINK_SERVICES, LinkService, LinkSlot, TechPart
+from app.services.techpart import LINK_SERVICES, ExtraLink, LinkService, LinkSlot, TechPart
 
 if TYPE_CHECKING:
     from app.services.covers import CoverRepository
@@ -41,6 +41,17 @@ def _links(value: object) -> tuple[LinkSlot, ...]:
     return tuple(stored.get(service, LinkSlot(service)) for service in LINK_SERVICES)
 
 
+def _extra_links(value: object) -> tuple[ExtraLink, ...]:
+    links: list[ExtraLink] = []
+    for item in value if isinstance(value, list) else []:
+        if not isinstance(item, dict):
+            continue
+        name, url = _text(item.get("name")), _text(item.get("url"))
+        if name and url:
+            links.append(ExtraLink(name, url, item.get("enabled") is not False))
+    return tuple(links)
+
+
 def tech_from_json(data: Mapping[str, object]) -> TechPart:
     """Read a stored tech part, filling absent fields and link slots with defaults."""
     year = data.get("year")
@@ -52,6 +63,7 @@ def tech_from_json(data: Mapping[str, object]) -> TechPart:
         label=_text(data.get("label")),
         tags=tuple(tag for tag in tags if isinstance(tag, str)) if isinstance(tags, list) else (),
         links=_links(data.get("links")),
+        extra_links=_extra_links(data.get("extra_links")),
     )
 
 
@@ -66,6 +78,10 @@ def tech_to_json(tech: TechPart) -> dict[str, object]:
         "links": [
             {"service": slot.service, "url": slot.url, "enabled": slot.enabled}
             for slot in tech.links
+        ],
+        "extra_links": [
+            {"name": link.name, "url": link.url, "enabled": link.enabled}
+            for link in tech.extra_links
         ],
     }
 

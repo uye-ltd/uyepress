@@ -182,13 +182,16 @@ def append_tech(builder: TextBuilder, tech: TechPart) -> None:
         append_separator(builder)
         builder.append(" ".join(f"#{tag}" for tag in tech.tags))
 
-    links = [slot for slot in tech.links if slot.enabled and slot.url]
+    links: list[tuple[str, str]] = [
+        (slot.service, slot.url) for slot in tech.links if slot.enabled and slot.url
+    ]
+    links += [(link.name, link.url) for link in tech.extra_links if link.enabled and link.url]
     if links:
         append_separator(builder)
-        for index, slot in enumerate(links):
+        for index, (name, url) in enumerate(links):
             if index:
                 builder.append(LINK_SEPARATOR)
-            builder.append(slot.service, [("text_link", slot.url)])
+            builder.append(name, [("text_link", url)])
         builder.close_all()
 
 

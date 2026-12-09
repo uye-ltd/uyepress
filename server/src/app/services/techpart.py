@@ -1,7 +1,9 @@
 import re
+import unicodedata
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, fields, replace
 from typing import Final, Literal, final
+from urllib.parse import urlsplit
 
 from app.services.errors import InvalidInputError
 from app.services.lookup import LinkCandidate, LookupResult, TagCandidate, TagSuggestion
@@ -33,6 +35,10 @@ TAG_KINDS: Final[Mapping[str, int]] = {"genre": 0, "secondary_genre": 1, "style"
 DEFAULT_TAG_COUNT: Final[int] = 4
 ALBUM_TARGET: Final[str] = "album"
 
+MAX_EXTRA_LINKS: Final[int] = 10
+MAX_EXTRA_NAME: Final[int] = 40
+MAX_URL: Final[int] = 2048
+
 YEAR: Final[re.Pattern[str]] = re.compile(r"^(\d{4})")
 SEPARATORS: Final[re.Pattern[str]] = re.compile(r"[\s\-]+")
 UNDERSCORES: Final[re.Pattern[str]] = re.compile(r"_+")
@@ -50,6 +56,16 @@ class LinkSlot:
 
 @final
 @dataclass(frozen=True, slots=True)
+class ExtraLink:
+    """A source the author added besides the fixed services."""
+
+    name: str
+    url: str
+    enabled: bool = True
+
+
+@final
+@dataclass(frozen=True, slots=True)
 class TechPart:
     """The reference block of a post: artist, album, year, label, hashtags and links."""
 
@@ -59,6 +75,7 @@ class TechPart:
     label: str | None = None
     tags: tuple[str, ...] = ()
     links: tuple[LinkSlot, ...] = tuple(LinkSlot(service) for service in LINK_SERVICES)
+    extra_links: tuple[ExtraLink, ...] = ()
 
 
 def initial_tech(artist: str, album: str) -> TechPart:
@@ -131,7 +148,7 @@ def merge_tech(current: TechPart, previous_auto: TechPart, new_auto: TechPart) -
     """Take new dossier values for every field, or link slot, the author has not edited."""
     changes: dict[str, object] = {}
     for item in fields(TechPart):
-        if item.name == "links":
+        if item.name in {"links", "extra_links"}:  # extras are the author's alone
             continue
         if getattr(current, item.name) == getattr(previous_auto, item.name):
             changes[item.name] = getattr(new_auto, item.name)
@@ -145,6 +162,44 @@ def merge_tech(current: TechPart, previous_auto: TechPart, new_auto: TechPart) -
 def reset_field(current: TechPart, auto: TechPart, field: TechField) -> TechPart:
     """Restore one field to its dossier value."""
     return replace(current, **{field: getattr(auto, field)})
+
+
+def _is_web_url(url: str) -> bool:
+    try:
+        parts = urlsplit(url)
+    except ValueError:  # a malformed IPv6 host
+        return False
+    return parts.scheme in {"http", "https"} and bool(parts.hostname)
+
+
+def _normalize_extra(link: ExtraLink) -> ExtraLink:
+    name = link.name.strip()
+    if not 1 <= len(name) <= MAX_EXTRA_NAME:
+        raise InvalidInputError(f"Source name must be 1-{MAX_EXTRA_NAME} characters")
+    if any(unicodedata.category(char) == "Cc" for char in name):
+        raise InvalidInputError("Source name must not contain control characters")
+    if "//" in name:
+        raise InvalidInputError("Source name must not contain //")
+    url = link.url.strip()
+    if len(url) > MAX_URL or not _is_web_url(url):
+        raise InvalidInputError(
+            f"Source URL for {name} must be an http(s) URL of up to {MAX_URL} characters"
+        )
+    return ExtraLink(name, url, link.enabled)
+
+
+def normalize_extra_links(links: Iterable[ExtraLink]) -> tuple[ExtraLink, ...]:
+    """Validate the author's extra sources: count, names, uniqueness, and URLs."""
+    result = tuple(_normalize_extra(link) for link in links)
+    if len(result) > MAX_EXTRA_LINKS:
+        raise InvalidInputError(f"At most {MAX_EXTRA_LINKS} extra sources are allowed")
+    seen = {str(service) for service in LINK_SERVICES}
+    for link in result:
+        key = link.name.casefold()
+        if key in seen:
+            raise InvalidInputError(f"Source name {link.name} is already used")
+        seen.add(key)
+    return result
 
 
 def normalize_tech(tech: TechPart) -> TechPart:
@@ -165,4 +220,5 @@ def normalize_tech(tech: TechPart) -> TechPart:
         label=label,
         tags=tuple(tags),
         links=links,
+        extra_links=normalize_extra_links(tech.extra_links),
     )

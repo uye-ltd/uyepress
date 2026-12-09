@@ -17,7 +17,7 @@ from app.services.covers import Cover
 from app.services.lookup import StoredDossier, TagSuggestion
 from app.services.publications import Channel, Publication
 from app.services.reviews import Review
-from app.services.techpart import LINK_SERVICES, LinkSlot, TechPart, initial_tech
+from app.services.techpart import LINK_SERVICES, ExtraLink, LinkSlot, TechPart, initial_tech
 from tests.fakes import START
 
 
@@ -354,3 +354,24 @@ async def test_due_claim_and_interrupted(database: Database) -> None:
 
     async with unit(database) as uow:
         assert await uow.publications.interrupted() == []
+
+
+def test_extra_links_json_round_trip_and_tolerance() -> None:
+    tech = TechPart(
+        artist="A", title="B", extra_links=(ExtraLink("X", "https://x", enabled=False),)
+    )
+
+    assert tech_from_json(tech_to_json(tech)) == tech
+    assert tech_from_json({"artist": "A"}).extra_links == ()
+    assert tech_from_json({"extra_links": "junk"}).extra_links == ()
+    assert tech_from_json(
+        {
+            "extra_links": [
+                {"name": "ok", "url": "https://ok"},
+                {"name": "no url"},
+                {"url": "https://nameless"},
+                {"name": 3, "url": "https://x"},
+                "junk",
+            ],
+        },
+    ).extra_links == (ExtraLink("ok", "https://ok"),)

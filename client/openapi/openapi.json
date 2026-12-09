@@ -925,6 +925,32 @@
         "title": "ExternalId",
         "type": "object"
       },
+      "ExtraLink": {
+        "description": "A source the author added; it follows the fixed links in the post.",
+        "properties": {
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 4096,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "url"
+        ],
+        "title": "ExtraLink",
+        "type": "object"
+      },
       "IdKind": {
         "description": "Namespace of an external identifier.",
         "enum": [
@@ -2574,6 +2600,15 @@
             "maxLength": 300,
             "title": "Artist",
             "type": "string"
+          },
+          "extra_links": {
+            "description": "Author-added sources after the fixed links; omitted means none (as tags)",
+            "items": {
+              "$ref": "#/components/schemas/ExtraLink"
+            },
+            "maxItems": 50,
+            "title": "Extra Links",
+            "type": "array"
           },
           "label": {
             "anyOf": [

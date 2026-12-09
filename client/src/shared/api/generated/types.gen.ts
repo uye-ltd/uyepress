@@ -527,6 +527,26 @@ export type ExternalId = {
 };
 
 /**
+ * ExtraLink
+ *
+ * A source the author added; it follows the fixed links in the post.
+ */
+export type ExtraLink = {
+  /**
+   * Enabled
+   */
+  enabled?: boolean;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Url
+   */
+  url: string;
+};
+
+/**
  * IdKind
  *
  * Namespace of an external identifier.
@@ -1433,6 +1453,12 @@ export type TechPart = {
    * Artist
    */
   artist: string;
+  /**
+   * Extra Links
+   *
+   * Author-added sources after the fixed links; omitted means none (as tags)
+   */
+  extra_links?: Array<ExtraLink>;
   /**
    * Label
    */

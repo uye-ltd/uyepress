@@ -68,6 +68,7 @@ function emptyTech(artist: string, title: string): TechPart {
     label: null,
     tags: [],
     links: SERVICES.map((service) => ({ service, url: null, enabled: true })),
+    extra_links: [],
   };
 }
 
@@ -106,13 +107,23 @@ function techFrom(dossier: Dossier, artist: string, title: string): TechPart {
       url: albumLink(dossier, service),
       enabled: true,
     })),
+    extra_links: [],
   };
 }
 
 function normalizeTech(tech: TechPart): TechPart {
   const label = tech.label?.trim() ?? '';
   const tags = (tech.tags ?? []).map(hashtag).filter((tag) => tag !== '');
-  return { ...tech, label: label === '' ? null : label, tags: [...new Set(tags)] };
+  return {
+    ...tech,
+    label: label === '' ? null : label,
+    tags: [...new Set(tags)],
+    extra_links: (tech.extra_links ?? []).map((link) => ({
+      ...link,
+      name: link.name.trim(),
+      url: link.url.trim(),
+    })),
+  };
 }
 
 /** Applies a partial update the way the server does. */

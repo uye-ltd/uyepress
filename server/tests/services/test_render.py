@@ -7,7 +7,7 @@ from app.services.body import parse_body
 from app.services.covers import Cover
 from app.services.errors import InvalidInputError
 from app.services.render import Entity, render_post, utf16_length
-from app.services.techpart import LINK_SERVICES, LinkSlot, TechPart
+from app.services.techpart import LINK_SERVICES, ExtraLink, LinkSlot, TechPart
 
 P1: Final[tuple[str, str, str, str, str]] = (
     "Угрюмое, мрачное, монотонное и протяжное инструментально электронное музло — ничего "
@@ -247,3 +247,35 @@ def test_unknown_nodes_and_marks_are_rejected(body: dict[str, object]) -> None:
 
 def test_missing_body_is_none() -> None:
     assert parse_body(None) is None
+
+
+def test_extra_links_follow_fixed_ones_with_utf16_offsets() -> None:
+    tech = TechPart(
+        artist="",
+        title="",
+        links=(LinkSlot("apple", "https://a.test"), LinkSlot("bandcamp", "https://b.test")),
+        extra_links=(
+            ExtraLink("🎵 Mix", "https://m.test"),
+            ExtraLink("Off", "https://o.test", enabled=False),
+            ExtraLink("Last", "https://l.test"),
+        ),
+    )
+
+    text, entities = render(None, tech)
+
+    assert text == "apple // bandcamp // 🎵 Mix // Last"
+    assert entities == [
+        Entity("text_link", 0, 5, "https://a.test"),
+        Entity("text_link", 9, 8, "https://b.test"),
+        Entity("text_link", 21, 6, "https://m.test"),
+        Entity("text_link", 31, 4, "https://l.test"),
+    ]
+    assert utf16_length(text) == 35
+
+
+def test_extra_links_alone_make_the_links_section() -> None:
+    tech = TechPart(
+        artist="", title="", tags=("x",), extra_links=(ExtraLink("A", "https://a.test"),)
+    )
+
+    assert render(None, tech) == ("#x\n\nA", [Entity("text_link", 4, 1, "https://a.test")])

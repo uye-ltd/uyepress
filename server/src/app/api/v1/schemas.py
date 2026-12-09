@@ -37,6 +37,18 @@ class LinkSlot(Schema):
         return techpart.LinkSlot(self.service, self.url, self.enabled)
 
 
+class ExtraLink(Schema):
+    """A source the author added; it follows the fixed links in the post."""
+
+    name: str = Field(max_length=200)
+    url: str = Field(max_length=4096)
+    enabled: bool = True
+
+    def to_service(self) -> techpart.ExtraLink:
+        """Convert to the service type."""
+        return techpart.ExtraLink(self.name, self.url, self.enabled)
+
+
 class TechPart(Schema):
     """Artist, album, year, label, hashtags, and links of a post."""
 
@@ -48,6 +60,11 @@ class TechPart(Schema):
     links: list[LinkSlot] = Field(
         description="One slot per service in the order apple, spotify, yandex, youtube, bandcamp",
     )
+    extra_links: list[ExtraLink] = Field(
+        default_factory=list,
+        max_length=50,
+        description="Author-added sources after the fixed links; omitted means none (as tags)",
+    )
 
     def to_service(self) -> techpart.TechPart:
         """Convert to the service type."""
@@ -58,6 +75,7 @@ class TechPart(Schema):
             label=self.label,
             tags=tuple(self.tags),
             links=tuple(slot.to_service() for slot in self.links),
+            extra_links=tuple(link.to_service() for link in self.extra_links),
         )
 
 

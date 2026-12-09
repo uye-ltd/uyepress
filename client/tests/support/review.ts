@@ -26,6 +26,7 @@ export function makeTech(overrides: Partial<TechPart> = {}): TechPart {
     label: null,
     tags: [],
     links: LINK_SERVICES.map((service) => ({ service, url: null, enabled: true })),
+    extra_links: [],
     ...overrides,
   };
 }

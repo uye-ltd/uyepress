@@ -20,6 +20,7 @@ export { ReviewRepositoryProvider, useReviewRepository } from './model/repositor
 export {
   type BodyMark,
   type BodyNode,
+  type ExtraLink,
   isLookupActive,
   LINK_SERVICES,
   type LinkService,

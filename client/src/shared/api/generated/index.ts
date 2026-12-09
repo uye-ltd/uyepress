@@ -100,6 +100,7 @@ export type {
   EntityKind,
   ErrorKind,
   ExternalId,
+  ExtraLink,
   HealthLiveData,
   HealthLiveResponse,
   HealthLiveResponses,

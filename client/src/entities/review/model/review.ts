@@ -1,4 +1,5 @@
 import type {
+  ExtraLink,
   LinkService,
   LinkSlot,
   LookupStatus,
@@ -11,7 +12,16 @@ import type {
   TechPart,
 } from '@/shared/api';
 
-export type { LinkService, LinkSlot, LookupStatus, PostMode, ReviewStatus, TechField, TechPart };
+export type {
+  ExtraLink,
+  LinkService,
+  LinkSlot,
+  LookupStatus,
+  PostMode,
+  ReviewStatus,
+  TechField,
+  TechPart,
+};
 
 /** ProseMirror document of a review body: paragraphs and quotes with Telegram marks. */
 export interface ReviewBody {

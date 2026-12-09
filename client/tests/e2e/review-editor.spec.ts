@@ -52,3 +52,23 @@ test('has no detectable accessibility violations on a review', async ({ page }) 
 
   expect(results.violations).toEqual([]);
 });
+
+test('adds a custom source and shows it in the post preview', async ({ page }) => {
+  await page.goto('/');
+  await page
+    .getByRole('list', { name: 'Review list' })
+    .getByRole('link', { name: /Daniel Crommie/ })
+    .click();
+  await page.getByRole('button', { name: 'Add source' }).click();
+  const form = page.getByRole('group', { name: 'New source' });
+  await expect(form.getByRole('textbox', { name: 'Name' })).toBeFocused();
+  await form.getByRole('textbox', { name: 'Name' }).fill('Discogs');
+  await form.getByRole('textbox', { name: 'URL' }).fill('https://www.discogs.com/release/1');
+  await form.getByRole('button', { name: 'Add', exact: true }).click();
+
+  await expect(page.getByRole('button', { name: 'Add source' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Remove Discogs' })).toBeVisible();
+  const preview = page.getByRole('region', { name: 'Post preview' });
+  await expect(preview.getByText('Discogs')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+});

@@ -7,7 +7,7 @@ Read alongside the layer guides when changing reviews, reference lookups, the te
 | Module | Holds |
 | --- | --- |
 | `src/app/services/reviews.py` | `Review`, `ReviewSummary`, `ReviewChanges` (`UNSET` marks omitted fields), the `ReviewRepository`, `ReviewUnitOfWork`, `JobQueue`, and `Clock` ports, and `ReviewService` with every use case |
-| `src/app/services/techpart.py` | `TechPart`, `LinkSlot`, and the pure rules below |
+| `src/app/services/techpart.py` | `TechPart`, `LinkSlot`, `ExtraLink`, and the pure rules below |
 | `src/app/services/lookup.py` | `LookupResult` with its candidates, `TagSuggestion`, `StoredDossier`, and the `ReferenceLookup` and `DossierRepository` ports |
 | `src/app/services/covers.py` | `Cover`, `StoredImage`, `InvalidImageError`, and the `CoverRepository`, `CoverStore`, and `CoverDownloader` ports |
 | `src/app/infra/repositories.py` | SQLite repositories and `SqlReviewUnitOfWork` |
@@ -31,6 +31,7 @@ Read alongside the layer guides when changing reviews, reference lookups, the te
 - Tags: deadwax tags of kind `genre`, `secondary_genre`, or `style` (tags with a `context_url` describe an episode, not the album, and are dropped in infra). Rank by weight (none counts as 0), then distinct sources, then kind in that order, then name; keep the first tag per hashtag. The top 4 are selected; all ranked tags are stored as suggestions.
 - Hashtag normalization: lowercase, runs of whitespace and hyphens become `_`, characters other than letters, digits, and `_` are dropped, repeated `_` collapse, and edge `_` are stripped (`Dungeon Synth` → `dungeon_synth`, `Drum & Bass` → `drum_bass`). Empty results are dropped.
 - Links: always five slots in the order `apple, spotify, yandex, youtube, bandcamp`. Only `target="album"` links fill a slot; the slot's deadwax services in preference order are `apple_music`, `itunes_store`; `spotify`; `yandex`, `yandex_music`; `youtube_music`, `youtube`; `bandcamp`; ties go to the link with more sources. Slots start `enabled`; an empty slot stays empty and rendering skips it.
+- Extra sources: `TechPart.extra_links` holds author-added `ExtraLink(name, url, enabled)` entries rendered after the fixed links. They are stored in the tech JSON (no migration; a missing key reads as none), never created by the dossier, and left alone by merge and by `reset_tech_field` (`links` resets only the five slots). `PATCH` validates them (422): name trimmed, 1-40 characters, no control characters, no `//`; URL trimmed, http/https with a host, at most 2048 characters; at most 10; names unique case-insensitively, also against the fixed service names. The wire field defaults to `[]`, so a `PATCH` tech part that omits it clears the extras, as an omitted `tags` or `label` does.
 - Merge on every completed lookup: each scalar field, the tag list, and each link slot takes the new dossier value only if the current value equals the previous dossier value (`tech_auto`, or the query-derived tech part before the first lookup). Anything the author changed is kept.
 - `reset_tech_field` copies one field (`links` resets all slots) from `tech_auto`; 409 before any lookup.
 - `PATCH` normalizes an edited tech part: trimmed text, tags as hashtags without duplicates, links reordered to the slot order; links that do not name each service exactly once answer 422.

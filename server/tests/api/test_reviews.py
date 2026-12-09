@@ -170,6 +170,37 @@ def test_patch_updates_sent_fields(client: TestClient) -> None:
     assert cleared["tech"] == review["tech"]
 
 
+def test_extra_links_round_trip_and_default_to_empty(client: TestClient) -> None:
+    review_id = create(client)
+    settle(client)
+    tech = client.get(f"/api/v1/reviews/{review_id}").json()["tech"]
+    assert tech["extra_links"] == []
+
+    tech["extra_links"] = [{"name": " Discogs ", "url": "https://discogs.test/1"}]
+    saved = client.patch(f"/api/v1/reviews/{review_id}", json={"tech": tech}).json()["tech"]
+
+    assert saved["extra_links"] == [
+        {"name": "Discogs", "url": "https://discogs.test/1", "enabled": True},
+    ]
+
+    del tech["extra_links"]  # omitted behaves like omitted tags: the list is cleared
+    cleared = client.patch(f"/api/v1/reviews/{review_id}", json={"tech": tech}).json()["tech"]
+
+    assert cleared["extra_links"] == []
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [{"name": "a//b", "url": "https://a.test"}, {"name": "a", "url": "javascript:x"}],
+)
+def test_patch_rejects_invalid_extra_links(client: TestClient, extra: dict[str, str]) -> None:
+    review_id = create(client)
+    tech = client.get(f"/api/v1/reviews/{review_id}").json()["tech"]
+    tech["extra_links"] = [extra]
+
+    assert_problem(client.patch(f"/api/v1/reviews/{review_id}", json={"tech": tech}), 422)
+
+
 @pytest.mark.parametrize(
     "payload",
     [

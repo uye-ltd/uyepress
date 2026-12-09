@@ -6,6 +6,7 @@ from app.services.errors import InvalidInputError
 from app.services.lookup import LinkCandidate, TagCandidate
 from app.services.techpart import (
     LINK_SERVICES,
+    ExtraLink,
     LinkSlot,
     TechPart,
     derive_tech,
@@ -217,3 +218,61 @@ def test_normalize_tech_cleans_author_input() -> None:
 def test_normalize_tech_requires_each_slot_once(links: tuple[LinkSlot, ...]) -> None:
     with pytest.raises(InvalidInputError, match="one slot"):
         normalize_tech(TechPart(artist="a", title="b", links=links))
+
+
+def test_merge_and_reset_leave_extra_links_alone() -> None:
+    previous = derive_tech(lookup_result(), "a", "b")
+    extras = (ExtraLink("Discogs", "https://discogs.test/1"),)
+    current = replace(previous, extra_links=extras, label="Mine")
+
+    merged = merge_tech(current, previous, replace(previous, year=2020))
+
+    assert merged.extra_links == extras
+    assert merged.year == 2020
+    assert reset_field(current, previous, "links").extra_links == extras
+
+
+def test_normalize_extra_links_cleans_and_keeps_order() -> None:
+    tech = TechPart(
+        artist="A",
+        title="B",
+        extra_links=(
+            ExtraLink("  Discogs ", " https://discogs.test/x ", enabled=False),
+            ExtraLink("Музыка 🎵", "http://m.test"),
+        ),
+    )
+
+    assert normalize_tech(tech).extra_links == (
+        ExtraLink("Discogs", "https://discogs.test/x", enabled=False),
+        ExtraLink("Музыка 🎵", "http://m.test"),
+    )
+
+
+@pytest.mark.parametrize(
+    "extras",
+    [
+        (ExtraLink("  ", "https://a.test"),),
+        (ExtraLink("x" * 41, "https://a.test"),),
+        (ExtraLink("a\nb", "https://a.test"),),
+        (ExtraLink("a\tb", "https://a.test"),),
+        (ExtraLink("a // b", "https://a.test"),),
+        (ExtraLink("A", ""),),
+        (ExtraLink("A", "ftp://a.test"),),
+        (ExtraLink("A", "http://["),),
+        (ExtraLink("A", "https://"),),
+        (ExtraLink("A", "not a url"),),
+        (ExtraLink("A", "https://a.test/" + "x" * 2048),),
+        (ExtraLink("A", "https://a.test"), ExtraLink(" a ", "https://b.test")),
+        (ExtraLink("Spotify", "https://a.test"),),
+        tuple(ExtraLink(f"n{i}", "https://a.test") for i in range(11)),
+    ],
+)
+def test_normalize_extra_links_rejects_invalid(extras: tuple[ExtraLink, ...]) -> None:
+    with pytest.raises(InvalidInputError):
+        normalize_tech(TechPart(artist="A", title="B", extra_links=extras))
+
+
+def test_normalize_extra_links_allows_ten() -> None:
+    extras = tuple(ExtraLink(f"n{i}", "https://a.test") for i in range(10))
+
+    assert normalize_tech(TechPart(artist="A", title="B", extra_links=extras)).extra_links == extras

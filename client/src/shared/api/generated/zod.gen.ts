@@ -127,6 +127,17 @@ export const zErrorKind = z.enum([
 ]);
 
 /**
+ * ExtraLink
+ *
+ * A source the author added; it follows the fixed links in the post.
+ */
+export const zExtraLink = z.object({
+  enabled: z.boolean().optional().default(true),
+  name: z.string().max(200),
+  url: z.string().max(4096),
+});
+
+/**
  * IdKind
  *
  * Namespace of an external identifier.
@@ -642,6 +653,7 @@ export const zResetTechField = z.object({
  */
 export const zTechPart = z.object({
   artist: z.string().max(300),
+  extra_links: z.array(zExtraLink).max(50).optional(),
   label: z.string().max(300).nullish(),
   links: z.array(zLinkSlot),
   tags: z.array(z.string()).max(30).optional(),
