@@ -3,6 +3,14 @@
   gap: var(--space-2);
 }
 
+.toolbarRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
 .editor {
   border: var(--border);
   border-radius: var(--radius);
@@ -17,7 +25,8 @@
   min-height: 14rem;
   padding: var(--space-3) var(--space-4);
   outline: none;
-  line-height: var(--line-height);
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-text);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -54,24 +63,4 @@
 
 .spoiler:hover {
   filter: none;
-}
-
-.icon {
-  font-size: var(--font-size-sm);
-}
-
-.icon[data-mark='bold'] {
-  font-weight: var(--weight-strong);
-}
-
-.icon[data-mark='italic'] {
-  font-style: italic;
-}
-
-.icon[data-mark='underline'] {
-  text-decoration: underline;
-}
-
-.icon[data-mark='strike'] {
-  text-decoration: line-through;
 }

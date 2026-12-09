@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PublishError } from '@/entities/review';
+import type { RenderedPost } from '@/entities/review';
+import { blockedReason } from '@/features/publish-review/model/blocked-reason';
 import { pickChannels, rememberChannel } from '@/features/publish-review/model/last-channel';
 import { describePublishError } from '@/features/publish-review/model/publish-error';
 import {
@@ -9,6 +11,15 @@ import {
   toLocalInputValue,
 } from '@/features/publish-review/model/schedule-time';
 import { createFakeChannelRepository } from '@tests/support/channel';
+
+const post: RenderedPost = {
+  text: 'Dark ambient',
+  entities: [],
+  length: 12,
+  limit: 1024,
+  mode: 'caption',
+  problems: [],
+};
 
 describe('publishing preferences', () => {
   afterEach(() => {
@@ -100,5 +111,15 @@ describe('publishing errors', () => {
     [new PublishError('other', 'Unexpected'), 'Unexpected'],
   ])('describes %s', (error, description) => {
     expect(describePublishError(error, 'send').description).toContain(description);
+  });
+});
+
+describe('blockedReason', () => {
+  it('waits for the preview, lists problems, and clears when there are none', () => {
+    expect(blockedReason(undefined)).toBe('Waiting for the post preview.');
+    expect(blockedReason({ ...post, problems: [] })).toBeUndefined();
+    expect(
+      blockedReason({ ...post, problems: [{ code: 'no_cover', message: 'No cover' }] }),
+    ).toMatch(/^Fix first: /);
   });
 });

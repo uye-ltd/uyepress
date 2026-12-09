@@ -25,6 +25,8 @@ export interface TextFieldProps {
   readonly hideLabel?: boolean;
   /** Controls rendered next to the label, such as a reset button. */
   readonly labelAction?: ReactNode;
+  /** Dashed outline and a shorter control, for a field that adds an item to a row. */
+  readonly compact?: boolean;
 }
 
 /** Labelled single-line text input with description and validation message. */
@@ -44,6 +46,7 @@ export function TextField({
   disabled = false,
   hideLabel = false,
   labelAction,
+  compact,
 }: TextFieldProps): ReactNode {
   return (
     <Field
@@ -66,6 +69,7 @@ export function TextField({
         }}
         onBlur={onBlur}
         onKeyDown={onKeyDown}
+        data-compact={compact}
         className={styles.control}
       />
     </Field>

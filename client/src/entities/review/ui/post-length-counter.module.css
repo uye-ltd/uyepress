@@ -14,3 +14,15 @@
   color: var(--color-danger);
   font-weight: var(--weight-strong);
 }
+
+.counter[data-on-spine] {
+  color: var(--color-spine-text);
+}
+
+.counter[data-on-spine][data-state='near'] {
+  color: var(--color-spine-warning);
+}
+
+.counter[data-on-spine][data-state='over'] {
+  color: var(--color-spine-danger);
+}

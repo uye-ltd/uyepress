@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { Button } from '../button';
+import type { ButtonProps } from '../button';
 
 import styles from './confirm-dialog.module.css';
 
@@ -10,6 +11,8 @@ export interface ConfirmDialogProps {
   /** Content of the button that opens the dialog. */
   readonly trigger: ReactNode;
   readonly triggerLabel?: string;
+  /** Look of the trigger button. */
+  readonly triggerVariant?: ButtonProps['variant'];
   /** Accessible description of the trigger, such as the item it acts on. */
   readonly triggerDescription?: string;
   readonly title: string;
@@ -24,6 +27,7 @@ export interface ConfirmDialogProps {
 export function ConfirmDialog({
   trigger,
   triggerLabel,
+  triggerVariant = 'secondary',
   triggerDescription,
   title,
   description,
@@ -50,7 +54,7 @@ export function ConfirmDialog({
   return (
     <AlertDialog.Root open={open} onOpenChange={setOpen}>
       <AlertDialog.Trigger
-        render={<Button variant="secondary" />}
+        render={<Button variant={triggerVariant} />}
         {...(triggerLabel === undefined ? {} : { 'aria-label': triggerLabel })}
         {...(triggerDescription === undefined ? {} : { 'aria-describedby': descriptionId })}
       >

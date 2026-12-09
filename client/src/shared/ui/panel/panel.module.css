@@ -3,7 +3,7 @@
   align-content: start;
   gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-4);
+  padding: var(--space-2);
   border: var(--border);
   border-radius: var(--radius);
   background-color: var(--color-surface);

@@ -20,7 +20,7 @@ The look of the client: a dense record catalogue made of sleeves, labels and ind
 | Ink and lines     | `--color-text`, `--color-text-muted`, `--color-border` | Text and outlines                                            |
 | Action            | `--color-primary` and its `-hover`, `-contrast`     | The main button, the selected segment, tab or card, links       |
 | Highlight         | `--color-highlight`, `-contrast`                    | Marks that must be noticed: status, chosen cover, disagreement  |
-| Spine             | `--color-spine`, `-text`, `-muted`                  | Black blocks: the review header and the cover viewer            |
+| Spine             | `--color-spine`, `-text`, `-muted`, `-hover`, `-warning`, `-danger` | Black blocks: the review header and the cover viewer. Text on them uses the `-text`, `-warning` and `-danger` colors, never the themed status colors |
 | Status            | `--color-danger`, `-success`, `-warning`, `-info`   | Outcomes, always with text or an icon                           |
 | Telegram          | `--tg-*`                                            | The post preview only                                           |
 
@@ -49,6 +49,7 @@ The look of the client: a dense record catalogue made of sleeves, labels and ind
 - Panels are separated by `--space-2` of ground and have `--space-2` padding.
 - Controls in one row share a height: `--control-height`, `--control-height-sm` for chips, `--control-height-lg` in the cover viewer.
 - Toolbars align to the edges of their panel: tools on the left, modes on the right, free space between.
+- The editor column has no surface of its own: the header (black), publishing row, covers, post, and tech part are separate panels on the ground, `--space-2` apart.
 
 ## States
 
@@ -67,13 +68,15 @@ Components of `client/src/shared/ui` that carry the style. Use them instead of d
 | Component                             | Use                                                               |
 | ------------------------------------- | ----------------------------------------------------------------- |
 | `Panel`                               | An outlined surface; an optional title is in small capitals       |
-| `Button`                              | Actions: `primary`, `strong` (ink fill: text colour as fill, surface as text; for a frequent action that must not compete with the primary button), `secondary`, `danger`, `ghost`                |
+| `Button`                              | Actions: `primary`, `strong` (ink fill: text colour as fill, surface as text; for a frequent action that must not compete with the primary button), `secondary`, `danger`, `ghost`, `spine` (outlined in spine text on a black block)                |
 | `IconButton`                          | An action shown as an icon with an accessible name                |
 | `Icon`                                | Every icon; text glyphs such as `×` are not icons                 |
 | `SegmentedControl`                    | One choice out of two to four                                     |
 | `Tabs`                                | Folder tabs (`primary`), or underlined ones inside a panel (`secondary`) |
-| `TextField`, `SelectField`            | Labelled inputs over a shared `Field`                             |
+| `TextField`, `SelectField`            | Labelled inputs over a shared `Field`; `compact` is the dashed, shorter input that adds an item to a row |
 | `Switch`                              | An option that is on or off                                       |
-| `Badge`, `Chip`, `ChipButton`         | Statuses, removable values, suggestions                           |
+| `Badge`, `Chip`, `ChipButton`         | Statuses (`highlight` tone: yellow, for the review header), removable values, suggestions |
+| `CellGrid`, `Cell`                    | A ruled grid of cells that share single outlines: `quad` is four cells (two, then one when narrow), `fit` packs cells of 12rem or more |
+| `SectionLabel`                        | Small uppercase caption of a row or group of fields               |
 | `Dialog`, `ConfirmDialog`, `Toast`    | Layers above the page                                             |
 | `ErrorState`, `Skeleton`, `Spinner`   | Failure and loading                                               |

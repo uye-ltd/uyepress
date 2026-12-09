@@ -1,6 +1,14 @@
 .root {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .chips {
@@ -12,12 +20,14 @@
   list-style: none;
 }
 
-.suggestions {
-  display: grid;
-  gap: var(--space-1);
+.add {
+  width: 12rem;
+  max-width: 100%;
 }
 
-.caption {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }

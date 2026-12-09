@@ -12,6 +12,12 @@ describe('AlbumCaption', () => {
     expect(screen.getByText('(Cold Meat)')).toBeVisible();
   });
 
+  it('keeps the lines apart in its accessible text', () => {
+    render(<AlbumCaption artist="Lustmord" album="Heresy" year={1990} label="Cold Meat" />);
+
+    expect(document.body.textContent).toBe('Lustmord Heresy, 1990 (Cold Meat)');
+  });
+
   it('drops a missing year and label', () => {
     render(<AlbumCaption artist="Lustmord" album="Heresy" year={null} label={null} />);
 

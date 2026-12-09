@@ -2,24 +2,24 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 import {
-  isLookupActive,
-  PostLengthCounter,
   ReviewNotFoundError,
   reviewQueries,
-  ReviewStatusBadge,
   useRenderedPost,
   useReviewRepository,
 } from '@/entities/review';
-import type { PostMode, Review } from '@/entities/review';
-import { SaveStatus, useReviewDraft } from '@/features/autosave-review';
-import { DeleteReviewButton } from '@/features/delete-review';
+import type { Review } from '@/entities/review';
+import { useReviewDraft } from '@/features/autosave-review';
 import { ReviewBodyEditor } from '@/features/edit-review-body';
-import { TechPartForm } from '@/features/edit-tech-part';
 import { CoverPicker } from '@/features/pick-cover';
 import { PublishControls } from '@/features/publish-review';
-import { RefreshLookupButton, useLookupSync } from '@/features/refresh-lookup';
+import { useLookupSync } from '@/features/refresh-lookup';
 import { getErrorMessage } from '@/shared/api';
-import { ErrorState, Panel, SegmentedControl, Spinner } from '@/shared/ui';
+import { ErrorState, Panel, Spinner } from '@/shared/ui';
+
+import { PostModeControl } from './post-mode-control';
+import { ReviewHeader } from './review-header';
+import { ReviewMeta } from './review-meta';
+import { TechSection } from './tech-section';
 
 import styles from './review-editor.module.css';
 
@@ -29,20 +29,7 @@ export interface ReviewEditorProps {
   readonly onDeleted: () => void;
 }
 
-const POST_MODES = [
-  {
-    value: 'caption',
-    label: 'Photo + caption',
-    description: 'Cover photo with a caption up to 1024 characters',
-  },
-  {
-    value: 'text',
-    label: 'Text',
-    description: 'Text up to 4096 characters with the cover as a link preview',
-  },
-] as const satisfies readonly { value: PostMode; label: string; description: string }[];
-
-/** Editor of one review: cover, post mode, body, and tech part, saved in the background. */
+/** Editor of one review: header, publishing, cover, post, and tech part, saved in the background. */
 export function ReviewEditor({ reviewId, onDeleted }: ReviewEditorProps): ReactNode {
   const repository = useReviewRepository();
   const review = useQuery(reviewQueries.detail(repository, reviewId));
@@ -73,7 +60,6 @@ function LoadedEditor({
 }): ReactNode {
   const repository = useReviewRepository();
   const draft = useReviewDraft(review);
-  const lookupActive = isLookupActive(review.lookup_status);
   const suggestions = useQuery({
     ...reviewQueries.tagSuggestions(repository, review.id),
     enabled: review.lookup_status === 'done',
@@ -85,29 +71,26 @@ function LoadedEditor({
     post_mode: draft.postMode,
     cover_id: review.cover_id,
   });
-  const published = review.status === 'published';
+  const titleId = `review-title-${review.id}`;
 
   return (
-    <article className={styles.root} aria-labelledby={`review-title-${review.id}`}>
-      <header className={styles.header}>
-        <div className={styles.heading}>
-          <h1 id={`review-title-${review.id}`} className={styles.title}>
-            {review.artist_query} — {review.album_query}
-          </h1>
-          <ReviewStatusBadge status={review.status} />
-        </div>
-        <div className={styles.actions}>
-          {rendered.post !== undefined && (
-            <PostLengthCounter
-              length={rendered.post.length}
-              limit={rendered.post.limit}
-              stale={rendered.stale}
-            />
-          )}
-          <SaveStatus status={draft.status} error={draft.error} onRetry={draft.retry} />
-          <DeleteReviewButton review={review} onDeleted={onDeleted} />
-        </div>
-      </header>
+    <article className={styles.root} aria-labelledby={titleId}>
+      <ReviewHeader review={review} tech={draft.tech} titleId={titleId}>
+        <ReviewMeta
+          review={review}
+          post={
+            rendered.post === undefined
+              ? undefined
+              : {
+                  length: rendered.post.length,
+                  limit: rendered.post.limit,
+                  stale: rendered.stale,
+                }
+          }
+          save={{ status: draft.status, error: draft.error, onRetry: draft.retry }}
+          onDeleted={onDeleted}
+        />
+      </ReviewHeader>
 
       <PublishControls
         review={review}
@@ -120,34 +103,27 @@ function LoadedEditor({
 
       <CoverPicker reviewId={review.id} selectedId={review.cover_id} />
 
-      <div className={styles.toolbarRow}>
-        <SegmentedControl
-          label="Post format"
-          value={draft.postMode}
-          options={POST_MODES}
-          onValueChange={draft.setPostMode}
-          // Telegram cannot change a post's format once it is sent.
-          disabled={published}
-        />
-        <RefreshLookupButton review={review} />
-      </div>
-
-      <ReviewBodyEditor key={draft.bodyKey} initialBody={draft.body} onChange={draft.setBody} />
-
-      <Panel label="Tech part">
-        {lookupActive && (
-          <p className={styles.hint} role="status">
-            The tech part fills in when the lookup finishes.
-          </p>
-        )}
-        <TechPartForm
-          tech={draft.tech}
-          techAuto={review.tech_auto}
-          suggestions={suggestions.data ?? []}
-          disabled={lookupActive}
-          onChange={draft.setTech}
+      <Panel label="Review post">
+        <ReviewBodyEditor
+          key={draft.bodyKey}
+          initialBody={draft.body}
+          onChange={draft.setBody}
+          toolbarEnd={
+            <PostModeControl
+              value={draft.postMode}
+              onChange={draft.setPostMode}
+              disabled={review.status === 'published'}
+            />
+          }
         />
       </Panel>
+
+      <TechSection
+        review={review}
+        tech={draft.tech}
+        suggestions={suggestions.data ?? []}
+        onChange={draft.setTech}
+      />
     </article>
   );
 }

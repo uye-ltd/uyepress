@@ -183,4 +183,15 @@ describe('ReviewBodyEditor links and quotes', () => {
 
     expect(textbox).toHaveTextContent('');
   });
+
+  it('shows the toolbar end slot beside the toolbar', () => {
+    render(
+      <TooltipProvider>
+        <ReviewBodyEditor initialBody={body} onChange={vi.fn()} toolbarEnd={<p>Format slot</p>} />
+      </TooltipProvider>,
+    );
+
+    expect(screen.getByRole('toolbar', { name: 'Formatting' })).toBeVisible();
+    expect(screen.getByText('Format slot')).toBeVisible();
+  });
 });

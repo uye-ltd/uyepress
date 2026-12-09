@@ -22,9 +22,7 @@ describe('ReviewEditor', () => {
     const { reviewRepository } = renderEditor();
     const update = vi.spyOn(reviewRepository, 'update');
 
-    expect(
-      await screen.findByRole('heading', { name: 'Daniel Crommie — Animosity' }),
-    ).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Daniel Crommie Animosity' })).toBeVisible();
     expect(screen.getByRole('textbox', { name: 'Review text' })).toBeVisible();
     expect(await screen.findByRole('list', { name: 'Cover candidates' })).toBeVisible();
 
@@ -79,8 +77,6 @@ describe('ReviewEditor', () => {
 
     expect(await screen.findByText('Could not load the review')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(
-      await screen.findByRole('heading', { name: 'Daniel Crommie — Animosity' }),
-    ).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Daniel Crommie Animosity' })).toBeVisible();
   });
 });

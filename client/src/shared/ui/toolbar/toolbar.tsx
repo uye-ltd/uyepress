@@ -59,8 +59,3 @@ export function ToolbarButton({
     </Tooltip>
   );
 }
-
-/** Visual divider between groups of toolbar controls. */
-export function ToolbarSeparator(): ReactNode {
-  return <BaseToolbar.Separator className={styles.separator} />;
-}

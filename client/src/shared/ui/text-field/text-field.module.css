@@ -23,3 +23,13 @@
   color: var(--color-text-muted);
   cursor: not-allowed;
 }
+
+.control[data-compact='true'] {
+  height: var(--control-height-sm);
+  border: var(--border-dashed);
+  background-color: transparent;
+}
+
+.control[data-compact='true']:focus {
+  border-style: solid;
+}

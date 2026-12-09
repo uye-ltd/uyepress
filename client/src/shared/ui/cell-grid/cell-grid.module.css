@@ -1,0 +1,39 @@
+.frame {
+  container-type: inline-size;
+}
+
+/* Cells overlap by one outline, so neighbours share a single line, also in a short last row. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  margin: 0;
+  padding: var(--border-width) 0 0 var(--border-width);
+  list-style: none;
+}
+
+.grid[data-layout='quad'] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.cell {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: var(--border-overlap) 0 0 var(--border-overlap);
+  padding: var(--space-2);
+  border: var(--border);
+  background-color: var(--color-surface);
+}
+
+@container (width < 40rem) {
+  .grid[data-layout='quad'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (width < 24rem) {
+  .grid[data-layout='quad'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

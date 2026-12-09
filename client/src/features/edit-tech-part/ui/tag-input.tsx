@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 
 import type { TagSuggestion } from '@/entities/review';
-import { Chip, ChipButton, TextField } from '@/shared/ui';
+import { Chip, ChipButton, SectionLabel, TextField } from '@/shared/ui';
 
 import { addHashtag } from '../model/hashtag';
 
@@ -32,6 +32,10 @@ export function TagInput({
   };
   return (
     <div className={styles.root}>
+      <div className={styles.label}>
+        <SectionLabel>Hashtags</SectionLabel>
+        {labelAction}
+      </div>
       {tags.length > 0 && (
         <ul className={styles.chips} aria-label="Hashtags">
           {tags.map((tag) => (
@@ -49,26 +53,28 @@ export function TagInput({
           ))}
         </ul>
       )}
-      <TextField
-        label="Add hashtag"
-        value={text}
-        disabled={disabled}
-        placeholder="dark_ambient"
-        description="Press Enter to add"
-        labelAction={labelAction}
-        onChange={setText}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ',') {
-            event.preventDefault();
-            commit();
-          } else if (event.key === 'Backspace' && text === '' && tags.length > 0) {
-            onChange(tags.slice(0, -1));
-          }
-        }}
-      />
+      <div className={styles.add}>
+        <TextField
+          label="Add hashtag"
+          hideLabel
+          compact
+          value={text}
+          disabled={disabled}
+          placeholder="Add tag, press Enter"
+          onChange={setText}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ',') {
+              event.preventDefault();
+              commit();
+            } else if (event.key === 'Backspace' && text === '' && tags.length > 0) {
+              onChange(tags.slice(0, -1));
+            }
+          }}
+        />
+      </div>
       {available.length > 0 && (
         <div className={styles.suggestions}>
-          <span className={styles.caption}>Suggestions</span>
+          <SectionLabel>Suggestions</SectionLabel>
           <ul className={styles.chips} aria-label="Suggested hashtags">
             {available.map((suggestion) => (
               <li key={suggestion.hashtag}>

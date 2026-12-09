@@ -33,3 +33,9 @@
 .badge[data-tone='danger'] {
   color: var(--color-danger);
 }
+
+.badge[data-tone='highlight'] {
+  border-color: var(--color-highlight);
+  background-color: var(--color-highlight);
+  color: var(--color-highlight-contrast);
+}

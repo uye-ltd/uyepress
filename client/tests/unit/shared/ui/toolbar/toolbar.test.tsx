@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { Toolbar, ToolbarButton, ToolbarSeparator, TooltipProvider } from '@/shared/ui';
+import { Toolbar, ToolbarButton, TooltipProvider } from '@/shared/ui';
 
 describe('Toolbar', () => {
   it('runs actions and shows the shortcut in a tooltip', async () => {
@@ -13,7 +13,6 @@ describe('Toolbar', () => {
           <ToolbarButton label="Bold" shortcut="⌘B" pressed={false} onClick={onClick}>
             B
           </ToolbarButton>
-          <ToolbarSeparator />
           <ToolbarButton label="Undo" onClick={vi.fn()}>
             ↶
           </ToolbarButton>

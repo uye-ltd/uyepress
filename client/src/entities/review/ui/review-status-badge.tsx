@@ -14,6 +14,13 @@ const tones: Record<ReviewStatus, BadgeTone> = {
 };
 
 /** Publication status of a review. */
-export function ReviewStatusBadge({ status }: { readonly status: ReviewStatus }): ReactNode {
-  return <Badge tone={tones[status]}>{STATUS_LABELS[status]}</Badge>;
+export function ReviewStatusBadge({
+  status,
+  onSpine = false,
+}: {
+  readonly status: ReviewStatus;
+  /** Marks the status in highlight yellow, for the dark review header. */
+  readonly onSpine?: boolean;
+}): ReactNode {
+  return <Badge tone={onSpine ? 'highlight' : tones[status]}>{STATUS_LABELS[status]}</Badge>;
 }

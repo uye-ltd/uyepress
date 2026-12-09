@@ -15,4 +15,10 @@ describe('Badge and Skeleton', () => {
     expect(screen.getByText('Published')).toBeVisible();
     expect(screen.getByRole('status', { name: 'Loading dossier' })).toBeVisible();
   });
+
+  it('marks the highlight tone', () => {
+    render(<Badge tone="highlight">Draft</Badge>);
+
+    expect(screen.getByText('Draft')).toHaveAttribute('data-tone', 'highlight');
+  });
 });

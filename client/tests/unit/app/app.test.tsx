@@ -53,7 +53,7 @@ describe('App', () => {
 
     await userEvent.click(await screen.findByRole('link', { name: /Lustmord/ }));
 
-    expect(await screen.findByRole('heading', { name: 'Lustmord — Heresy' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Lustmord Heresy' })).toBeVisible();
     await waitFor(() => {
       expect(document.title).toBe(`Review · ${APP_NAME}`);
     });
@@ -64,9 +64,7 @@ describe('App', () => {
 
     await userEvent.click(screen.getByRole('link', { name: /Daniel Crommie/ }));
 
-    expect(
-      await screen.findByRole('heading', { name: 'Daniel Crommie — Animosity' }),
-    ).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Daniel Crommie Animosity' })).toBeVisible();
   });
 
   it('creates a review and opens it', async () => {
@@ -77,7 +75,7 @@ describe('App', () => {
     await userEvent.type(within(form).getByRole('textbox', { name: 'Album' }), 'Permafrost');
     await userEvent.click(within(form).getByRole('button', { name: 'Create review' }));
 
-    expect(await screen.findByRole('heading', { name: 'Thomas Köner — Permafrost' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Thomas Köner Permafrost' })).toBeVisible();
     await userEvent.click(screen.getByRole('tab', { name: 'Reference' }));
     expect(screen.getByRole('status', { name: 'Looking up the dossier' })).toBeVisible();
   });

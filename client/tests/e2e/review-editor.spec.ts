@@ -9,7 +9,7 @@ test('creates a review, edits it, and keeps the text across review switches', as
   await form.getByRole('textbox', { name: 'Album' }).fill('Permafrost');
   await form.getByRole('button', { name: 'Create review' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Thomas Köner — Permafrost' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Thomas Köner Permafrost' })).toBeVisible();
   await expect(page).toHaveURL(/\/reviews\/.+/);
   const reviewUrl = page.url();
 
@@ -28,7 +28,7 @@ test('creates a review, edits it, and keeps the text across review switches', as
   // Switch away before the debounced save fires, then come back.
   const sidebar = page.getByRole('list', { name: 'Review list' });
   await sidebar.getByRole('link', { name: /Lustmord/ }).click();
-  await expect(page.getByRole('heading', { name: 'Lustmord — Dark Matter' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Lustmord Dark Matter' })).toBeVisible();
   await sidebar.getByRole('link', { name: /Thomas Köner/ }).click();
 
   await expect(page).toHaveURL(reviewUrl);

@@ -27,4 +27,10 @@ describe('Button', () => {
 
     expect(onClick).toHaveBeenCalledOnce();
   });
+
+  it('draws the spine variant for dark blocks', () => {
+    render(<Button variant="spine">Delete</Button>);
+
+    expect(screen.getByRole('button', { name: 'Delete' })).toHaveAttribute('data-variant', 'spine');
+  });
 });

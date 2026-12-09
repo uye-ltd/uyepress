@@ -1,45 +1,5 @@
 .root {
   display: grid;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
-.header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.heading {
-  display: flex;
-  align-items: center;
   gap: var(--space-2);
   min-width: 0;
-}
-
-.title {
-  font-size: var(--font-size-2xl);
-  line-height: var(--line-height-tight);
-  overflow-wrap: anywhere;
-}
-
-.actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.toolbarRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.hint {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
 }

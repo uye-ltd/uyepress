@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import styles from './badge.module.css';
 
-export type BadgeTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
+export type BadgeTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'highlight';
 
 export interface BadgeProps {
   readonly tone?: BadgeTone;

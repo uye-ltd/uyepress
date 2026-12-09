@@ -35,9 +35,3 @@
   cursor: not-allowed;
   opacity: var(--opacity-dim);
 }
-
-.separator {
-  width: var(--border-width);
-  height: var(--space-6);
-  background-color: var(--color-border);
-}
