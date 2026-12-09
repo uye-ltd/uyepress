@@ -1,5 +1,7 @@
 .group {
   display: inline-flex;
+  justify-self: start;
+  width: fit-content;
   border: var(--border);
   border-radius: var(--radius);
   background-color: var(--color-surface);

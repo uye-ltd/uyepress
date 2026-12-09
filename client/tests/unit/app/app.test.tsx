@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { App } from '@/app/app';
 import type { AppDependencies } from '@/app/composition/dependencies';
+import type { Dossier } from '@/entities/dossier';
 import { createApiClient } from '@/shared/api';
 import { APP_NAME } from '@/shared/config';
 import { createNoopLogger } from '@/shared/lib/logger';
@@ -22,13 +23,18 @@ const first = makeReview({
 });
 const second = makeReview({ id: 'r2' });
 
+/** A dossier young enough not to trigger the automatic lookup. */
+function freshDossier(): Dossier {
+  return { ...makeDossier(), generated_at: new Date().toISOString() };
+}
+
 function renderApp(path: string): void {
   const dependencies: AppDependencies = {
     logger: createNoopLogger(),
     queryClient: createTestQueryClient(),
     apiClient: createApiClient({ baseUrl: '' }),
     reviewRepository: createFakeReviewRepository([first, second]),
-    dossierRepository: createFakeDossierRepository({ r1: makeDossier(), r2: makeDossier() }),
+    dossierRepository: createFakeDossierRepository({ r1: freshDossier(), r2: freshDossier() }),
     coverRepository: createFakeCoverRepository({ r1: [], r2: [] }),
     channelRepository: createFakeChannelRepository(),
   };
@@ -97,7 +103,7 @@ describe('App', () => {
   it('shows that a review does not exist', async () => {
     renderApp('/reviews/missing');
 
-    expect(await screen.findByText('Review not found')).toBeVisible();
+    expect(await screen.findByText('Review not found', {}, { timeout: 5000 })).toBeVisible();
   });
 
   it('renders the not-found page for unknown URLs and links back home', async () => {

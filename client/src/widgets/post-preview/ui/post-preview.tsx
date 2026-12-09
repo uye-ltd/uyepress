@@ -3,18 +3,18 @@ import type { ReactNode } from 'react';
 
 import { coverQueries, useCoverRepository } from '@/entities/cover';
 import {
-  describeProblem,
   PostLengthCounter,
   reviewQueries,
   useRenderedPost,
   useReviewRepository,
 } from '@/entities/review';
-import type { RenderedPost, Review } from '@/entities/review';
+import type { Review } from '@/entities/review';
 import { useReviewDraft } from '@/features/autosave-review';
 import { getErrorMessage } from '@/shared/api';
 import { ErrorState, Spinner } from '@/shared/ui';
 
-import { PostText } from './post-text';
+import { PostCard } from './post-card';
+import { ProblemList } from './problem-list';
 
 import styles from './post-preview.module.css';
 
@@ -79,54 +79,5 @@ function LoadedPreview({ review }: { readonly review: Review }): ReactNode {
       <PostCard post={rendered.post} coverUrl={coverUrl} />
       <ProblemList post={rendered.post} />
     </section>
-  );
-}
-
-function PostCard({
-  post,
-  coverUrl,
-}: {
-  readonly post: RenderedPost;
-  readonly coverUrl: string | null;
-}): ReactNode {
-  const cover =
-    coverUrl === null ? (
-      <div className={styles.noCover}>No cover</div>
-    ) : (
-      <img className={styles.cover} src={coverUrl} alt="Cover" />
-    );
-  return (
-    <div className={styles.backdrop}>
-      <article className={styles.card} data-mode={post.mode}>
-        {post.mode === 'caption' ? (
-          cover
-        ) : (
-          <div className={styles.linkPreview} aria-label="Link preview">
-            {cover}
-          </div>
-        )}
-        {post.text === '' ? (
-          <p className={styles.empty}>The post is empty.</p>
-        ) : (
-          <PostText text={post.text} entities={post.entities} />
-        )}
-      </article>
-    </div>
-  );
-}
-
-function ProblemList({ post }: { readonly post: RenderedPost }): ReactNode {
-  if (post.problems.length === 0) {
-    return <p className={styles.ready}>Ready to publish.</p>;
-  }
-  return (
-    <div className={styles.problems}>
-      <h3 className={styles.problemsTitle}>Before publishing</h3>
-      <ul className={styles.problemList}>
-        {post.problems.map((problem) => (
-          <li key={problem.code}>{describeProblem(problem, post)}</li>
-        ))}
-      </ul>
-    </div>
   );
 }

@@ -5,17 +5,20 @@ import styles from './fact-row.module.css';
 export interface FactRowProps {
   readonly label: string;
   readonly children: ReactNode;
-  /** Source names or other details under the value. */
+  /** Muted line under the value. */
+  readonly note?: ReactNode;
+  /** Source chips under the value. */
   readonly detail?: ReactNode;
 }
 
-/** One labelled fact of a dossier, as a term and its description. */
-export function FactRow({ label, children, detail }: FactRowProps): ReactNode {
+/** One ruled row of a dossier: a small label on the left, the value, and its sources below. */
+export function FactRow({ label, children, note, detail }: FactRowProps): ReactNode {
   return (
     <div className={styles.row}>
       <dt className={styles.label}>{label}</dt>
       <dd className={styles.value}>
-        <span>{children}</span>
+        <span className={styles.text}>{children}</span>
+        {note !== undefined && <span className={styles.note}>{note}</span>}
         {detail}
       </dd>
     </div>

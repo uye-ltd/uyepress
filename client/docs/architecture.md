@@ -84,14 +84,14 @@ The contract comes from the uyepress FastAPI server: reviews, dossiers, tag sugg
 
 ## Review workspace
 
-| Slice                                                        | Role                                                                                                                                       |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `entities/review`, `entities/dossier`, `entities/cover`      | Types from the generated API, repository ports with HTTP adapters, query options; `ReviewListItem`, `CoverThumbnail`, `CoverSleeve`, facts |
-| `features/create-review`, `delete-review`                    | Artist and album form (also in a dialog); delete with confirmation                                                                         |
-| `features/edit-review-body`                                  | TipTap editor limited to the body contract below, with toolbar, link dialog, and shortcuts                                                 |
-| `features/edit-tech-part`                                    | Artist, album, year, label, hashtags with suggestions, link slots, per-field "Reset" to the dossier value (`tech_auto`)                    |
-| `features/pick-cover`, `refresh-lookup`, `autosave-review`   | Fullscreen cover viewer (paging, zoom, choice, upload by button or drop); lookup retry and `useLookupSync`; background saving of drafts    |
-| `widgets/review-sidebar`, `review-editor`, `reference-panel` | Review list with search and filter; the editor column; the dossier in tabs                                                                 |
+| Slice                                                        | Role                                                                                                                                                                     |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `entities/review`, `entities/dossier`, `entities/cover`      | Types from the generated API, repository ports with HTTP adapters, query options; `ReviewListItem`, `CoverThumbnail`, `CoverSleeve`, `FactRow`, `FactList`, `SourceList` |
+| `features/create-review`, `delete-review`                    | Artist and album form (also in a dialog); delete with confirmation                                                                                                       |
+| `features/edit-review-body`                                  | TipTap editor limited to the body contract below, with toolbar, link dialog, and shortcuts                                                                               |
+| `features/edit-tech-part`                                    | Artist, album, year, label, hashtags with suggestions, link slots, per-field "Reset" to the dossier value (`tech_auto`)                                                  |
+| `features/pick-cover`, `refresh-lookup`, `autosave-review`   | Fullscreen cover viewer (paging, zoom, choice, upload by button or drop); automatic lookup, retry mutation and `useLookupSync`; background saving of drafts              |
+| `widgets/review-sidebar`, `review-editor`, `reference-panel` | Review list with search and filter; the editor column; the dossier in tabs                                                                                               |
 
 Layout: `app/layouts/workspace-layout.tsx` is a pathless route around `/`, `/reviews/$reviewId`, and `/settings`. It keeps the sidebar and `ReviewDraftProvider` mounted while reviews switch. `pages/review` renders the editor and a side panel with Preview and Reference tabs. Preview is selected by default and the editor header keeps the counter visible.
 
@@ -99,7 +99,7 @@ Body contract: the server accepts `doc` → `paragraph | blockquote(paragraph+)`
 
 Autosave: `useDraftStore` (Zustand) keeps a local draft of each opened review's body, tech part, and post mode for the session. `createDraftSaver()` debounces `PATCH` requests by 800 ms, sends one request per review at a time with only the changed fields, and keeps edits made during a request for the next one. It saves at once when another review opens, when the workspace unmounts, and as `keepalive` requests when the page is hidden or closed. A draft takes server data only when nothing is pending and the server's `updated_at` is newer; the body editor remounts only if the body itself changed. The tech part is read-only while a lookup runs, because the lookup rewrites unedited fields. Cover selection and upload are immediate mutations.
 
-Lookup: review queries poll every 1.5 s while `lookup_status` is `pending` or `running`; `useLookupSync` refreshes the dossier, covers, and tag suggestions when it finishes. The MSW mocks simulate the lookup (`createReviewsDb({ lookupDelayMs })`), fail it for artists named "fail", and seed two reviews when `APP_ENABLE_MOCKS=true`.
+Lookup: review queries poll every 1.5 s while `lookup_status` is `pending` or `running`; `useLookupSync` refreshes the dossier, covers, and tag suggestions when it finishes. `useAutoLookup` (called by the review editor) starts a lookup in the background once per review per session, when the last one failed or the dossier is older than seven days; it skips active lookups and unreadable dossiers and ignores failures (the lookup status shows them). The Reference panel shows a failed lookup with "Retry", and a missing dossier with "Look up". The MSW mocks simulate the lookup (`createReviewsDb({ lookupDelayMs })`), fail it for artists named "fail", and seed two reviews when `APP_ENABLE_MOCKS=true`.
 
 Publishing: `useRenderedPost` debounces the current draft and shares the server render between the preview and header counter. Publishing actions require a current render with no blocking problems and flush draft edits before sending. `entities/channel` owns the channel port. `features/manage-channels` edits and checks channels from Settings, and `features/publish-review` handles publish, schedule, test send, and update.
 
@@ -113,7 +113,7 @@ Publishing: `useRenderedPost` debounces the current draft and shares the server 
 
 ## Adding code
 
-Generate the structure with `pnpm gen` (plop), then fill it in. Each layer gets a starting point that passes `pnpm check`, with tests in `tests/unit/<layer>/<slice>/`; the CI `generators` job verifies this:
+Generate the structure with `pnpm gen` (plop), then fill it in. Each layer gets a starting point that passes `pnpm check`, with tests in `tests/unit/<layer>/<slice>/`. Typecheck, ESLint, Stylelint, Steiger, and the generated tests pass at once; knip reports the new slice as unused until something imports it, and an entity's `index.ts` may need `eslint --fix` to sort its exports:
 
 | Layer      | Generated                                                                                               |
 | ---------- | ------------------------------------------------------------------------------------------------------- |

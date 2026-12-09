@@ -4,6 +4,7 @@ import { cleanup } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 
 import { resetDraftStore } from '@/features/autosave-review/model/draft-store';
+import { resetAutoLookupStore } from '@/features/refresh-lookup/model/auto-lookup-store';
 
 import { server } from './msw';
 
@@ -26,6 +27,7 @@ afterEach(() => {
   server.resetHandlers();
   // Drafts outlive components by design; each test starts without any.
   resetDraftStore();
+  resetAutoLookupStore();
 });
 
 afterAll(() => {

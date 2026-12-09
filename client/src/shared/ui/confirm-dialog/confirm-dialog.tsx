@@ -13,6 +13,7 @@ export interface ConfirmDialogProps {
   readonly triggerLabel?: string;
   /** Look of the trigger button. */
   readonly triggerVariant?: ButtonProps['variant'];
+  readonly triggerSize?: ButtonProps['size'];
   /** Accessible description of the trigger, such as the item it acts on. */
   readonly triggerDescription?: string;
   readonly title: string;
@@ -28,6 +29,7 @@ export function ConfirmDialog({
   trigger,
   triggerLabel,
   triggerVariant = 'secondary',
+  triggerSize = 'md',
   triggerDescription,
   title,
   description,
@@ -54,7 +56,7 @@ export function ConfirmDialog({
   return (
     <AlertDialog.Root open={open} onOpenChange={setOpen}>
       <AlertDialog.Trigger
-        render={<Button variant={triggerVariant} />}
+        render={<Button variant={triggerVariant} size={triggerSize} />}
         {...(triggerLabel === undefined ? {} : { 'aria-label': triggerLabel })}
         {...(triggerDescription === undefined ? {} : { 'aria-describedby': descriptionId })}
       >

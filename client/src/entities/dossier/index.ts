@@ -22,5 +22,6 @@ export {
 export { dossierKeys, dossierQueries } from './model/queries';
 export type { DossierRepository } from './model/repository';
 export { DossierRepositoryProvider, useDossierRepository } from './model/repository-context';
+export { FactList } from './ui/fact-list';
 export { FactRow, type FactRowProps } from './ui/fact-row';
 export { SourceList } from './ui/source-list';

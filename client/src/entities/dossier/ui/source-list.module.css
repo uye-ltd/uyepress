@@ -2,16 +2,24 @@
   display: inline-flex;
   flex-wrap: wrap;
   gap: var(--space-1);
-  font-size: var(--font-size-xs);
 }
 
 .source {
-  padding: 0 var(--space-1);
+  padding: var(--space-05) var(--space-1);
+  border: var(--border);
   border-radius: var(--radius);
-  background-color: var(--color-hover);
+  background-color: var(--color-surface);
   color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+  text-decoration: none;
 }
 
-.link {
-  color: inherit;
+a.source {
+  color: var(--color-primary);
+}
+
+a.source:hover {
+  background-color: var(--color-hover);
 }

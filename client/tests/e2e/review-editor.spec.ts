@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 
@@ -71,4 +72,48 @@ test('adds a custom source and shows it in the post preview', async ({ page }) =
   const preview = page.getByRole('region', { name: 'Post preview' });
   await expect(preview.getByText('Discogs')).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+});
+
+async function openDanielCrommie(page: Page): Promise<void> {
+  await page.goto('/');
+  await page
+    .getByRole('list', { name: 'Review list' })
+    .getByRole('link', { name: /Daniel Crommie/ })
+    .click();
+  await expect(page.getByRole('heading', { name: /Daniel Crommie/ })).toBeVisible();
+}
+
+test.describe('dark theme', () => {
+  test.use({ colorScheme: 'dark' });
+
+  test('has no detectable accessibility violations on a review', async ({ page }) => {
+    await openDanielCrommie(page);
+
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
+      .analyze();
+
+    expect(results.violations).toEqual([]);
+  });
+
+  test('has no detectable accessibility violations on the Reference tab', async ({ page }) => {
+    await openDanielCrommie(page);
+    await page.getByRole('tab', { name: 'Reference', exact: true }).click();
+    await expect(page.getByRole('tablist', { name: 'Dossier' })).toBeVisible();
+
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
+      .analyze();
+
+    expect(results.violations).toEqual([]);
+  });
+});
+
+test('the review page does not scroll sideways on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openDanielCrommie(page);
+
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+
+  expect(overflow).toBeLessThanOrEqual(0);
 });

@@ -26,6 +26,7 @@ export function ChannelDialog({ channel }: { readonly channel?: Channel }): Reac
         )
       }
       triggerVariant={channel === undefined ? 'primary' : 'secondary'}
+      triggerSize={channel === undefined ? 'md' : 'sm'}
       title={channel === undefined ? 'Add a channel' : 'Edit the channel'}
       description="The bot must be an administrator of the channel with the Post messages right."
     >

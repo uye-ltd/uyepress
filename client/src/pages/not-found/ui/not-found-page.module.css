@@ -1,6 +1,6 @@
 .page {
   display: grid;
-  justify-items: start;
+  align-content: start;
   gap: var(--space-4);
   max-width: var(--content-width);
   margin: 0 auto;
@@ -9,6 +9,10 @@
 
 .title {
   font-size: var(--font-size-xl);
+}
+
+.text {
+  color: var(--color-text-muted);
 }
 
 .link {

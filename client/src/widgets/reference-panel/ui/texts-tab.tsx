@@ -7,6 +7,8 @@ import { Badge, Button } from '@/shared/ui';
 
 import { humanize } from '../lib/format';
 
+import { Empty } from './empty';
+
 import styles from './reference-panel.module.css';
 
 /** Length after which a text is collapsed. */
@@ -70,7 +72,7 @@ function TextItem({ text }: { readonly text: Text }): ReactNode {
 /** Reviews, editorial notes, wiki articles, and other texts about the record. */
 export function TextsTab({ texts }: { readonly texts: readonly Text[] }): ReactNode {
   if (texts.length === 0) {
-    return <p className={styles.empty}>No texts.</p>;
+    return <Empty>No texts.</Empty>;
   }
   return (
     <div className={styles.stack}>

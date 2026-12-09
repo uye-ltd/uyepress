@@ -13,11 +13,11 @@ export function HomePage(): ReactNode {
   return (
     <section className={styles.page}>
       <h1 className={styles.title}>{APP_NAME}</h1>
-      <p className={styles.lead}>
-        Music reviews, written here and published to Telegram. Pick a review on the left or start a
-        new one.
-      </p>
       <Panel title="New review">
+        <p className={styles.lead}>
+          Music reviews, written here and published to Telegram. Pick a review on the left or start
+          a new one.
+        </p>
         <CreateReviewForm
           onCreated={(review) => {
             void navigate({ to: '/reviews/$reviewId', params: { reviewId: review.id } });

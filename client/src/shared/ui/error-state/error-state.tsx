@@ -8,17 +8,24 @@ export interface ErrorStateProps {
   readonly title: string;
   readonly message?: string | undefined;
   readonly onRetry?: (() => void) | undefined;
+  /** Name of the retry button. */
+  readonly retryLabel?: string;
 }
 
 /** Alert that explains a failure and optionally offers a retry. */
-export function ErrorState({ title, message, onRetry }: ErrorStateProps): ReactNode {
+export function ErrorState({
+  title,
+  message,
+  onRetry,
+  retryLabel = 'Try again',
+}: ErrorStateProps): ReactNode {
   return (
     <div role="alert" className={styles.root}>
       <p className={styles.title}>{title}</p>
       {message !== undefined && <p className={styles.message}>{message}</p>}
       {onRetry !== undefined && (
         <Button variant="secondary" onClick={onRetry}>
-          Try again
+          {retryLabel}
         </Button>
       )}
     </div>

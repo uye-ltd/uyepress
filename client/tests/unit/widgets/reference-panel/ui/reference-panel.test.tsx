@@ -32,7 +32,7 @@ describe('ReferencePanel', () => {
     const lookup = vi.spyOn(reviewRepository, 'lookup');
 
     expect(await screen.findByText('Timed out')).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Refresh lookup' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(lookup).toHaveBeenCalledWith('r1');
   });
 
@@ -118,9 +118,15 @@ describe('ReferencePanel', () => {
     }
   });
 
-  it('explains a missing dossier and load failures', async () => {
-    renderPanel(done, {});
+  it('explains a missing dossier and starts a lookup on request', async () => {
+    const { reviewRepository } = renderPanel(done, {});
+    const lookup = vi.spyOn(reviewRepository, 'lookup').mockRejectedValueOnce(new Error('offline'));
     expect(await screen.findByText('No dossier yet.')).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Look up' }));
+
+    expect(lookup).toHaveBeenCalledWith('r1');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something unexpected happened');
   });
 
   it('retries a dossier that failed to load', async () => {

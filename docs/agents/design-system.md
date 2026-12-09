@@ -25,7 +25,7 @@ The look of the client: a dense record catalogue made of sleeves, labels and ind
 | Telegram          | `--tg-*`                                            | The post preview only                                           |
 
 - Highlight and spine colors are the same in both themes. The rest switch with `light-dark()`.
-- At most one primary button is visible per panel.
+- At most one primary button is visible per panel or dialog. Dialog buttons run from the quietest to the main one: `secondary` actions, `Cancel`, then the primary (or `danger`) button on the right.
 - Selection uses the action color with its contrast color, never color alone: the state is also in `aria-*` or text.
 
 ## Type
@@ -49,6 +49,7 @@ The look of the client: a dense record catalogue made of sleeves, labels and ind
 - Panels are separated by `--space-2` of ground and have `--space-2` padding.
 - Controls in one row share a height: `--control-height`, `--control-height-sm` for chips, `--control-height-lg` in the cover viewer.
 - Toolbars align to the edges of their panel: tools on the left, modes on the right, free space between.
+- Pages sit on the ground: their content is inside `Panel`s, and any text placed directly on the ground (the page title) must keep 4.5:1 against it in both themes.
 - The editor column has no surface of its own: the header (black), publishing row, covers, post, and tech part are separate panels on the ground, `--space-2` apart.
 
 ## States
@@ -80,6 +81,6 @@ Components of `client/src/shared/ui` that carry the style. Use them instead of d
 | `CellGrid`, `Cell`                    | A ruled grid of cells that share single outlines: `quad` is four cells (two, then one when narrow), `fit` packs cells of 12rem or more |
 | `SectionLabel`                        | Small uppercase caption of a row or group of fields               |
 | `Dialog`, `ConfirmDialog`, `Toast`    | Layers above the page; `Dialog` with `size="fullscreen"` is a black block over the whole viewport with a visually hidden title (the cover viewer) |
-| `ErrorState`, `Skeleton`, `Spinner`   | Failure and loading                                               |
+| `ErrorState`, `Skeleton`, `Spinner`   | Failure (with an optional retry, named by `retryLabel`) and loading |
 
-Entity components worth reusing: `CoverThumbnail` (square cover with placeholder) and `CoverSleeve` (the review header's cover: outlined in spine text, a record in `--color-vinyl` peeking out, a yellow position mark, or a dashed "Add cover" square).
+Entity components worth reusing: `FactList` with `FactRow` and `SourceList` (the ruled dossier rows: a small uppercase label about `6rem` wide, a strong value, source chips below; a disagreement between sources is a `--color-highlight` strip headed "Sources disagree"), `CoverThumbnail` (square cover with placeholder) and `CoverSleeve` (the review header's cover: outlined in spine text, a record in `--color-vinyl` peeking out, a yellow position mark, or a dashed "Add cover" square).
