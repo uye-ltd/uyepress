@@ -13,6 +13,7 @@ import { reportWebVitals } from '@/shared/lib/web-vitals';
 
 import { App } from './app';
 import { createDependencies } from './composition/dependencies';
+import { reloadOnStaleChunk } from './reload-on-stale-chunk';
 
 async function bootstrap(container: HTMLElement): Promise<void> {
   // Before the router reads the address, so that the code is used once and never shown.
@@ -42,6 +43,7 @@ async function bootstrap(container: HTMLElement): Promise<void> {
 }
 
 applyStoredTheme();
+reloadOnStaleChunk();
 
 const container = document.getElementById('root');
 if (container === null) {
