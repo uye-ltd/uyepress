@@ -5,10 +5,10 @@ import type { RenderedPost } from '@/entities/review';
 
 import styles from './post-preview.module.css';
 
-/** What blocks publishing the post, or a note that it is ready. */
+/** What blocks publishing the post; nothing when it is ready. */
 export function ProblemList({ post }: { readonly post: RenderedPost }): ReactNode {
   if (post.problems.length === 0) {
-    return <p className={styles.ready}>Ready to publish.</p>;
+    return null;
   }
   return (
     <div className={styles.problems}>

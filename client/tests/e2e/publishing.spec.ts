@@ -31,7 +31,7 @@ test('sets up a channel, previews a review, and publishes and updates it', async
   await page.keyboard.type('Frozen drones');
   const preview = page.getByRole('region', { name: 'Post preview' });
   await expect(preview.locator('em')).toHaveText('Frozen drones');
-  await expect(preview.getByLabel(/Post length \d+ of 1024 characters/)).toBeVisible();
+  await expect(page.getByLabel(/Post length \d+ of 1024 characters/)).toBeVisible();
 
   const publishing = page.getByRole('region', { name: 'Publishing' });
   await publishing.getByRole('button', { name: 'Test send' }).click();

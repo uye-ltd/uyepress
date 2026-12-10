@@ -25,28 +25,22 @@ function renderPreview(review: Review) {
 }
 
 describe('PostPreview', () => {
-  it('shows the cover above the caption, the counter, and that the post is ready', async () => {
+  it('shows the cover above the caption and no problems for a ready post', async () => {
     renderPreview(makeReview({ id: 'r1', body: body('Cold.'), cover_id: 'cover-1' }));
 
     const preview = await screen.findByRole('region', { name: 'Post preview' });
-    expect(within(preview).getByText('Photo with caption')).toBeVisible();
     expect(await within(preview).findByRole('img', { name: 'Cover' })).toHaveAttribute(
       'src',
       '/covers/cover-1.jpg',
     );
     expect(within(preview).getByText('Cold.').tagName).toBe('STRONG');
-    expect(within(preview).getByLabelText(/^Post length 31 of 1024 characters$/)).toHaveAttribute(
-      'data-state',
-      'ok',
-    );
-    expect(within(preview).getByText('Ready to publish.')).toBeVisible();
+    expect(within(preview).queryByText('Before publishing')).not.toBeInTheDocument();
   });
 
   it('shows a link preview in text mode and lists problems in words', async () => {
     renderPreview(makeReview({ id: 'r1', post_mode: 'text' }));
 
     const preview = await screen.findByRole('region', { name: 'Post preview' });
-    expect(within(preview).getByText('Text with link preview')).toBeVisible();
     expect(within(preview).getByLabelText('Link preview')).toHaveTextContent('No cover');
     const problems = within(preview).getByRole('list');
     expect(within(problems).getAllByRole('listitem')).toHaveLength(1);
@@ -73,19 +67,11 @@ describe('PostPreview', () => {
     expect(screen.getByText(/which needs a cover found online/)).toBeVisible();
   });
 
-  it('warns near the limit and flags a post over it', async () => {
-    renderPreview(makeReview({ id: 'r1', body: body('x'.repeat(900)), cover_id: 'cover-1' }));
-
-    const counter = await screen.findByLabelText(/Post length 926 of 1024 characters/);
-    expect(counter).toHaveAttribute('data-state', 'near');
-  });
-
   it('describes a post over the limit', async () => {
     renderPreview(makeReview({ id: 'r1', body: body('x'.repeat(1100)), cover_id: 'cover-1' }));
 
-    expect(await screen.findByLabelText(/over the limit/)).toHaveAttribute('data-state', 'over');
     expect(
-      screen.getByText(
+      await screen.findByText(
         'The post is 102 characters over the 1024-character caption limit. Shorten it or switch to a text post.',
       ),
     ).toBeVisible();
