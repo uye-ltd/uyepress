@@ -6,17 +6,17 @@
   color-scheme: light dark;
 
   /* Surfaces, from the back to the front. */
-  --color-bg: light-dark(#f2c230, #1a2be0);
-  --color-surface: light-dark(#fbfaf6, #0a0c30);
-  --color-field: light-dark(#fff, #05061c);
-  --color-hover: light-dark(#ece9df, #1a1e57);
-  --color-skeleton: light-dark(#dedbd0, #1a1e57);
+  --color-bg: light-dark(#f2c230, #1a3590);
+  --color-surface: light-dark(#fbfaf6, #111);
+  --color-field: light-dark(#fff, #1b1a17);
+  --color-hover: light-dark(#ece9df, #2d2b26);
+  --color-skeleton: light-dark(#dedbd0, #2d2b26);
   --color-backdrop: light-dark(rgb(0 0 0 / 50%), rgb(0 0 0 / 70%));
 
   /* Ink and outlines. */
-  --color-text: light-dark(#111, #f1f1ff);
-  --color-text-muted: light-dark(#444, #bcc0ee);
-  --color-border: light-dark(#111, #7a82f0);
+  --color-text: light-dark(#111, #e9e6dc);
+  --color-text-muted: light-dark(#444, #b5b5b0);
+  --color-border: light-dark(#111, #e9e6dc);
 
   /* Actions and active states. */
   --color-primary: light-dark(#1f3fae, #f2c230);
@@ -45,7 +45,7 @@
   --color-info: light-dark(#1f3fae, #b0b9ff);
 
   /* The review status: outlined in the dark theme, where a yellow fill means an action. */
-  --color-status-fill: light-dark(#f2c230, #0a0c30);
+  --color-status-fill: light-dark(#f2c230, #111);
   --color-status-text: light-dark(#111, #f2c230);
 
   --border-width: 1.5px;
