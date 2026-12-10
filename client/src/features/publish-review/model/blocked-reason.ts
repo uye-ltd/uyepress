@@ -1,12 +1,14 @@
 import { describeProblem } from '@/entities/review';
 import type { RenderedPost } from '@/entities/review';
 
-/** Why the post cannot be sent now, or `undefined` when it can. */
+/** Whether the post cannot be sent now: it is not rendered yet or has problems. */
+export function isBlocked(post: RenderedPost | undefined): boolean {
+  return post === undefined || post.problems.length > 0;
+}
+
+/** The post's problems that block sending, or `undefined` when there are none or no render yet. */
 export function blockedReason(post: RenderedPost | undefined): string | undefined {
-  if (post === undefined) {
-    return 'Waiting for the post preview.';
-  }
-  if (post.problems.length === 0) {
+  if (post === undefined || post.problems.length === 0) {
     return undefined;
   }
   return `Fix first: ${post.problems.map((problem) => describeProblem(problem, post)).join(' ')}`;

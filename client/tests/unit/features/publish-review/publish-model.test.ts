@@ -115,8 +115,8 @@ describe('publishing errors', () => {
 });
 
 describe('blockedReason', () => {
-  it('waits for the preview, lists problems, and clears when there are none', () => {
-    expect(blockedReason(undefined)).toBe('Waiting for the post preview.');
+  it('lists problems, and is empty without a preview or problems', () => {
+    expect(blockedReason(undefined)).toBeUndefined();
     expect(blockedReason({ ...post, problems: [] })).toBeUndefined();
     expect(
       blockedReason({ ...post, problems: [{ code: 'no_cover', message: 'No cover' }] }),

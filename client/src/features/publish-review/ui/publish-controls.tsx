@@ -5,7 +5,7 @@ import { hasUnpublishedChanges } from '@/entities/review';
 import type { RenderedPost, Review } from '@/entities/review';
 import { Button, SectionLabel } from '@/shared/ui';
 
-import { blockedReason, sendableProps } from '../model/blocked-reason';
+import { blockedReason, isBlocked, sendableProps } from '../model/blocked-reason';
 import { usePublishDialogs } from '../model/use-publish-dialogs';
 import { useSendActions } from '../model/use-send-actions';
 
@@ -37,7 +37,8 @@ export function PublishControls({
   const dialogs = usePublishDialogs();
   const reasonId = useId();
   const reason = blockedReason(post);
-  const sendable = sendableProps(reason, send.busy, reasonId);
+  const blocked = isBlocked(post);
+  const sendable = sendableProps(reason, send.busy || blocked, reasonId);
   const Buttons = STATUS_BUTTONS[review.status];
   const hasSummary = review.publication !== null && review.status !== 'draft';
 
@@ -81,14 +82,14 @@ export function PublishControls({
         initialWhen={dialogs.dialog === 'schedule' ? 'schedule' : 'now'}
         onOpenChange={dialogs.onOpenChange}
         saveDraft={saveDraft}
-        blocked={reason !== undefined}
+        blocked={blocked}
       />
       <TestSendDialog
         review={review}
         open={dialogs.dialog === 'test'}
         onOpenChange={dialogs.onOpenChange}
         saveDraft={saveDraft}
-        blocked={reason !== undefined}
+        blocked={blocked}
       />
     </section>
   );

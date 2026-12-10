@@ -135,7 +135,8 @@ describe('PublishControls', () => {
 
   it('waits for the preview and keeps an unchanged post disabled', async () => {
     await setup(makeReview({ status: 'published', publication: makePublication() }), null);
-    expect(screen.getByText('Waiting for the post preview.')).toBeVisible();
+    expect(screen.queryByText(/Waiting for the post preview/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Test send' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Update post' })).toBeDisabled();
   });
 
