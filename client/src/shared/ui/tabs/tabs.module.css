@@ -22,7 +22,7 @@
   border: var(--border);
   border-bottom: 0;
   border-radius: var(--radius) var(--radius) 0 0;
-  background-color: var(--color-surface);
+  background-color: var(--color-control);
   color: var(--color-text);
   font: inherit;
   font-size: var(--font-size-sm);

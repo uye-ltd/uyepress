@@ -24,7 +24,7 @@
 }
 
 .button[data-variant='secondary'] {
-  background-color: var(--color-surface);
+  background-color: var(--color-control);
   color: var(--color-text);
 }
 

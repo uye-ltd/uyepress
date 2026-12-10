@@ -15,9 +15,10 @@ The look of the client: a dense record catalogue made of sleeves, labels and ind
 | Role              | Tokens                                              | Use                                                             |
 | ----------------- | --------------------------------------------------- | --------------------------------------------------------------- |
 | Ground            | `--color-bg`                                        | The page behind the panels and the top bar                      |
-| Panel             | `--color-surface`                                   | Panels, cards, secondary buttons                                |
+| Panel             | `--color-surface`                                   | Panels and cards                                                |
+| Control           | `--color-control`                                   | Secondary buttons and unselected segments, tabs and toggles     |
 | Field             | `--color-field`                                     | Anything typed into, and chips                                  |
-| Ink and lines     | `--color-text`, `--color-text-muted`, `--color-border` | Text and outlines                                            |
+| Ink and lines     | `--color-text`, `--color-text-muted`, `--color-border` | Text and outlines; `--color-border-addable` colors the dashed ones |
 | Action            | `--color-primary` and its `-hover`, `-contrast`     | The main button, the selected segment, tab or card              |
 | Link              | `--color-link`                                      | Links and other accents drawn in the action color without a fill |
 | Destructive fill  | `--color-danger-fill` and its `-hover`, `--color-danger-contrast` | The `danger` button                            |
@@ -27,7 +28,7 @@ The look of the client: a dense record catalogue made of sleeves, labels and ind
 | Telegram          | `--tg-*`                                            | The post preview only                                           |
 
 - Highlight and spine colors are the same in both themes. The rest switch with `light-dark()`.
-- The dark theme is the negative of the light one: the ground is blue, ink-black panels lie on it, and the action color is the yellow with black text. In both themes outlines and text share one ink color, and a field is slightly lighter than its panel.
+- The dark theme keeps the ink of the light one: outlines are near black in both, darker than everything they enclose. Graphite panels lie on a blue ground, the action color is the yellow with black text. Dark outlines stay below 3:1 against the panel on purpose, so fields and controls are also filled lighter than the panel, and dashed outlines are light.
 - The review status badge uses `--color-status-fill` and `-text`: filled with yellow in the light theme, only outlined in the dark one, where a yellow fill means an action.
 - At most one primary button is visible per panel or dialog. Dialog buttons run from the quietest to the main one: `secondary` actions, `Cancel`, then the primary (or `danger`) button on the right.
 - Selection uses the action color with its contrast color, never color alone: the state is also in `aria-*` or text.
