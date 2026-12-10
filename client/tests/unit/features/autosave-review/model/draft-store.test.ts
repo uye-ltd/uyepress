@@ -80,6 +80,33 @@ describe('useDraftStore', () => {
     expect(draft()).toMatchObject({ tech: { artist: 'Newer' }, baseUpdatedAt: later });
   });
 
+  it('takes the unedited fields of newer server data while an edit waits to be saved', () => {
+    store().edit('r1', { body: doc('mine') });
+    store().hydrate({
+      ...review,
+      body: doc('server'),
+      tech: makeTech({ label: 'From the lookup' }),
+      updated_at: later,
+    });
+
+    expect(draft()).toMatchObject({
+      body: doc('mine'),
+      bodyVersion: 0,
+      tech: { label: 'From the lookup' },
+      baseUpdatedAt: later,
+      dirty: ['body'],
+      status: 'pending',
+    });
+  });
+
+  it('ignores server data read during a save, whose response decides', () => {
+    store().edit('r1', { body: doc('mine') });
+    store().startSave('r1');
+    store().hydrate({ ...review, body: doc('server'), updated_at: later });
+
+    expect(draft()).toMatchObject({ body: doc('mine'), baseUpdatedAt: review.updated_at });
+  });
+
   it('keeps the editor when the response holds the same body', () => {
     store().edit('r1', { post_mode: 'text' });
     const fields = store().startSave('r1');

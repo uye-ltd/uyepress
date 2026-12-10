@@ -27,7 +27,7 @@ export interface ReviewDraft {
 
 interface DraftState {
   readonly drafts: Readonly<Record<string, ReviewDraft>>;
-  /** Loads server data unless local changes are waiting; keeps the editor when the body is unchanged. */
+  /** Loads server data, except edited fields; keeps the editor when the body is unchanged. */
   hydrate: (review: Review) => void;
   edit: (id: string, changes: Partial<Pick<ReviewDraft, DraftField>>) => void;
   /** Starts a save of the edited fields, and of `resent` ones of a request it replaces. */
@@ -42,12 +42,12 @@ interface DraftState {
 const newer = (a: string, b: string): boolean => Date.parse(a) > Date.parse(b);
 const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
-function fromReview(review: Review, bodyVersion = 0): ReviewDraft {
+function fromReview(review: Review): ReviewDraft {
   return {
     body: review.body,
     tech: review.tech,
     post_mode: review.post_mode,
-    bodyVersion,
+    bodyVersion: 0,
     baseUpdatedAt: review.updated_at,
     dirty: [],
     saving: false,
@@ -56,8 +56,8 @@ function fromReview(review: Review, bodyVersion = 0): ReviewDraft {
   };
 }
 
-/** Returns what a draft takes from the response to a save of `saved`. */
-function fromResponse(
+/** Returns what a draft takes from newer server data: the fields neither edited nor in `saved`. */
+function takeUnedited(
   draft: ReviewDraft,
   saved: readonly DraftField[],
   review: Review,
@@ -96,15 +96,11 @@ export const useDraftStore = create<DraftState>()((set, get) => {
         set({ drafts: { ...get().drafts, [review.id]: fromReview(review) } });
         return;
       }
-      if (!isSettled(draft) || !newer(review.updated_at, draft.baseUpdatedAt)) {
+      // The response to a running save decides about the fields it sent.
+      if (draft.saving || !newer(review.updated_at, draft.baseUpdatedAt)) {
         return;
       }
-      const bodyChanged = !sameJson(review.body, draft.body);
-      update(review.id, (current) => ({
-        ...fromReview(review, bodyChanged ? current.bodyVersion + 1 : current.bodyVersion),
-        body: bodyChanged ? review.body : current.body,
-        status: current.status,
-      }));
+      update(review.id, (current) => ({ ...current, ...takeUnedited(current, [], review) }));
     },
     edit: (id, changes) => {
       update(id, (draft) => ({
@@ -124,7 +120,7 @@ export const useDraftStore = create<DraftState>()((set, get) => {
       update(id, (draft) => ({
         ...draft,
         ...(newer(review.updated_at, draft.baseUpdatedAt)
-          ? fromResponse(draft, fields, review)
+          ? takeUnedited(draft, fields, review)
           : {}),
         saving: false,
         status: draft.dirty.length > 0 ? 'pending' : 'saved',
