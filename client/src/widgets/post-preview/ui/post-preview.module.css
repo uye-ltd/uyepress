@@ -24,7 +24,9 @@
 
 .card {
   display: grid;
-  max-width: 100%;
+  width: 100%;
+  max-width: var(--tg-width);
+  margin-inline: auto;
   overflow: hidden;
   border-radius: var(--tg-radius);
   background-color: var(--tg-bubble);
