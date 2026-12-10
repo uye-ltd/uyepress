@@ -2,9 +2,13 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { reviewKeys } from '@/entities/review';
+import type { Review } from '@/entities/review';
 import { ReviewEditor } from '@/widgets/review-editor';
 import { renderWithProviders } from '@tests/support';
+import { createFakeChannelRepository } from '@tests/support/channel';
 import { createFakeCoverRepository, makeCover } from '@tests/support/cover';
+import { createTestQueryClient } from '@tests/support/query-client';
 import { createFakeReviewRepository, makeReview, makeTech } from '@tests/support/review';
 
 function renderEditor(
@@ -104,5 +108,57 @@ describe('ReviewEditor', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Add cover' }));
 
     expect(await screen.findByRole('dialog', { name: 'Covers' })).toBeVisible();
+  });
+
+  it('keeps a pending mutation of one review out of the review opened next', async () => {
+    const a = makeReview({
+      id: 'r1',
+      cover_id: 'cover-1',
+      tech: makeTech({ artist: 'Alpha', title: 'First' }),
+    });
+    const b = makeReview({
+      id: 'r2',
+      cover_id: 'cover-1',
+      tech: makeTech({ artist: 'Beta', title: 'Second' }),
+    });
+    const reviewRepository = createFakeReviewRepository([a, b]);
+    const channelRepository = createFakeChannelRepository();
+    await channelRepository.create({ title: 'Main', chat_id: '@uyepress', is_test: false });
+    let resolvePublish: (review: Review) => void = () => undefined;
+    vi.spyOn(reviewRepository, 'publish').mockReturnValue(
+      new Promise<Review>((resolve) => {
+        resolvePublish = resolve;
+      }),
+    );
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(reviewKeys.detail('r2'), b);
+    const view = renderWithProviders(<ReviewEditor reviewId="r1" onDeleted={vi.fn()} />, {
+      queryClient,
+      reviewRepository,
+      channelRepository,
+      coverRepository: createFakeCoverRepository({ r1: [], r2: [] }),
+    });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Publish' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Publish the post' }));
+    await userEvent.click(await dialog.findByRole('button', { name: 'Publish now' }));
+    await waitFor(() => {
+      expect(reviewRepository.publish).toHaveBeenCalled();
+    });
+
+    view.rerender(<ReviewEditor reviewId="r2" onDeleted={vi.fn()} />);
+    expect(await screen.findByRole('heading', { name: /Beta/, hidden: true })).toBeVisible();
+    resolvePublish({ ...a, status: 'published' });
+
+    await waitFor(() => {
+      expect(view.queryClient.getQueryData<Review>(reviewKeys.detail('r1'))?.status).toBe(
+        'published',
+      );
+    });
+    expect(view.queryClient.getQueryData<Review>(reviewKeys.detail('r2'))).toMatchObject({
+      id: 'r2',
+      status: 'draft',
+    });
+    expect(screen.getByRole('heading', { name: /Beta/, hidden: true })).toBeVisible();
   });
 });

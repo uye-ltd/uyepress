@@ -23,7 +23,7 @@ export function ReviewPage(): ReactNode {
         <div className={styles.preview}>
           <ScrollRegion label="Post">
             <div className={styles.padded}>
-              <PostPreview reviewId={reviewId} />
+              <PostPreview key={reviewId} reviewId={reviewId} />
             </div>
           </ScrollRegion>
           <div className={styles.player}>

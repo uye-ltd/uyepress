@@ -32,5 +32,5 @@ export function ReviewEditor({ reviewId, onDeleted }: ReviewEditorProps): ReactN
       />
     );
   }
-  return <LoadedEditor review={review.data} onDeleted={onDeleted} />;
+  return <LoadedEditor key={review.data.id} review={review.data} onDeleted={onDeleted} />;
 }
