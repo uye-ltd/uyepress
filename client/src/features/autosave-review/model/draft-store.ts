@@ -31,7 +31,8 @@ interface DraftState {
   hydrate: (review: Review) => void;
   edit: (id: string, changes: Partial<Pick<ReviewDraft, DraftField>>) => void;
   startSave: (id: string) => readonly DraftField[];
-  finishSave: (id: string, review: Review) => void;
+  /** Ends a save of `fields` and takes the server's values of the fields nobody edited. */
+  finishSave: (id: string, fields: readonly DraftField[], review: Review) => void;
   failSave: (id: string, fields: readonly DraftField[], error: unknown) => void;
 }
 
@@ -49,6 +50,25 @@ function fromReview(review: Review, bodyVersion = 0): ReviewDraft {
     saving: false,
     status: 'idle',
     error: undefined,
+  };
+}
+
+/** Returns what a draft takes from the response to a save of `saved`. */
+function fromResponse(
+  draft: ReviewDraft,
+  saved: readonly DraftField[],
+  review: Review,
+): Partial<ReviewDraft> {
+  // The server normalizes what it saves, so a field just sent would fight with the typing.
+  const isForeign = (field: DraftField): boolean =>
+    !saved.includes(field) && !draft.dirty.includes(field);
+  return {
+    baseUpdatedAt: review.updated_at,
+    ...(isForeign('tech') ? { tech: review.tech } : {}),
+    ...(isForeign('post_mode') ? { post_mode: review.post_mode } : {}),
+    ...(isForeign('body') && !sameJson(review.body, draft.body)
+      ? { body: review.body, bodyVersion: draft.bodyVersion + 1 }
+      : {}),
   };
 }
 
@@ -97,13 +117,13 @@ export const useDraftStore = create<DraftState>()((set, get) => {
       update(id, (draft) => ({ ...draft, dirty: [], saving: true, status: 'saving' }));
       return fields;
     },
-    finishSave: (id, review) => {
+    finishSave: (id, fields, review) => {
       update(id, (draft) => ({
         ...draft,
+        ...(newer(review.updated_at, draft.baseUpdatedAt)
+          ? fromResponse(draft, fields, review)
+          : {}),
         saving: false,
-        baseUpdatedAt: newer(review.updated_at, draft.baseUpdatedAt)
-          ? review.updated_at
-          : draft.baseUpdatedAt,
         status: draft.dirty.length > 0 ? 'pending' : 'saved',
       }));
     },

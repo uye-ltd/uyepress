@@ -54,7 +54,7 @@ export function createDraftSaver({
     const fields = store.getState().startSave(id);
     try {
       const review = await repository.update(id, toPatch(draft, fields), { keepalive });
-      store.getState().finishSave(id, review);
+      store.getState().finishSave(id, fields, review);
       // Later local edits stay in the draft; the cache holds what the server has.
       queryClient.setQueryData(reviewKeys.detail(id), review);
       void queryClient.invalidateQueries({ queryKey: reviewKeys.lists() });

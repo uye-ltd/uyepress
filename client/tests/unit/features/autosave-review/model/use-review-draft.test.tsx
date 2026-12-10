@@ -136,16 +136,14 @@ describe('useReviewDraft', () => {
   });
 
   it('keeps edits made while a save is in flight and saves them next', async () => {
-    const { update } = setup(10);
+    const { repository, update } = setup(10);
     let release: () => void = () => undefined;
-    update.mockImplementationOnce(
-      (_id, patch) =>
-        new Promise((resolve) => {
-          release = () => {
-            resolve({ ...first, ...patch, updated_at: '2026-01-01T00:00:01.000Z' });
-          };
-        }),
-    );
+    update.mockImplementationOnce(async (id, patch) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return repository.update(id, patch);
+    });
 
     await userEvent.click(screen.getByRole('button', { name: 'type' }));
     await waitFor(() => {
@@ -157,11 +155,41 @@ describe('useReviewDraft', () => {
     });
 
     await waitFor(() => {
-      expect(update).toHaveBeenCalledTimes(2);
+      // The first edit's delayed call reaches the repository through the spy as well.
+      expect(update).toHaveBeenCalledTimes(3);
     });
-    expect(update.mock.calls[1]?.[1]).toMatchObject({ tech: { artist: 'Edited' } });
+    expect(update.mock.calls[2]?.[1]).toMatchObject({ tech: { artist: 'Edited' } });
     expect(screen.getByTestId('body')).toHaveTextContent('a');
     expect(screen.getByTestId('artist')).toHaveTextContent('Edited');
+  });
+
+  it('takes fields the server changed during a save, and keeps the editor', async () => {
+    const { update } = setup(10);
+    const key = screen.getByTestId('body').dataset['key'];
+    update.mockImplementationOnce((_id, patch) =>
+      Promise.resolve({
+        ...first,
+        ...patch,
+        tech: { ...first.tech, artist: 'Looked up' },
+        updated_at: '2026-01-01T00:00:01.000Z',
+      }),
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'type' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('artist')).toHaveTextContent('Looked up');
+    });
+    expect(screen.getByTestId('body').dataset['key']).toBe(key);
+
+    // The next edit of the tech part starts from the values of the server.
+    await userEvent.click(screen.getByRole('button', { name: 'tag' }));
+    await waitFor(() => {
+      expect(update).toHaveBeenLastCalledWith(
+        'r1',
+        { tech: { ...first.tech, artist: 'Looked up', tags: ['drone'] } },
+        { keepalive: false },
+      );
+    });
   });
 
   it('shows a failed save and retries it', async () => {
