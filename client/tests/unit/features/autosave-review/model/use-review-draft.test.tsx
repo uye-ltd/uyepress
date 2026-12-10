@@ -9,6 +9,7 @@ import type { Review, ReviewBody } from '@/entities/review';
 import { useReviewDraft } from '@/features/autosave-review';
 import { useDraftStore } from '@/features/autosave-review/model/draft-store';
 import { SaveStatus } from '@/features/autosave-review/ui/save-status';
+import { NetworkError } from '@/shared/api';
 import { renderWithProviders } from '@tests/support';
 import { createFakeReviewRepository, makeReview } from '@tests/support/review';
 
@@ -271,6 +272,41 @@ describe('useReviewDraft', () => {
       expect(update).toHaveBeenCalledWith('r1', { body: doc('a') }, { keepalive: true });
     });
     visibility.mockRestore();
+  });
+
+  it('warns before closing the page only while an edit is not saved', async () => {
+    const { update } = setup(60_000);
+    const close = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(close()).toBe(false);
+
+    await userEvent.click(screen.getByRole('button', { name: 'type' }));
+    act(() => {
+      expect(close()).toBe(true);
+    });
+    expect(update).toHaveBeenCalledWith('r1', { body: doc('a') }, { keepalive: true });
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Saved');
+    });
+    expect(close()).toBe(false);
+  });
+
+  it('retries a failed save when the connection returns', async () => {
+    const { update } = setup(10);
+    update.mockRejectedValueOnce(new NetworkError(new TypeError('Failed to fetch')));
+    await userEvent.click(screen.getByRole('button', { name: 'type' }));
+    await screen.findByRole('alert');
+
+    window.dispatchEvent(new Event('online'));
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Saved');
+    });
+    expect(update).toHaveBeenCalledTimes(2);
   });
 
   it('saves pending edits when the workspace unmounts', async () => {

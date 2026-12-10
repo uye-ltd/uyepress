@@ -5,11 +5,13 @@ import type { ReactNode } from 'react';
 import { useReviewRepository } from '@/entities/review';
 
 import { createDraftSaver } from '../model/draft-saver';
+import { hasUnsavedDrafts } from '../model/draft-store';
 import { DraftSaverProvider } from '../model/saver-context';
 
 /**
  * Provides the background saver of review drafts. Pending changes are sent when the page is
- * hidden or closed (as `keepalive` requests) and when the provider unmounts.
+ * hidden or closed (as `keepalive` requests) and when the provider unmounts. Closing the page with
+ * unsaved changes asks for confirmation.
  */
 export function ReviewDraftProvider({
   children,
@@ -26,20 +28,30 @@ export function ReviewDraftProvider({
   );
 
   useEffect(() => {
+    const stop = saver.start();
     const flushOnExit = (): void => {
       void saver.flushAll({ keepalive: true });
+    };
+    const warnBeforeUnload = (event: BeforeUnloadEvent): void => {
+      if (hasUnsavedDrafts()) {
+        event.preventDefault();
+      }
+      flushOnExit();
     };
     const flushWhenHidden = (): void => {
       if (document.visibilityState === 'hidden') {
         flushOnExit();
       }
     };
+    window.addEventListener('online', saver.retryFailed);
     window.addEventListener('pagehide', flushOnExit);
-    window.addEventListener('beforeunload', flushOnExit);
+    window.addEventListener('beforeunload', warnBeforeUnload);
     document.addEventListener('visibilitychange', flushWhenHidden);
     return () => {
+      stop();
+      window.removeEventListener('online', saver.retryFailed);
       window.removeEventListener('pagehide', flushOnExit);
-      window.removeEventListener('beforeunload', flushOnExit);
+      window.removeEventListener('beforeunload', warnBeforeUnload);
       document.removeEventListener('visibilitychange', flushWhenHidden);
       void saver.flushAll();
     };

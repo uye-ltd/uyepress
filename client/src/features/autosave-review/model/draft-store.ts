@@ -30,7 +30,8 @@ interface DraftState {
   /** Loads server data unless local changes are waiting; keeps the editor when the body is unchanged. */
   hydrate: (review: Review) => void;
   edit: (id: string, changes: Partial<Pick<ReviewDraft, DraftField>>) => void;
-  startSave: (id: string) => readonly DraftField[];
+  /** Starts a save of the edited fields, and of `resent` ones of a request it replaces. */
+  startSave: (id: string, resent?: readonly DraftField[]) => readonly DraftField[];
   /** Ends a save of `fields` and takes the server's values of the fields nobody edited. */
   finishSave: (id: string, fields: readonly DraftField[], review: Review) => void;
   failSave: (id: string, fields: readonly DraftField[], error: unknown) => void;
@@ -112,8 +113,8 @@ export const useDraftStore = create<DraftState>()((set, get) => {
         error: undefined,
       }));
     },
-    startSave: (id) => {
-      const fields = get().drafts[id]?.dirty ?? [];
+    startSave: (id, resent = []) => {
+      const fields = [...new Set([...resent, ...(get().drafts[id]?.dirty ?? [])])];
       update(id, (draft) => ({ ...draft, dirty: [], saving: true, status: 'saving' }));
       return fields;
     },
@@ -138,6 +139,11 @@ export const useDraftStore = create<DraftState>()((set, get) => {
     },
   };
 });
+
+/** Whether the server may lack an edit of any draft. */
+export function hasUnsavedDrafts(): boolean {
+  return !Object.values(useDraftStore.getState().drafts).every(isSettled);
+}
 
 /** Forgets every draft; for tests. */
 export function resetDraftStore(): void {
