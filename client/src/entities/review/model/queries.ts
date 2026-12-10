@@ -3,10 +3,38 @@ import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import type { PostDraft } from './publication';
 import type { ReviewRepository } from './repository';
 import { isLookupActive } from './review';
-import type { ReviewListFilter } from './review';
+import type { Review, ReviewListFilter } from './review';
 
 /** How often reviews with a queued or running lookup are polled. */
 export const LOOKUP_POLL_MS = 1500;
+
+/** How often a scheduled review is polled once its time has come, until the scheduler acts. */
+export const SCHEDULE_POLL_MS = 5000;
+
+/** How long after its time a scheduled review is polled before the page gives up. */
+export const SCHEDULE_POLL_WINDOW_MS = 10 * 60_000;
+
+/** The longest delay `setTimeout` accepts; a far-off schedule is rechecked at this interval. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
+/**
+ * Delay before a scheduled review should be read again: until its time, then every few seconds
+ * for a bounded period while the scheduler publishes it. `false` when nothing is expected.
+ */
+function scheduledPollDelay(review: Review | undefined): number | false {
+  if (review?.status !== 'scheduled') {
+    return false;
+  }
+  const at = Date.parse(review.publication?.scheduled_at ?? '');
+  if (Number.isNaN(at)) {
+    return false;
+  }
+  const left = at - Date.now();
+  if (left > 0) {
+    return Math.min(left, MAX_TIMER_MS);
+  }
+  return -left <= SCHEDULE_POLL_WINDOW_MS ? SCHEDULE_POLL_MS : false;
+}
 
 /** Query keys for review data; invalidate `reviewKeys.all` after any change. */
 export const reviewKeys = {
@@ -36,7 +64,9 @@ export const reviewQueries = {
       queryKey: reviewKeys.detail(id),
       queryFn: () => repository.get(id),
       refetchInterval: (query) =>
-        isLookupActive(query.state.data?.lookup_status) ? LOOKUP_POLL_MS : false,
+        isLookupActive(query.state.data?.lookup_status)
+          ? LOOKUP_POLL_MS
+          : scheduledPollDelay(query.state.data),
     }),
   tagSuggestions: (repository: ReviewRepository, id: string) =>
     queryOptions({

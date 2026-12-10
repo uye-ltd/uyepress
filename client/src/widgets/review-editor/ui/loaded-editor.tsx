@@ -1,7 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import { reviewQueries, useRenderedPost, useReviewRepository } from '@/entities/review';
+import {
+  reviewQueries,
+  useRenderedPost,
+  useReviewRepository,
+  useStatusSync,
+} from '@/entities/review';
 import type { Review } from '@/entities/review';
 import { useReviewDraft } from '@/features/autosave-review';
 import { ReviewBodyEditor } from '@/features/edit-review-body';
@@ -32,6 +37,7 @@ export function LoadedEditor({
     enabled: review.lookup_status === 'done',
   });
   useLookupSync(review.id, review.lookup_status);
+  useStatusSync(review.id, review.status);
   useAutoLookup(review);
   const rendered = useRenderedPost({
     body: draft.body,
