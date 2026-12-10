@@ -1,7 +1,7 @@
 import { createMemoryHistory } from '@tanstack/react-router';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import { App } from '@/app/app';
 import type { AppDependencies } from '@/app/composition/dependencies';
@@ -42,6 +42,11 @@ function renderApp(path: string): void {
     <App dependencies={dependencies} history={createMemoryHistory({ initialEntries: [path] })} />,
   );
 }
+
+// Compiling a lazy page on first import can outlast the `findBy*` timeout.
+beforeAll(async () => {
+  await Promise.all([import('@/pages/review'), import('@/pages/settings')]);
+});
 
 describe('App', () => {
   it('renders the home page with the review sidebar', async () => {
