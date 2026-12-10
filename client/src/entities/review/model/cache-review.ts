@@ -12,5 +12,6 @@ export async function cacheReview(queryClient: QueryClient, review: Review): Pro
   // Waits for the cancelled read to settle: it reverts its query state when it ends.
   await queryClient.cancelQueries({ queryKey });
   queryClient.setQueryData(queryKey, review);
-  await queryClient.invalidateQueries({ queryKey: reviewKeys.lists() });
+  // Not awaited: publishing waits for a save, which must not wait for the lists.
+  void queryClient.invalidateQueries({ queryKey: reviewKeys.lists() });
 }
