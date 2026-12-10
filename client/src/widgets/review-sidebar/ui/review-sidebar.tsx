@@ -3,13 +3,14 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { CoverThumbnail, useCoverRepository } from '@/entities/cover';
+import type { Review, ReviewStatus } from '@/entities/review';
 import {
   REVIEW_STATUSES,
   ReviewListItem,
   reviewQueries,
+  STATUS_LABELS,
   useReviewRepository,
 } from '@/entities/review';
-import type { Review, ReviewStatus } from '@/entities/review';
 import { CreateReviewDialog } from '@/features/create-review';
 import { getErrorMessage } from '@/shared/api';
 import { useDebouncedValue } from '@/shared/lib/react';
@@ -30,7 +31,7 @@ export interface ReviewSidebarProps {
 
 const STATUS_OPTIONS = REVIEW_STATUSES.map((status) => ({
   value: status,
-  label: status.charAt(0).toUpperCase() + status.slice(1),
+  label: STATUS_LABELS[status],
 }));
 
 /** Searchable list of reviews with a status filter and a "New review" button. */

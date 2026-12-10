@@ -49,7 +49,7 @@ pnpm deps:audit                  # audit production dependencies
 - Do not lower coverage thresholds, disable or downgrade lint rules, relax boundaries or Steiger rules, or add suppressions (`eslint-disable`, `@ts-expect-error`, `stylelint-disable`) only to pass checks. A necessary suppression names the rule and gives a reason: `// eslint-disable-next-line rule -- reason`.
 - Use non-rewriting checks (`pnpm fmt:check`, `pnpm lint`) for verification. Run `pnpm fmt` or `eslint --fix` only when you intend to edit files. The pre-commit hook rewrites staged files.
 - Do not edit generated files: `src/shared/api/generated/` (run `pnpm api:generate`) and `*.module.d.css.ts` (run `pnpm css:types`).
-- Report which checks ran, which were skipped, and why. `pnpm test:fast` is not the full suite: CI also enforces coverage and runs E2E and the build.
+- Report which checks ran, which were skipped, and why. `pnpm test:fast` is not the full suite: CI runs `pnpm check` (which includes coverage) and `pnpm deps:audit`; E2E and the build are not run in CI.
 - When changing runtime settings, update `src/shared/config/schema.ts` (with `.describe()`), `.env.example`, `docs/configuration.md`, and the server code that renders `/config.js`. Tests check that `.env.example` covers every setting.
 - Keep `.env` and secrets untracked. Every setting in the config schema reaches the browser; never put secrets in them.
 

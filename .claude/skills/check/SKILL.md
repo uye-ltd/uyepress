@@ -8,7 +8,7 @@ description: Run the client's full local verification suite (format, types, lint
 Run these in `client/` (`cd client` or `pnpm --dir client ...`) in order and stop at the first failure to fix it:
 
 ```bash
-pnpm check              # fmt:check, typecheck, lint, lint:css, lint:arch, api:check, test (90% coverage)
+pnpm check              # fmt:check, typecheck, lint, lint:css, lint:arch, lint:dead, api:check, test (90% coverage)
 pnpm test:e2e           # when routes, pages, index.html, or the build changed (needs `pnpm exec playwright install chromium`)
 pnpm build              # when vite.config.ts, dependencies, or entry points changed
 ```

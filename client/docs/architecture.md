@@ -84,15 +84,16 @@ The contract comes from the uyepress FastAPI server: reviews, dossiers, tag sugg
 
 ## Review workspace
 
-| Slice                                                        | Role                                                                                                                                                                     |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `entities/review`, `entities/dossier`, `entities/cover`      | Types from the generated API, repository ports with HTTP adapters, query options; `ReviewListItem`, `CoverThumbnail`, `CoverSleeve`, `FactRow`, `FactList`, `SourceList` |
-| `features/create-review`, `delete-review`                    | Artist and album form (also in a dialog); delete with confirmation                                                                                                       |
-| `features/edit-review-body`                                  | TipTap editor limited to the body contract below, with toolbar, link dialog, and shortcuts                                                                               |
-| `features/edit-tech-part`                                    | Artist, album, year, label, hashtags with suggestions, link slots, per-field "Reset" to the dossier value (`tech_auto`)                                                  |
-| `features/pick-cover`, `refresh-lookup`, `autosave-review`   | Fullscreen cover viewer (paging, zoom, choice, upload by button or drop); automatic lookup, retry mutation and `useLookupSync`; background saving of drafts              |
-| `widgets/review-sidebar`, `review-editor`, `reference-panel` | Review list with search and filter; the editor column; the dossier in tabs                                                                                               |
-| `entities/playback`, `widgets/album-player`                  | Album track lists, the playback port with Spotify and Bandcamp adapters; the player beside the post preview (see Album player)                                           |
+| Slice                                                                        | Role                                                                                                                                                                     |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `entities/review`, `entities/dossier`, `entities/cover`                      | Types from the generated API, repository ports with HTTP adapters, query options; `ReviewListItem`, `CoverThumbnail`, `CoverSleeve`, `FactRow`, `FactList`, `SourceList` |
+| `features/create-review`, `delete-review`                                    | Artist and album form (also in a dialog); delete with confirmation                                                                                                       |
+| `features/edit-review-body`                                                  | TipTap editor limited to the body contract below, with toolbar, link dialog, and shortcuts                                                                               |
+| `features/edit-tech-part`                                                    | Artist, album, year, label, hashtags with suggestions, link slots, per-field "Reset" to the dossier value (`tech_auto`)                                                  |
+| `features/pick-cover`, `refresh-lookup`, `autosave-review`                   | Fullscreen cover viewer (paging, zoom, choice, upload by button or drop); automatic lookup, retry mutation and `useLookupSync`; background saving of drafts              |
+| `widgets/review-sidebar`, `review-editor`, `reference-panel`, `post-preview` | Review list with search and filter; the editor column; the dossier in tabs; the rendered post preview                                                                    |
+| `features/toggle-theme`                                                      | Light/dark theme switch and the stored theme applied at startup                                                                                                          |
+| `entities/playback`, `widgets/album-player`                                  | Album track lists, the playback port with Spotify and Bandcamp adapters; the player beside the post preview (see Album player)                                           |
 
 Layout: `app/layouts/workspace-layout.tsx` is a pathless route around `/`, `/reviews/$reviewId`, and `/settings`. It keeps the sidebar and `ReviewDraftProvider` mounted while reviews switch. `pages/review` renders the editor and a side panel with Preview and Reference tabs. Preview is selected by default and the editor header keeps the counter visible.
 

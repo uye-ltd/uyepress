@@ -42,6 +42,7 @@ export {
   type TechField,
   type TechPart,
 } from './model/review';
+export { STATUS_LABELS } from './model/status-labels';
 export { useRenderedPost } from './model/use-rendered-post';
 export { useStatusSync } from './model/use-status-sync';
 export { AlbumCaption, type AlbumCaptionProps } from './ui/album-caption';
