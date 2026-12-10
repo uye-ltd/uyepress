@@ -6,7 +6,8 @@ import { getErrorMessage } from '@/shared/api';
 import { Button, ConfirmDialog, useToast } from '@/shared/ui';
 
 import type { CheckOutcome } from '../model/check-outcome';
-import { useDeleteChannel, useMoveChannel } from '../model/use-channel-mutations';
+import type { useMoveChannel } from '../model/use-channel-mutations';
+import { useDeleteChannel } from '../model/use-channel-mutations';
 
 import { ChannelCheck } from './channel-check';
 import { ChannelDialog } from './channel-dialog';
@@ -20,6 +21,8 @@ interface ChannelRowProps {
   readonly outcome: CheckOutcome | undefined;
   readonly onCheck: (channel: Channel) => void;
   readonly checking: boolean;
+  /** The move mutation shared by every row. */
+  readonly move: ReturnType<typeof useMoveChannel>;
 }
 
 /** One channel with its actions (move, check, edit, delete) and the outcome of its last check. */
@@ -30,8 +33,8 @@ export function ChannelRow({
   outcome,
   onCheck,
   checking,
+  move,
 }: ChannelRowProps): ReactNode {
-  const move = useMoveChannel();
   const remove = useDeleteChannel();
   const toast = useToast();
   const reportFailure = (title: string) => (error: unknown) => {

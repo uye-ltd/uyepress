@@ -106,3 +106,49 @@ it('reports a check failure without showing the missing-token notice', async () 
   expect(await screen.findByRole('status')).toHaveTextContent('Something unexpected happened');
   expect(screen.queryByText('Telegram is not configured.')).not.toBeInTheDocument();
 });
+
+describe('ChannelManager stale state', () => {
+  it('forgets a check outcome once the chat id is edited', async () => {
+    const repository = createFakeChannelRepository();
+    await repository.create({ title: 'Main', chat_id: '@uyepress', is_test: false });
+    const user = userEvent.setup();
+    renderWithProviders(<ChannelManager />, { channelRepository: repository });
+    await user.click(await screen.findByRole('button', { name: 'Check Main' }));
+    expect(await screen.findByText(/The bot can post to/)).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Edit Main' }));
+    const edit = within(await screen.findByRole('form', { name: 'Edit channel' }));
+    await user.clear(edit.getByRole('textbox', { name: 'Chat ID' }));
+    await user.type(edit.getByRole('textbox', { name: 'Chat ID' }), '@other');
+    await user.click(edit.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(screen.queryByText(/The bot can post to/)).not.toBeInTheDocument();
+    });
+  });
+
+  it('blocks every move button while one move runs', async () => {
+    const repository = createFakeChannelRepository();
+    await repository.create({ title: 'One', chat_id: '@channel_one', is_test: false });
+    await repository.create({ title: 'Two', chat_id: '@channel_two', is_test: false });
+    await repository.create({ title: 'Three', chat_id: '@channel_three', is_test: false });
+    const release = Promise.withResolvers<undefined>();
+    const update = repository.update.bind(repository);
+    vi.spyOn(repository, 'update').mockImplementation(async (id, input) => {
+      await release.promise;
+      return update(id, input);
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<ChannelManager />, { channelRepository: repository });
+
+    await user.click(await screen.findByRole('button', { name: 'Move Two up' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Move Three up' })).toBeDisabled();
+    });
+    expect(screen.getByRole('button', { name: 'Move One down' })).toBeDisabled();
+    release.resolve(undefined);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Move Three up' })).toBeEnabled();
+    });
+  });
+});

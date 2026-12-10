@@ -6,6 +6,7 @@ import { getErrorMessage } from '@/shared/api';
 import { ErrorState, Spinner } from '@/shared/ui';
 
 import { useChannelChecks } from '../model/use-channel-checks';
+import { useMoveChannel } from '../model/use-channel-mutations';
 
 import { ChannelDialog } from './channel-dialog';
 import { ChannelRow } from './channel-row';
@@ -16,6 +17,8 @@ import styles from './manage-channels.module.css';
 export function ChannelManager(): ReactNode {
   const channels = useQuery(channelQueries.list(useChannelRepository()));
   const checks = useChannelChecks();
+  // One move at a time: a second one would start from the order before the first.
+  const move = useMoveChannel();
 
   return (
     <div className={styles.root}>
@@ -49,9 +52,10 @@ export function ChannelManager(): ReactNode {
               channel={channel}
               index={index}
               channels={channels.data}
-              outcome={checks.outcomes[channel.id]}
+              outcome={checks.outcomeOf(channel)}
               onCheck={checks.runCheck}
               checking={checks.isChecking(channel)}
+              move={move}
             />
           ))}
         </ul>

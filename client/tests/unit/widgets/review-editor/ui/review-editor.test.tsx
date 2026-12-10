@@ -4,12 +4,18 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { reviewKeys, ReviewNotFoundError } from '@/entities/review';
 import type { Review } from '@/entities/review';
+import { hasUnsavedDrafts } from '@/features/autosave-review/model/draft-store';
 import { ReviewEditor } from '@/widgets/review-editor';
 import { renderWithProviders } from '@tests/support';
 import { createFakeChannelRepository } from '@tests/support/channel';
 import { createFakeCoverRepository, makeCover } from '@tests/support/cover';
 import { createTestQueryClient } from '@tests/support/query-client';
-import { createFakeReviewRepository, makeReview, makeTech } from '@tests/support/review';
+import {
+  createFakeReviewRepository,
+  makePublication,
+  makeReview,
+  makeTech,
+} from '@tests/support/review';
 
 function renderEditor(
   review = makeReview({ id: 'r1', cover_id: 'cover-1', tech_auto: makeTech() }),
@@ -66,6 +72,39 @@ describe('ReviewEditor', () => {
     await waitFor(() => {
       expect(onDeleted).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('drops the unsaved draft of a deleted review', async () => {
+    const { reviewRepository, onDeleted } = renderEditor();
+    vi.spyOn(reviewRepository, 'update').mockReturnValue(new Promise(() => undefined));
+
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Label' }), 'Cold');
+    expect(hasUnsavedDrafts()).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete review' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => {
+      expect(onDeleted).toHaveBeenCalledTimes(1);
+    });
+    expect(hasUnsavedDrafts()).toBe(false);
+  });
+
+  const published = (mode: 'caption' | 'text') =>
+    makeReview({
+      id: 'r1',
+      status: 'published',
+      post_mode: mode,
+      publication: makePublication({ mode: 'caption', published_at: '2026-03-01T10:00:00Z' }),
+    });
+
+  it('locks the post format of a published review', async () => {
+    renderEditor(published('caption'));
+    expect(await screen.findByRole('button', { name: 'Text' })).toBeDisabled();
+  });
+
+  it('lets a format that differs from the sent post be put back', async () => {
+    renderEditor(published('text'));
+    expect(await screen.findByRole('button', { name: 'Photo + caption' })).toBeEnabled();
   });
 
   it('shows a missing review and other load failures', async () => {

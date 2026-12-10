@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ReviewNotFoundError } from '@/entities/review';
 import type { Review, ReviewPatch } from '@/entities/review';
 import { createDraftSaver } from '@/features/autosave-review/model/draft-saver';
 import {
@@ -239,5 +240,35 @@ describe('saving when the page may close', () => {
     expect(update).toHaveBeenCalledTimes(3);
     expect(update).toHaveBeenLastCalledWith('r1', artist('New'), { keepalive: false });
     expect(draft()).toMatchObject({ status: 'saved', dirty: [] });
+  });
+});
+
+describe('a review that no longer exists', () => {
+  it('discards the draft, its timer, and a request that finishes later', async () => {
+    const { update, saver } = setup();
+    const held = holdUpdate(update);
+    saver.change('r1', artist('One'));
+    await vi.advanceTimersByTimeAsync(100);
+    saver.change('r1', artist('Two'));
+
+    saver.discard('r1');
+    expect(draft()).toBeUndefined();
+    held.succeed(5);
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(draft()).toBeUndefined();
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(hasUnsavedDrafts()).toBe(false);
+  });
+
+  it('treats a not-found save as nothing to save', async () => {
+    const { update, saver } = setup();
+    update.mockRejectedValueOnce(new ReviewNotFoundError('r1'));
+    saver.change('r1', artist('Edited'));
+    await vi.advanceTimersByTimeAsync(100);
+
+    expect(hasUnsavedDrafts()).toBe(false);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(update).toHaveBeenCalledTimes(1);
   });
 });

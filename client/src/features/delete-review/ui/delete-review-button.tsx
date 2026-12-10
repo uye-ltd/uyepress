@@ -10,6 +10,8 @@ export interface DeleteReviewButtonProps {
   readonly review: Review;
   /** Runs after the review is deleted, for example to leave its page. */
   readonly onDeleted: () => void;
+  /** Runs as soon as the review is deleted, before the page reacts to it. */
+  readonly onRemoved?: (id: string) => void;
   /** Draws the button for the dark review header. */
   readonly onSpine?: boolean;
 }
@@ -18,9 +20,10 @@ export interface DeleteReviewButtonProps {
 export function DeleteReviewButton({
   review,
   onDeleted,
+  onRemoved,
   onSpine = false,
 }: DeleteReviewButtonProps): ReactNode {
-  const deleteReview = useDeleteReview();
+  const deleteReview = useDeleteReview(onRemoved);
   const toast = useToast();
   const name = `${review.artist_query} — ${review.album_query}`;
   return (

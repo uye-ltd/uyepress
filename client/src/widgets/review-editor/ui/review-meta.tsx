@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import { PostLengthCounter, ReviewStatusBadge } from '@/entities/review';
 import type { Review } from '@/entities/review';
-import { SaveStatus } from '@/features/autosave-review';
+import { SaveStatus, useDiscardDraft } from '@/features/autosave-review';
 import type { SaveStatusProps } from '@/features/autosave-review';
 import { DeleteReviewButton } from '@/features/delete-review';
 
@@ -19,6 +19,7 @@ export interface ReviewMetaProps {
 
 /** Status, post length, save state, and delete action, drawn for the dark header. */
 export function ReviewMeta({ review, post, save, onDeleted }: ReviewMetaProps): ReactNode {
+  const discardDraft = useDiscardDraft();
   return (
     <div className={styles.meta}>
       <ReviewStatusBadge status={review.status} />
@@ -27,7 +28,12 @@ export function ReviewMeta({ review, post, save, onDeleted }: ReviewMetaProps): 
       )}
       <SaveStatus {...save} onSpine />
       <div className={styles.delete}>
-        <DeleteReviewButton review={review} onDeleted={onDeleted} onSpine />
+        <DeleteReviewButton
+          review={review}
+          onDeleted={onDeleted}
+          onRemoved={discardDraft}
+          onSpine
+        />
       </div>
     </div>
   );

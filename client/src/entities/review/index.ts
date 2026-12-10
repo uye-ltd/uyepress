@@ -13,6 +13,7 @@ export {
   type RenderedPost,
   type ScheduleInput,
 } from './model/publication';
+export { cacheReview } from './model/cache-review';
 export { describeProblem } from './model/problems';
 export { reviewKeys, reviewQueries } from './model/queries';
 export type { ReviewRepository } from './model/repository';

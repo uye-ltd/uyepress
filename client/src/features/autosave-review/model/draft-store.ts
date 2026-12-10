@@ -35,6 +35,8 @@ interface DraftState {
   /** Ends a save of `fields` and takes the server's values of the fields nobody edited. */
   finishSave: (id: string, fields: readonly DraftField[], review: Review) => void;
   failSave: (id: string, fields: readonly DraftField[], error: unknown) => void;
+  /** Forgets a review's draft, edits included; for a review that no longer exists. */
+  discard: (id: string) => void;
 }
 
 const newer = (a: string, b: string): boolean => Date.parse(a) > Date.parse(b);
@@ -136,6 +138,11 @@ export const useDraftStore = create<DraftState>()((set, get) => {
         status: 'error',
         error,
       }));
+    },
+    discard: (id) => {
+      set({
+        drafts: Object.fromEntries(Object.entries(get().drafts).filter(([key]) => key !== id)),
+      });
     },
   };
 });

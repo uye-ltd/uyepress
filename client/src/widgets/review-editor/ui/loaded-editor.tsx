@@ -14,6 +14,8 @@ import { PublishControls } from '@/features/publish-review';
 import { useAutoLookup, useLookupSync } from '@/features/refresh-lookup';
 import { Panel } from '@/shared/ui';
 
+import { isPostModeLocked } from '../model/post-modes';
+
 import { PostModeControl } from './post-mode-control';
 import { ReviewCover } from './review-cover';
 import { ReviewHeader } from './review-header';
@@ -89,7 +91,7 @@ export function LoadedEditor({
             <PostModeControl
               value={draft.postMode}
               onChange={draft.setPostMode}
-              disabled={review.status === 'published'}
+              disabled={isPostModeLocked(review, draft.postMode)}
             />
           }
         />

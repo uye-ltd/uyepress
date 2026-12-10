@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 
-import { reviewKeys } from '@/entities/review';
+import { cacheReview, ReviewNotFoundError } from '@/entities/review';
 import type { Review, ReviewPatch, ReviewRepository } from '@/entities/review';
 import { isTransientError } from '@/shared/api';
 
@@ -25,6 +25,11 @@ export interface DraftSaver {
   flush: (id: string, options?: { keepalive?: boolean }) => Promise<void>;
   /** Saves every review's pending changes now. */
   flushAll: (options?: { keepalive?: boolean }) => Promise<void>;
+  /**
+   * Forgets a review's draft, timers, and retries, for a review that was deleted. A request
+   * still in flight no longer changes anything when it finishes.
+   */
+  discard: (id: string) => void;
   /** Repeats the saves that failed for a transient reason now. */
   retryFailed: () => void;
   /** Allows automatic retries until the returned function is called. */
@@ -93,6 +98,13 @@ export function createDraftSaver({
     );
   };
 
+  const discard = (id: string): void => {
+    cancelTimer(id);
+    failures.delete(id);
+    inflight.delete(id);
+    store.getState().discard(id);
+  };
+
   const onFailure = (id: string, fields: readonly DraftField[], error: unknown): void => {
     store.getState().failSave(id, fields, error);
     if (!isTransientError(error)) {
@@ -118,6 +130,11 @@ export function createDraftSaver({
     }
     inflight.delete(id);
     if (result.status === 'rejected') {
+      if (result.reason instanceof ReviewNotFoundError) {
+        // The review is gone, so there is nothing to save.
+        discard(id);
+        return;
+      }
       onFailure(id, fields, result.reason);
       return;
     }
@@ -132,8 +149,7 @@ export function createDraftSaver({
     failures.delete(id);
     store.getState().finishSave(id, fields, review);
     // Later local edits stay in the draft; the cache holds what the server has.
-    queryClient.setQueryData(reviewKeys.detail(id), review);
-    void queryClient.invalidateQueries({ queryKey: reviewKeys.lists() });
+    await cacheReview(queryClient, review);
   };
 
   /** Sends the pending changes, replacing the request in flight, if any. */
@@ -177,6 +193,7 @@ export function createDraftSaver({
       schedule(id, delayMs);
     },
     flush,
+    discard,
     flushAll: async (options) => {
       const ids = Object.entries(store.getState().drafts)
         .filter(([id, draft]) => draft.dirty.length > 0 || draft.saving || timers.has(id))
