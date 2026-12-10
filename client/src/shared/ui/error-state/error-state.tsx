@@ -21,8 +21,14 @@ export function ErrorState({
 }: ErrorStateProps): ReactNode {
   return (
     <div role="alert" className={styles.root}>
-      <p className={styles.title}>{title}</p>
-      {message !== undefined && <p className={styles.message}>{message}</p>}
+      <p className={styles.title} data-selectable>
+        {title}
+      </p>
+      {message !== undefined && (
+        <p className={styles.message} data-selectable>
+          {message}
+        </p>
+      )}
       {onRetry !== undefined && (
         <Button variant="secondary" onClick={onRetry}>
           {retryLabel}

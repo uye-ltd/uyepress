@@ -29,6 +29,12 @@ How to write styles and visual components in `client/`. What they should look li
 - Do not accept `className` or `style` props in `shared/ui`.
 - Export only what is used; `knip` fails on the rest.
 
+## Text selection
+
+- Text is not selectable by default (`global.css`). Mark content a person may copy (values, post text, errors, statuses) with a bare `data-selectable` on the narrowest element. Buttons and headings inside it stay unselectable unless they carry the attribute themselves.
+- Shared components that always show content (`ErrorState`, toasts, field errors) carry it themselves.
+- Put `draggable={false}` on a link inside selectable text, or dragging over it drags the link instead of selecting.
+
 ## Accessibility
 
 - Use real controls. Every icon-only control has an accessible name.

@@ -23,7 +23,7 @@ export function ChannelManager(): ReactNode {
   return (
     <div className={styles.root}>
       {checks.telegramMissing && (
-        <div className={styles.notice} role="alert">
+        <div className={styles.notice} role="alert" data-selectable>
           <strong>Telegram is not configured.</strong>
           <span>
             Set <code>UYEPRESS_TELEGRAM__BOT_TOKEN</code> in the server environment and restart the

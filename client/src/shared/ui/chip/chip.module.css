@@ -37,7 +37,8 @@
   color: var(--color-primary-contrast);
 }
 
-.chipButton:disabled {
+.chipButton:disabled,
+.chipButton[data-disabled] {
   cursor: not-allowed;
   opacity: var(--opacity-dim);
 }

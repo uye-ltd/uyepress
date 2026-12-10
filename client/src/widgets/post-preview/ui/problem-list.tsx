@@ -13,7 +13,7 @@ export function ProblemList({ post }: { readonly post: RenderedPost }): ReactNod
   return (
     <div className={styles.problems}>
       <h3 className={styles.problemsTitle}>Before publishing</h3>
-      <ul className={styles.problemList}>
+      <ul className={styles.problemList} data-selectable>
         {post.problems.map((problem) => (
           <li key={problem.code}>{describeProblem(problem, post)}</li>
         ))}

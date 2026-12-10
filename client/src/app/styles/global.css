@@ -14,6 +14,27 @@ body {
   font-size: var(--font-size-md);
   line-height: var(--line-height);
   -webkit-font-smoothing: antialiased;
+  /* stylelint-disable-next-line property-no-vendor-prefix -- Safari supports only the prefixed property; the build adds no prefixes */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Only content can be selected; mark it with `data-selectable`. */
+input,
+textarea,
+[contenteditable='true'],
+[data-selectable] {
+  /* stylelint-disable-next-line property-no-vendor-prefix -- Safari supports only the prefixed property; the build adds no prefixes */
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Controls and headings inside content stay interface unless they are content themselves. */
+[data-selectable]
+  :is(button, [role='button'], [role='tab'], h1, h2, h3, h4, h5, h6):not([data-selectable]) {
+  /* stylelint-disable-next-line property-no-vendor-prefix -- Safari supports only the prefixed property; the build adds no prefixes */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 h1,

@@ -43,7 +43,7 @@ function Scheduled({ publication }: { readonly publication: Publication }): Reac
 
 function Missed({ publication }: { readonly publication: Publication }): ReactNode {
   return (
-    <div className={styles.missed} role="alert">
+    <div className={styles.missed} role="alert" data-selectable>
       <strong>The scheduled post was not sent.</strong>
       {publication.error !== null && <span>{publication.error}</span>}
       <span>Publish it now or choose another time.</span>

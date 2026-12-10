@@ -11,7 +11,7 @@ import styles from './reference-panel.module.css';
 export function LookupProgress({ review }: { readonly review: Review }): ReactNode {
   return (
     <div className={styles.state}>
-      <p className={styles.muted}>
+      <p className={styles.muted} data-selectable>
         Looking up {review.artist_query} — {review.album_query}…
       </p>
       <Skeleton label="Looking up the dossier" lines={8} />
@@ -42,7 +42,11 @@ export function NoDossier({ review }: { readonly review: Review }): ReactNode {
   return (
     <div className={styles.empty}>
       <p>No dossier yet.</p>
-      {refresh.isError && <p role="alert">{getErrorMessage(refresh.error)}</p>}
+      {refresh.isError && (
+        <p role="alert" data-selectable>
+          {getErrorMessage(refresh.error)}
+        </p>
+      )}
       <Button
         variant="secondary"
         disabled={refresh.isPending}

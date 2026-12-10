@@ -72,7 +72,7 @@ export function PublishControls({
         />
       </div>
       {reason !== undefined && (
-        <p id={reasonId} className={styles.reason}>
+        <p id={reasonId} className={styles.reason} data-selectable>
           {reason}
         </p>
       )}

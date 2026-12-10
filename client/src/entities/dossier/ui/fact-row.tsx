@@ -17,8 +17,14 @@ export function FactRow({ label, children, note, detail }: FactRowProps): ReactN
     <div className={styles.row}>
       <dt className={styles.label}>{label}</dt>
       <dd className={styles.value}>
-        <span className={styles.text}>{children}</span>
-        {note !== undefined && <span className={styles.note}>{note}</span>}
+        <span className={styles.text} data-selectable>
+          {children}
+        </span>
+        {note !== undefined && (
+          <span className={styles.note} data-selectable>
+            {note}
+          </span>
+        )}
         {detail}
       </dd>
     </div>

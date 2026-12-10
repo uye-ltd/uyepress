@@ -20,7 +20,7 @@ export function TechSection({ review, tech, suggestions, onChange }: TechSection
   return (
     <Panel label="Tech part">
       {lookupActive && (
-        <p className={styles.hint} role="status">
+        <p className={styles.hint} role="status" data-selectable>
           The tech part fills in when the lookup finishes.
         </p>
       )}

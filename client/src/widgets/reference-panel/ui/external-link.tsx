@@ -13,7 +13,7 @@ export function ExternalLink({
   return url === null || url === undefined ? (
     children
   ) : (
-    <a href={url} target="_blank" rel="noreferrer" className={styles.link}>
+    <a href={url} target="_blank" rel="noreferrer" draggable={false} className={styles.link}>
       {children}
     </a>
   );

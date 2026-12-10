@@ -23,7 +23,7 @@ export function Discrepancies({ items }: { readonly items: readonly Discrepancy[
             <span className={styles.values}>
               {discrepancy.values.map((value, index) => (
                 <span key={`${value.value}-${String(index)}`} className={styles.value}>
-                  <b>{value.value}</b>
+                  <b data-selectable>{value.value}</b>
                   <SourceList sources={value.sources} />
                 </span>
               ))}

@@ -57,9 +57,15 @@ describe('ReferencePanel', () => {
     await userEvent.click(await screen.findByRole('tab', { name: 'Tags 7' }));
 
     expect(screen.getByRole('region', { name: 'Genre' })).toBeVisible();
-    expect(screen.getByRole('button', { name: '#dark_ambient added' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '#dark_ambient added' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Add #space_ambient' }));
-    expect(await screen.findByRole('button', { name: '#space_ambient added' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: '#space_ambient added' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('collapses long texts and lists the other facts', async () => {

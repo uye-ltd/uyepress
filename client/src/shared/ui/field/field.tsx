@@ -62,7 +62,7 @@ export function Field({
       {description !== undefined && (
         <BaseField.Description className={styles.description}>{description}</BaseField.Description>
       )}
-      <BaseField.Error match={error !== undefined} className={styles.error}>
+      <BaseField.Error match={error !== undefined} className={styles.error} data-selectable>
         {error}
       </BaseField.Error>
     </BaseField.Root>

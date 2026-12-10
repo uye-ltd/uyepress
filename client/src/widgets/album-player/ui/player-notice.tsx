@@ -18,6 +18,7 @@ export function PlayerNotice({ alert = false, action, children }: PlayerNoticePr
         className={styles.notice}
         role={alert ? 'alert' : undefined}
         data-alert={alert || undefined}
+        data-selectable={alert || undefined}
       >
         {children}
       </p>

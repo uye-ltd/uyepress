@@ -8,7 +8,7 @@ import styles from './manage-channels.module.css';
 export function ChannelCheck({ outcome }: { readonly outcome: CheckOutcome }): ReactNode {
   if ('error' in outcome) {
     return (
-      <p className={styles.checkFailed} role="status">
+      <p className={styles.checkFailed} role="status" data-selectable>
         {outcome.error}
       </p>
     );
@@ -17,11 +17,11 @@ export function ChannelCheck({ outcome }: { readonly outcome: CheckOutcome }): R
     .filter(Boolean)
     .join(' ');
   return outcome.ok ? (
-    <p className={styles.checkOk} role="status">
+    <p className={styles.checkOk} role="status" data-selectable>
       The bot can post{name === '' ? '' : ` to ${name}`}.
     </p>
   ) : (
-    <div className={styles.checkFailed} role="status">
+    <div className={styles.checkFailed} role="status" data-selectable>
       <span>The bot cannot post{name === '' ? '' : ` to ${name}`}:</span>
       <ul>
         {outcome.problems.map((problem) => (

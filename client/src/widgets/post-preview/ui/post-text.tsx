@@ -46,7 +46,13 @@ const RENDERERS: Record<
   spoiler: (children) => <Spoiler>{children}</Spoiler>,
   blockquote: (children) => <blockquote className={styles.quote}>{children}</blockquote>,
   text_link: (children, entity) => (
-    <a className={styles.link} href={entity.url ?? undefined} target="_blank" rel="noreferrer">
+    <a
+      className={styles.link}
+      href={entity.url ?? undefined}
+      target="_blank"
+      rel="noreferrer"
+      draggable={false}
+    >
       {children}
     </a>
   ),
@@ -72,5 +78,9 @@ export function PostText({
   readonly text: string;
   readonly entities: readonly PostEntity[];
 }): ReactNode {
-  return <div className={styles.text}>{renderNodes(toPostNodes(text, entities))}</div>;
+  return (
+    <div className={styles.text} data-selectable>
+      {renderNodes(toPostNodes(text, entities))}
+    </div>
+  );
 }

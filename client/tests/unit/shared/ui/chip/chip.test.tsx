@@ -22,4 +22,30 @@ describe('Chip', () => {
 
     expect(onClick).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps a selectable chip clickable, keyboard-operable, and inert when disabled', async () => {
+    const onClick = vi.fn();
+    const { rerender } = render(
+      <ChipButton selectable onClick={onClick}>
+        drone
+      </ChipButton>,
+    );
+    const chip = screen.getByRole('button', { name: 'drone' });
+    expect(chip.tagName).toBe('SPAN');
+
+    await userEvent.click(chip);
+    chip.focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard(' ');
+    expect(onClick).toHaveBeenCalledTimes(3);
+
+    rerender(
+      <ChipButton selectable disabled onClick={onClick}>
+        drone
+      </ChipButton>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'drone' }));
+    expect(screen.getByRole('button', { name: 'drone' })).toHaveAttribute('aria-disabled', 'true');
+    expect(onClick).toHaveBeenCalledTimes(3);
+  });
 });

@@ -14,7 +14,11 @@ export function ChannelPicker({
   readonly onChange: (channelId: string) => void;
 }): ReactNode {
   if (channels.length === 0 || value === undefined) {
-    return <p role="alert">No channels yet. Add one in Settings first.</p>;
+    return (
+      <p role="alert" data-selectable>
+        No channels yet. Add one in Settings first.
+      </p>
+    );
   }
   return (
     <SelectField

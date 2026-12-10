@@ -33,8 +33,9 @@ function ToastList(): ReactNode {
   const { toasts } = Toast.useToastManager();
   return toasts.map((toast) => (
     <Toast.Root key={toast.id} toast={toast} className={styles.toast}>
-      <Toast.Title className={styles.title} />
-      <Toast.Description className={styles.description} />
+      {/* Swiping the text would dismiss the toast instead of selecting it. */}
+      <Toast.Title className={styles.title} data-selectable data-base-ui-swipe-ignore />
+      <Toast.Description className={styles.description} data-selectable data-base-ui-swipe-ignore />
       {isToastLink(toast.data) && (
         <a className={styles.link} href={toast.data.href} target="_blank" rel="noreferrer">
           {toast.data.label}

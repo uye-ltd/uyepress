@@ -70,7 +70,7 @@ export function CreateReviewForm({ onCreated, onCancel }: CreateReviewFormProps)
         )}
       </form.Field>
       {createReview.isError && (
-        <p role="alert" className={styles.error}>
+        <p role="alert" className={styles.error} data-selectable>
           {getErrorMessage(createReview.error)}
         </p>
       )}

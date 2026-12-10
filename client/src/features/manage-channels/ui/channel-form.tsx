@@ -90,7 +90,7 @@ export function ChannelForm({ channel, onSaved, onCancel }: ChannelFormProps): R
         )}
       </form.Field>
       {save.isError && (
-        <p role="alert" className={styles.error}>
+        <p role="alert" className={styles.error} data-selectable>
           {getErrorMessage(save.error)}
         </p>
       )}

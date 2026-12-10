@@ -11,7 +11,7 @@ export function InlineError({
   readonly description: string;
 }): ReactNode {
   return (
-    <div className={styles.inlineError} role="alert">
+    <div className={styles.inlineError} role="alert" data-selectable>
       <strong>{title}</strong>
       <span>{description}</span>
     </div>

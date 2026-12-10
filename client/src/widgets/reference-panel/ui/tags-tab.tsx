@@ -44,6 +44,7 @@ export function TagsTab({ tags, selected, onAdd }: TagsTabProps): ReactNode {
                   detail={<SourceList sources={tag.sources} />}
                 >
                   <ChipButton
+                    selectable
                     label={added ? `#${hashtag} added` : `Add #${hashtag}`}
                     pressed={added}
                     disabled={added || hashtag === ''}

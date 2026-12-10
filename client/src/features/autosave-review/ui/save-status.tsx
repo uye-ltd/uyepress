@@ -26,6 +26,7 @@ export function SaveStatus({
     return (
       <span
         role="alert"
+        data-selectable
         className={styles.error}
         data-on-spine={onSpine ? '' : undefined}
         title={getErrorMessage(error)}
@@ -39,7 +40,12 @@ export function SaveStatus({
   }
   const text = { idle: '', pending: 'Saving…', saving: 'Saving…', saved: 'Saved' }[status];
   return (
-    <span role="status" className={styles.status} data-on-spine={onSpine ? '' : undefined}>
+    <span
+      role="status"
+      data-selectable
+      className={styles.status}
+      data-on-spine={onSpine ? '' : undefined}
+    >
       {text}
     </span>
   );

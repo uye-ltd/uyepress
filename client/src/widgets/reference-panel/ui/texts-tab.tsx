@@ -31,10 +31,18 @@ function TextHeader({
     <>
       <header className={styles.textHeader}>
         <Badge>{humanize(text.kind)}</Badge>
-        {heading !== '' && <span className={styles.textTitle}>{heading}</span>}
+        {heading !== '' && (
+          <span className={styles.textTitle} data-selectable>
+            {heading}
+          </span>
+        )}
         {rating !== null && <Badge tone="info">{rating}</Badge>}
       </header>
-      {meta !== '' && <p className={styles.muted}>{meta}</p>}
+      {meta !== '' && (
+        <p className={styles.muted} data-selectable>
+          {meta}
+        </p>
+      )}
     </>
   );
 }
@@ -47,7 +55,7 @@ function TextItem({ text }: { readonly text: Text }): ReactNode {
   return (
     <article className={styles.text} aria-label={heading === '' ? humanize(text.kind) : heading}>
       <TextHeader text={text} heading={heading} />
-      <p className={styles.textBody}>
+      <p className={styles.textBody} data-selectable>
         {collapsed ? `${text.body.slice(0, COLLAPSE_AT).trimEnd()}…` : text.body}
       </p>
       <footer className={styles.textFooter}>
