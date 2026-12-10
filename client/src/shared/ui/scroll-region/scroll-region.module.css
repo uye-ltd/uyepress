@@ -1,0 +1,8 @@
+.region {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.region:focus-visible {
+  outline-offset: -2px;
+}

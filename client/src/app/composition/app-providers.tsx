@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { ChannelRepositoryProvider } from '@/entities/channel';
 import { CoverRepositoryProvider } from '@/entities/cover';
 import { DossierRepositoryProvider } from '@/entities/dossier';
+import { AlbumRepositoryProvider, PlaybackAdaptersProvider } from '@/entities/playback';
 import { ReviewRepositoryProvider } from '@/entities/review';
 import { LoggerProvider } from '@/shared/lib/logger';
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
@@ -25,9 +26,13 @@ export function AppProviders({
           <DossierRepositoryProvider value={dependencies.dossierRepository}>
             <CoverRepositoryProvider value={dependencies.coverRepository}>
               <ChannelRepositoryProvider value={dependencies.channelRepository}>
-                <TooltipProvider>
-                  <ToastProvider>{children}</ToastProvider>
-                </TooltipProvider>
+                <AlbumRepositoryProvider value={dependencies.albumRepository}>
+                  <PlaybackAdaptersProvider value={dependencies.playbackAdapters}>
+                    <TooltipProvider>
+                      <ToastProvider>{children}</ToastProvider>
+                    </TooltipProvider>
+                  </PlaybackAdaptersProvider>
+                </AlbumRepositoryProvider>
               </ChannelRepositoryProvider>
             </CoverRepositoryProvider>
           </DossierRepositoryProvider>

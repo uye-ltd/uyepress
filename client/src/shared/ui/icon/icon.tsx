@@ -15,6 +15,10 @@ const PATHS = {
   chevronDown: 'M6 9l6 6 6-6',
   chevronLeft: 'M15 6l-6 6 6 6',
   chevronRight: 'M9 6l6 6-6 6',
+  play: 'M7 4l13 8-13 8z',
+  pause: 'M6 4h4v16H6zM14 4h4v16h-4z',
+  previous: 'M20 4L9 12l11 8zM4 4h3v16H4z',
+  next: 'M4 4l11 8-11 8zM17 4h3v16h-3z',
 } as const;
 
 /** Large glyphs for the thin stroke: they fill the same 16 unit box, so icons align by their edges. */
@@ -26,6 +30,9 @@ const THIN_PATHS: Partial<Record<keyof typeof PATHS, string>> = {
   chevronRight: 'M9 4l8 8-8 8',
 };
 
+/** Solid glyphs, drawn without a stroke. */
+const FILLED: ReadonlySet<string> = new Set(['play', 'pause', 'previous', 'next']);
+
 export type IconName = keyof typeof PATHS;
 
 export interface IconProps {
@@ -35,18 +42,23 @@ export interface IconProps {
   readonly thin?: boolean;
 }
 
-/** Decorative stroke icon that follows the text color; name the control that holds it. */
+const stroke = (thin: boolean) =>
+  ({
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: thin ? 1.5 : 2,
+    strokeLinecap: thin ? 'square' : 'round',
+    strokeLinejoin: thin ? 'miter' : 'round',
+  }) as const;
+
+/** Decorative icon that follows the text color; name the control that holds it. */
 export function Icon({ name, size = 'md', thin = false }: IconProps): ReactNode {
   return (
     <svg
       className={styles.icon}
       data-size={size}
       viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={thin ? 1.5 : 2}
-      strokeLinecap={thin ? 'square' : 'round'}
-      strokeLinejoin={thin ? 'miter' : 'round'}
+      {...(FILLED.has(name) ? { fill: 'currentColor' } : stroke(thin))}
       aria-hidden="true"
     >
       <path d={(thin ? THIN_PATHS[name] : undefined) ?? PATHS[name]} />

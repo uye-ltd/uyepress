@@ -169,7 +169,7 @@ export function createDossierFixture(artist: string, title: string, generatedAt:
       {
         service: 'spotify',
         target: 'album',
-        url: 'https://open.spotify.com/album/1',
+        url: 'https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy',
         sources: [{ source: 'spotify' }],
       },
       {

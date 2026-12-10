@@ -50,7 +50,8 @@ The look of the client: a dense record catalogue made of sleeves, labels and ind
 
 ## Layout
 
-- The workspace has three columns: reviews, editor, side panel. Editor and side panel share the free width 3:2, the panel never narrower than `--panel-width`. The side panel is as tall as its content, up to the height of the workspace. Each scrolls by itself; below `72rem` they stack.
+- The workspace has three columns: reviews, editor, side panel. The side panel is exactly as wide as its Preview tab, `--post-column-width` plus `--player-column-width`, and the editor takes the rest. The side panel is as tall as its content, up to the height of the workspace. Each scrolls by itself; below `72rem` they stack.
+- The Preview tab puts the post on the left and the album player on the right, with a `--border` line of full height between them. A long post scrolls alone, so the player stays in view. When the side panel is `36rem` or narrower, the player goes under the post and lists eight rows.
 - Panels are separated by `--space-2` of ground and have `--space-2` padding.
 - Controls in one row share a height: `--control-height`, `--control-height-sm` for chips, `--control-height-lg` in the cover viewer.
 - Toolbars align to the edges of their panel: tools on the left, modes on the right, free space between.
@@ -76,9 +77,11 @@ Components of `client/src/shared/ui` that carry the style. Use them instead of d
 | `Panel`                               | An outlined surface; an optional title is in small capitals       |
 | `Button`                              | Actions: `primary`, `secondary`, `danger`, `ghost`, `dashed`                |
 | `IconButton`                          | An action shown as an icon with an accessible name; `lg` with `spine` is the 44px target with a large thin icon on a black block |
-| `Icon`                                | Every icon; text glyphs such as `×` are not icons. `thin` is the 1.5 stroke with square caps for large icons (`lg`, `xl`) on black blocks |
-| `SegmentedControl`                    | One choice out of two to four                                     |
-| `Tabs`                                | Folder tabs (`primary`), or underlined ones inside a panel (`secondary`) |
+| `Icon`                                | Every icon; text glyphs such as `×` are not icons. `thin` is the 1.5 stroke with square caps for large icons (`lg`, `xl`) on black blocks. The playback icons are solid |
+| `SegmentedControl`                    | One choice out of two to four; `stretch` fills the width with equal segments |
+| `Slider`                              | A position in a range, such as the time in a track: a ruled bar filled with the action color; its value is said in words |
+| `ScrollRegion`                        | A named block that scrolls by itself and takes the keyboard focus |
+| `Tabs`                                | Folder tabs (`primary`), or underlined ones inside a panel (`secondary`); with `fill` the panels reach the edges of the parent and scroll themselves |
 | `TextField`, `SelectField`            | Labelled inputs over a shared `Field`; `compact` is the dashed, shorter input that adds an item to a row |
 | `ToggleGrid`                          | Any number of choices, as two columns of toggle buttons with optional counts |
 | `Switch`                              | An option that is on or off                                       |
@@ -90,3 +93,5 @@ Components of `client/src/shared/ui` that carry the style. Use them instead of d
 | `ErrorState`, `Skeleton`, `Spinner`   | Failure (with an optional retry, named by `retryLabel`) and loading |
 
 Entity components worth reusing: `FactList` with `FactRow` and `SourceList` (the ruled dossier rows: a small uppercase label about `6rem` wide, a strong value, source chips below; a disagreement between sources is a `--color-highlight` strip headed "Sources disagree"), `CoverThumbnail` (square cover with placeholder) and `CoverSleeve` (the review header's cover: outlined, a record in `--color-vinyl` peeking out, a yellow position mark, or a dashed "Add cover" square).
+
+The album player (`widgets/album-player`) has the transport buttons and the service in one row, then the seek bar, then the track list. Under `19.5rem` of its own width the row splits in two. The play button and the current track are filled with the action color; the track is also marked with `aria-current` and a play or pause icon instead of its number. A track without a stream is dimmed and disabled. A message replaces the seek bar when nothing can play, with "Switch to …" beside it when the review links to the other service. Services get no brand colors.

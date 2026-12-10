@@ -1,8 +1,9 @@
 import { useNavigate, useParams } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
-import { Tabs } from '@/shared/ui';
+import { ScrollRegion, Tabs } from '@/shared/ui';
 import type { TabItem } from '@/shared/ui';
+import { AlbumPlayer, AlbumPlayerProvider } from '@/widgets/album-player';
 import { PostPreview } from '@/widgets/post-preview';
 import { ReferencePanel } from '@/widgets/reference-panel';
 import { ReviewEditor } from '@/widgets/review-editor';
@@ -15,8 +16,33 @@ export function ReviewPage(): ReactNode {
   const navigate = useNavigate();
   // The preview comes first: it shows how the post reads while the author types.
   const sideTabs: TabItem[] = [
-    { value: 'preview', label: 'Preview', content: <PostPreview reviewId={reviewId} /> },
-    { value: 'reference', label: 'Reference', content: <ReferencePanel reviewId={reviewId} /> },
+    {
+      value: 'preview',
+      label: 'Preview',
+      content: (
+        <div className={styles.preview}>
+          <ScrollRegion label="Post">
+            <div className={styles.padded}>
+              <PostPreview reviewId={reviewId} />
+            </div>
+          </ScrollRegion>
+          <div className={styles.player}>
+            <AlbumPlayer />
+          </div>
+        </div>
+      ),
+    },
+    {
+      value: 'reference',
+      label: 'Reference',
+      content: (
+        <ScrollRegion label="Reference">
+          <div className={styles.padded}>
+            <ReferencePanel reviewId={reviewId} />
+          </div>
+        </ScrollRegion>
+      ),
+    },
   ];
   return (
     <div className={styles.page}>
@@ -29,7 +55,10 @@ export function ReviewPage(): ReactNode {
         />
       </section>
       <aside className={styles.side} aria-label="Side panel">
-        <Tabs label="Side panel" items={sideTabs} />
+        {/* Above the tabs, so that music goes on while the preview is away. */}
+        <AlbumPlayerProvider reviewId={reviewId}>
+          <Tabs label="Side panel" items={sideTabs} fill />
+        </AlbumPlayerProvider>
       </aside>
     </div>
   );

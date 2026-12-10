@@ -1,0 +1,47 @@
+.group {
+  display: flex;
+  border: var(--border);
+  border-radius: var(--radius);
+  background-color: var(--color-control);
+}
+
+.button {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  height: calc(var(--control-height) - 2 * var(--border-width));
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.button + .button {
+  border-left: var(--border);
+}
+
+.button:hover {
+  background-color: var(--color-hover);
+}
+
+.button[data-main]:not([aria-disabled]) {
+  background-color: var(--color-primary);
+  color: var(--color-primary-contrast);
+}
+
+.button[aria-disabled] {
+  background-color: transparent;
+  cursor: not-allowed;
+}
+
+.button[aria-disabled] > * {
+  opacity: var(--opacity-faint);
+}
+
+@container album-player (width >= 19.5rem) {
+  .button {
+    flex: none;
+    width: 2.5rem;
+  }
+}

@@ -88,7 +88,11 @@
   --control-height-lg: 2.75rem;
   --content-width: 48rem;
   --sidebar-width: 18.75rem;
-  --panel-width: 25rem;
+
+  /* Columns of the side panel beside the editor: they shrink so that the editor keeps its controls. */
+  --post-column-width: clamp(23rem, 100vw - 1072px, 31rem);
+  --player-column-width: clamp(17.75rem, 28.9vw - 131px, 28.75rem);
+
   --thumb-size: 2.5rem;
   --cover-size: 10rem;
   --vinyl-size: 9.5rem;

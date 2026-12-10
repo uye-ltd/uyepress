@@ -9,6 +9,7 @@ export { ErrorState, type ErrorStateProps } from './error-state';
 export { Icon, type IconName, type IconProps } from './icon';
 export { IconButton, type IconButtonProps } from './icon-button';
 export { Panel, type PanelProps } from './panel';
+export { ScrollRegion, type ScrollRegionProps } from './scroll-region';
 export { SectionLabel, type SectionLabelProps } from './section-label';
 export {
   SegmentedControl,
@@ -17,6 +18,7 @@ export {
 } from './segmented-control';
 export { SelectField, type SelectFieldProps, type SelectOption } from './select-field';
 export { Skeleton, type SkeletonProps } from './skeleton';
+export { Slider, type SliderProps } from './slider';
 export { Spinner } from './spinner';
 export { Switch, type SwitchProps } from './switch';
 export { type TabItem, Tabs, type TabsProps } from './tabs';

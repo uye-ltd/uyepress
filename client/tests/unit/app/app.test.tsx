@@ -10,6 +10,7 @@ import { createApiClient } from '@/shared/api';
 import { APP_NAME } from '@/shared/config';
 import { createNoopLogger } from '@/shared/lib/logger';
 import { createTestQueryClient } from '@tests/support';
+import { createFakeAlbumRepository } from '@tests/support/album';
 import { createFakeChannelRepository } from '@tests/support/channel';
 import { createFakeCoverRepository } from '@tests/support/cover';
 import { createFakeDossierRepository, makeDossier } from '@tests/support/dossier';
@@ -37,6 +38,8 @@ function renderApp(path: string): void {
     dossierRepository: createFakeDossierRepository({ r1: freshDossier(), r2: freshDossier() }),
     coverRepository: createFakeCoverRepository({ r1: [], r2: [] }),
     channelRepository: createFakeChannelRepository(),
+    albumRepository: createFakeAlbumRepository(),
+    playbackAdapters: [],
   };
   render(
     <App dependencies={dependencies} history={createMemoryHistory({ initialEntries: [path] })} />,

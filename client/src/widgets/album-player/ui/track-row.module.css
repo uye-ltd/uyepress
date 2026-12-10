@@ -1,0 +1,55 @@
+.track {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: calc(var(--control-height-sm) - var(--border-width));
+  padding: 0 var(--space-2);
+  border: 0;
+  background-color: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.track:hover {
+  background-color: var(--color-hover);
+}
+
+.track:focus-visible {
+  outline-offset: -3px;
+}
+
+.track[aria-current] {
+  background-color: var(--color-primary);
+  color: var(--color-primary-contrast);
+  font-weight: var(--weight-strong);
+}
+
+.track[aria-current]:focus-visible {
+  outline-color: currentcolor;
+}
+
+.track:disabled {
+  background-color: transparent;
+  cursor: not-allowed;
+  opacity: var(--opacity-dim);
+}
+
+.title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.track[aria-current] .detail {
+  color: inherit;
+}

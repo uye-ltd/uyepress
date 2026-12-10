@@ -12,6 +12,8 @@ export interface TabItem {
 export interface TabsProps {
   /** Folder tabs on a line, or small underlined tabs inside a panel. */
   readonly variant?: 'primary' | 'secondary';
+  /** The panels reach the edges of the parent and fit in its height; they pad and scroll themselves. */
+  readonly fill?: boolean;
   /** Accessible name of the tab list. */
   readonly label: string;
   readonly items: readonly TabItem[];
@@ -25,6 +27,7 @@ export function Tabs({
   label,
   items,
   variant = 'primary',
+  fill = false,
   value,
   defaultValue,
   onValueChange,
@@ -40,7 +43,12 @@ export function Tabs({
         }
       }}
     >
-      <BaseTabs.List className={styles.list} data-variant={variant} aria-label={label}>
+      <BaseTabs.List
+        className={styles.list}
+        data-variant={variant}
+        data-fill={fill || undefined}
+        aria-label={label}
+      >
         {items.map((item) => (
           <BaseTabs.Tab
             key={item.value}
@@ -53,7 +61,14 @@ export function Tabs({
         ))}
       </BaseTabs.List>
       {items.map((item) => (
-        <BaseTabs.Panel key={item.value} value={item.value} className={styles.panel}>
+        <BaseTabs.Panel
+          key={item.value}
+          value={item.value}
+          className={styles.panel}
+          data-fill={fill || undefined}
+          // What scrolls in a filling panel takes the focus itself.
+          {...(fill ? { tabIndex: -1 } : {})}
+        >
           {item.content}
         </BaseTabs.Panel>
       ))}

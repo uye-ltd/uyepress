@@ -17,6 +17,8 @@ export interface SegmentedControlProps<T extends string> {
   readonly options: readonly SegmentedOption<T>[];
   readonly onValueChange: (value: T) => void;
   readonly disabled?: boolean;
+  /** Fills the width of its parent with equal segments. */
+  readonly stretch?: boolean;
 }
 
 /** Group of mutually exclusive toggle buttons; exactly one stays pressed. */
@@ -26,11 +28,13 @@ export function SegmentedControl<T extends string>({
   options,
   onValueChange,
   disabled = false,
+  stretch = false,
 }: SegmentedControlProps<T>): ReactNode {
   return (
     <ToggleGroup
       aria-label={label}
       className={styles.group}
+      data-stretch={stretch || undefined}
       value={[value]}
       disabled={disabled}
       onValueChange={(next) => {

@@ -8,6 +8,11 @@
   overflow: hidden;
 }
 
+.group[data-stretch] {
+  justify-self: stretch;
+  width: 100%;
+}
+
 .item {
   height: calc(var(--control-height) - 2 * var(--border-width));
   padding: 0 var(--space-3);
@@ -36,4 +41,8 @@
 .item[data-disabled] {
   cursor: not-allowed;
   opacity: var(--opacity-dim);
+}
+
+.group[data-stretch] .item {
+  flex: 1;
 }

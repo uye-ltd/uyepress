@@ -6,6 +6,8 @@ import { createHttpCoverRepository } from '@/entities/cover';
 import type { CoverRepository } from '@/entities/cover';
 import { createHttpDossierRepository } from '@/entities/dossier';
 import type { DossierRepository } from '@/entities/dossier';
+import { createBandcampAdapter, createHttpAlbumRepository } from '@/entities/playback';
+import type { AlbumRepository, PlaybackAdapter } from '@/entities/playback';
 import { createHttpReviewRepository } from '@/entities/review';
 import type { ReviewRepository } from '@/entities/review';
 import { createApiClient, isTransientError } from '@/shared/api';
@@ -22,6 +24,9 @@ export interface AppDependencies {
   readonly dossierRepository: DossierRepository;
   readonly coverRepository: CoverRepository;
   readonly channelRepository: ChannelRepository;
+  readonly albumRepository: AlbumRepository;
+  /** Services that can play albums in this browser. */
+  readonly playbackAdapters: readonly PlaybackAdapter[];
 }
 
 /** Creates a query client that logs failed queries and mutations. */
@@ -50,6 +55,7 @@ export function createQueryClient(logger: Logger): QueryClient {
 /** Composition root: binds ports to adapters for the running application. */
 export function createDependencies(config: AppConfig, logger: Logger): AppDependencies {
   const apiClient = createApiClient({ baseUrl: config.apiBaseUrl });
+  const albumRepository = createHttpAlbumRepository(apiClient);
   return {
     logger,
     queryClient: createQueryClient(logger),
@@ -58,5 +64,7 @@ export function createDependencies(config: AppConfig, logger: Logger): AppDepend
     dossierRepository: createHttpDossierRepository(apiClient),
     coverRepository: createHttpCoverRepository(apiClient),
     channelRepository: createHttpChannelRepository(apiClient),
+    albumRepository,
+    playbackAdapters: [createBandcampAdapter(albumRepository)],
   };
 }

@@ -16,6 +16,11 @@
   gap: var(--space-4);
 }
 
+.list[data-fill] {
+  flex: none;
+  padding: var(--space-2) var(--space-2) 0;
+}
+
 .tab {
   height: var(--control-height);
   padding: 0 var(--space-3);
@@ -67,4 +72,11 @@
   min-height: 0;
   padding-top: var(--space-3);
   overflow-y: auto;
+}
+
+.panel[data-fill] {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: visible;
 }

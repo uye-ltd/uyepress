@@ -1,6 +1,8 @@
 .page {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(var(--panel-width), 2fr);
+  grid-template-columns:
+    minmax(0, 1fr)
+    calc(var(--post-column-width) + var(--player-column-width) + 2 * var(--border-width));
   gap: var(--space-2);
   height: 100%;
   min-height: 0;
@@ -17,11 +19,29 @@
   align-self: start;
   min-height: 0;
   max-height: 100%;
-  padding: var(--space-2);
   border: var(--border);
   border-radius: var(--radius);
   background-color: var(--color-surface);
-  overflow-y: auto;
+  overflow: hidden;
+  container: side-panel / inline-size;
+}
+
+.preview {
+  display: grid;
+  grid-template-rows: minmax(0, auto);
+  grid-template-columns: var(--post-column-width) var(--player-column-width);
+  min-height: 0;
+}
+
+.padded {
+  padding: var(--space-3) var(--space-2);
+}
+
+.player {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: var(--border);
 }
 
 @media (width <= 72rem) {
@@ -33,5 +53,21 @@
   .side {
     align-self: stretch;
     max-height: none;
+  }
+
+  .preview {
+    grid-template-columns: minmax(0, 1fr) var(--player-column-width);
+  }
+}
+
+@container side-panel (width <= 36rem) {
+  .preview {
+    grid-template-rows: auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .player {
+    border-top: var(--border);
+    border-left: 0;
   }
 }

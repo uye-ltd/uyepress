@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw';
 
 import { apiSchemas } from '@/shared/api';
 
+import { findAlbum, silence } from './albums';
 import { createPublishingDb, isFailure } from './publishing-db';
 import type { MockFailure, PublishingDb } from './publishing-db';
 import { createReviewsDb } from './reviews-db';
@@ -67,6 +68,7 @@ export function createHandlers(
   const channels = `${baseUrl}/api/v1/channels`;
   const json = (request: Request): Promise<unknown> => request.json().catch(() => null);
   return [
+    ...albumHandlers(baseUrl),
     ...publishingHandlers(publishing, baseUrl, json),
     http.get(reviews, ({ request }) => {
       const params = new URL(request.url).searchParams;
@@ -170,6 +172,36 @@ export function createHandlers(
 
     // Keep last: API routes without a mock answer like the backend does for unknown routes.
     http.all(`${baseUrl}/api/*`, () => problem(404, 'Not Found', 'No mock handler for this route')),
+  ];
+}
+
+function albumHandlers(baseUrl: string) {
+  const albums = `${baseUrl}/api/v1/albums`;
+  const albumUrl = (request: Request): string => new URL(request.url).searchParams.get('url') ?? '';
+  return [
+    http.get(`${albums}/tracks`, ({ request }) => {
+      const album = findAlbum(albumUrl(request));
+      return album === undefined
+        ? failureResponse({
+            status: 422,
+            type: 'unsupported-album-url',
+            detail: 'Expected a https://open.spotify.com or https://*.bandcamp.com album link',
+          })
+        : HttpResponse.json(album);
+    }),
+
+    http.get<{ id: string }>(`${albums}/tracks/:id/stream`, ({ params, request }) => {
+      const track = findAlbum(albumUrl(request))?.tracks.find(({ id }) => id === params.id);
+      return track?.playable === true && track.uri === null
+        ? HttpResponse.json({ url: silence(track.duration_seconds) })
+        : failureResponse({
+            status: 404,
+            type: 'track-not-playable',
+            detail: 'The track has no stream',
+          });
+    }),
+
+    http.get(`${albums}/spotify-client`, () => HttpResponse.json({ client_id: null })),
   ];
 }
 
