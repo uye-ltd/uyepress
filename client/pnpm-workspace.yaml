@@ -18,8 +18,9 @@ peerDependencyRules:
     '@vitest/mocker>msw': '3'
     tsconfck>typescript: '6'
 
-# Security floors for transitive dependencies (development tooling only).
+# Security floors for transitive dependencies: seroval ships with TanStack Router, the rest is
+# development tooling.
 overrides:
   handlebars: '>=4.7.10'
-  seroval: '>=1.6.3'
+  seroval: '>=1.6.11'
   'js-yaml@>=4.0.0 <4.3.2': '^4.3.2'
