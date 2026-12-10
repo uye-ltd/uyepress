@@ -23,7 +23,7 @@ The look of the client: a dense record catalogue made of sleeves, labels and ind
 | Link              | `--color-link`                                      | Links and other accents drawn in the action color without a fill |
 | Destructive fill  | `--color-danger-fill` and its `-hover`, `--color-danger-contrast` | The `danger` button                            |
 | Highlight         | `--color-highlight`, `-contrast`                    | Marks that must be noticed: chosen cover, disagreement          |
-| Spine             | `--color-spine`, `-text`, `-muted`, `-hover` | The black cover viewer. Text on it uses the `-text` and `-muted` colors, never the themed ones |
+| Spine             | `--color-spine`, `-text`, `-muted`, `-hover`, `-warning`, `-danger` | Black blocks: the review header and the cover viewer. Text on them uses these colors, never the themed ones |
 | Status            | `--color-danger`, `-success`, `-warning`, `-info`   | Outcomes, always with text or an icon                           |
 | Telegram          | `--tg-*`                                            | The post preview only                                           |
 
@@ -56,7 +56,7 @@ The look of the client: a dense record catalogue made of sleeves, labels and ind
 - Controls in one row share a height: `--control-height`, `--control-height-sm` for chips, `--control-height-lg` in the cover viewer.
 - Toolbars align to the edges of their panel: tools on the left, modes on the right, free space between.
 - Pages sit on the ground: their content is inside `Panel`s, and any text placed directly on the ground (the page title) must keep 4.5:1 against it in both themes.
-- The editor column has no surface of its own: the header, publishing row, covers, post, and tech part are separate panels on the ground, `--space-2` apart.
+- The editor column has no surface of its own: the header (black), publishing row, covers, post, and tech part are separate panels on the ground, `--space-2` apart.
 
 ## States
 
@@ -75,7 +75,7 @@ Components of `client/src/shared/ui` that carry the style. Use them instead of d
 | Component                             | Use                                                               |
 | ------------------------------------- | ----------------------------------------------------------------- |
 | `Panel`                               | An outlined surface; an optional title is in small capitals       |
-| `Button`                              | Actions: `primary`, `secondary`, `danger`, `ghost`, `dashed`                |
+| `Button`                              | Actions: `primary`, `secondary`, `danger`, `ghost`, `spine` (outlined in spine text on a black block), `dashed`                |
 | `IconButton`                          | An action shown as an icon with an accessible name; `lg` with `spine` is the 44px target with a large thin icon on a black block |
 | `Icon`                                | Every icon; text glyphs such as `×` are not icons. `thin` is the 1.5 stroke with square caps for large icons (`lg`, `xl`) on black blocks. The playback icons are solid |
 | `SegmentedControl`                    | One choice out of two to four; `stretch` fills the width with equal segments |
@@ -92,6 +92,6 @@ Components of `client/src/shared/ui` that carry the style. Use them instead of d
 | `Dialog`, `ConfirmDialog`, `Toast`    | Layers above the page; `Dialog` with `size="fullscreen"` is a black block over the whole viewport with a visually hidden title (the cover viewer) |
 | `ErrorState`, `Skeleton`, `Spinner`   | Failure (with an optional retry, named by `retryLabel`) and loading |
 
-Entity components worth reusing: `FactList` with `FactRow` and `SourceList` (the ruled dossier rows: a small uppercase label about `6rem` wide, a strong value, source chips below; a disagreement between sources is a `--color-highlight` strip headed "Sources disagree"), `CoverThumbnail` (square cover with placeholder) and `CoverSleeve` (the review header's cover: outlined, a record in `--color-vinyl` peeking out, a yellow position mark, or a dashed "Add cover" square).
+Entity components worth reusing: `FactList` with `FactRow` and `SourceList` (the ruled dossier rows: a small uppercase label about `6rem` wide, a strong value, source chips below; a disagreement between sources is a `--color-highlight` strip headed "Sources disagree"), `CoverThumbnail` (square cover with placeholder) and `CoverSleeve` (the review header's cover: outlined in spine text, a record in `--color-vinyl` peeking out, a yellow position mark, or a dashed "Add cover" square).
 
 The album player (`widgets/album-player`) has the transport buttons and the service in one row, then the seek bar, then the track list. Under `19.5rem` of its own width the row splits in two. The play button and the current track are filled with the action color; the track is also marked with `aria-current` and a play or pause icon instead of its number. A track without a stream is dimmed and disabled. A message replaces the seek bar when nothing can play, with "Switch to …" beside it when the review links to the other service. Services get no brand colors.

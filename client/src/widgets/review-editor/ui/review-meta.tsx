@@ -17,17 +17,17 @@ export interface ReviewMetaProps {
   readonly onDeleted: () => void;
 }
 
-/** Status, post length, save state, and delete action. */
+/** Status, post length, save state, and delete action, drawn for the dark header. */
 export function ReviewMeta({ review, post, save, onDeleted }: ReviewMetaProps): ReactNode {
   return (
     <div className={styles.meta}>
       <ReviewStatusBadge status={review.status} />
       {post !== undefined && (
-        <PostLengthCounter length={post.length} limit={post.limit} stale={post.stale} />
+        <PostLengthCounter length={post.length} limit={post.limit} stale={post.stale} onSpine />
       )}
-      <SaveStatus {...save} />
+      <SaveStatus {...save} onSpine />
       <div className={styles.delete}>
-        <DeleteReviewButton review={review} onDeleted={onDeleted} />
+        <DeleteReviewButton review={review} onDeleted={onDeleted} onSpine />
       </div>
     </div>
   );

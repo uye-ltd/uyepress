@@ -4,7 +4,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import styles from './button.module.css';
 
 export interface ButtonProps extends Omit<ComponentProps<typeof BaseButton>, 'className'> {
-  readonly variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'dashed';
+  readonly variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'spine' | 'dashed';
   readonly size?: 'md' | 'sm';
 }
 

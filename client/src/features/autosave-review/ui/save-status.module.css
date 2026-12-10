@@ -10,3 +10,11 @@
   color: var(--color-danger);
   font-size: var(--font-size-sm);
 }
+
+.status[data-on-spine] {
+  color: var(--color-spine-text);
+}
+
+.error[data-on-spine] {
+  color: var(--color-spine-danger);
+}

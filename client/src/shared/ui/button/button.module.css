@@ -61,6 +61,16 @@
   background-color: var(--color-hover);
 }
 
+.button[data-variant='spine'] {
+  border: var(--border-spine);
+  background-color: transparent;
+  color: var(--color-spine-text);
+}
+
+.button[data-variant='spine']:hover {
+  background-color: var(--color-spine-hover);
+}
+
 .button[data-size='sm'] {
   gap: var(--space-1);
   height: var(--control-height-sm);
