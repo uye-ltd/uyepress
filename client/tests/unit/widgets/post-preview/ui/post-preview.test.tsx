@@ -1,4 +1,5 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { reviewKeys } from '@/entities/review';
@@ -88,6 +89,38 @@ describe('PostPreview', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Could not render the post')).toBeVisible();
+    });
+  });
+
+  it('renders the post again after a failure', async () => {
+    const repository = createFakeReviewRepository([makeReview({ id: 'r1' })]);
+    vi.spyOn(repository, 'render').mockRejectedValueOnce(new Error('down'));
+    renderWithProviders(<PostPreview reviewId="r1" />, {
+      reviewRepository: repository,
+      coverRepository: createFakeCoverRepository({ r1: [] }),
+    });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('region', { name: 'Post preview' })).toBeVisible();
+    expect(screen.queryByText('Could not render the post')).not.toBeInTheDocument();
+  });
+
+  it('updates a shown preview again after a failure', async () => {
+    const repository = createFakeReviewRepository([makeReview({ id: 'r1' })]);
+    const view = renderWithProviders(<PostPreview reviewId="r1" />, {
+      reviewRepository: repository,
+      coverRepository: createFakeCoverRepository({ r1: [] }),
+    });
+    expect(await screen.findByRole('region', { name: 'Post preview' })).toBeVisible();
+    vi.spyOn(repository, 'render').mockRejectedValueOnce(new Error('down'));
+    await act(() => view.queryClient.refetchQueries({ queryKey: [...reviewKeys.all, 'render'] }));
+    expect(await screen.findByText(/Could not update the preview/)).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    await waitFor(() => {
+      expect(screen.queryByText(/Could not update the preview/)).not.toBeInTheDocument();
     });
   });
 

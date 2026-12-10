@@ -26,5 +26,9 @@ export function useRenderedPost(draft: PostDraft, delayMs = RENDER_DELAY_MS) {
     /** Whether the shown post is older than the draft. */
     stale: key !== JSON.stringify(draft) || query.isPlaceholderData || query.isFetching,
     isPending: query.isPending,
+    /** Renders the draft again after a failure. */
+    retry: () => {
+      void query.refetch();
+    },
   };
 }

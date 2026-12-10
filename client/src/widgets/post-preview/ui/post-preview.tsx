@@ -6,7 +6,7 @@ import { reviewQueries, useRenderedPost, useReviewRepository } from '@/entities/
 import type { Review } from '@/entities/review';
 import { useReviewDraft } from '@/features/autosave-review';
 import { getErrorMessage } from '@/shared/api';
-import { ErrorState, Spinner } from '@/shared/ui';
+import { Button, ErrorState, Spinner } from '@/shared/ui';
 
 import { PostCard } from './post-card';
 import { ProblemList } from './problem-list';
@@ -52,14 +52,21 @@ function LoadedPreview({ review }: { readonly review: Review }): ReactNode {
     return rendered.error === null ? (
       <Spinner label="Rendering the post" />
     ) : (
-      <ErrorState title="Could not render the post" message={getErrorMessage(rendered.error)} />
+      <ErrorState
+        title="Could not render the post"
+        message={getErrorMessage(rendered.error)}
+        onRetry={rendered.retry}
+      />
     );
   }
   return (
     <section className={styles.root} aria-label="Post preview" aria-busy={rendered.stale}>
       {rendered.error !== null && (
         <p className={styles.renderError} role="alert">
-          Could not update the preview: {getErrorMessage(rendered.error)}
+          Could not update the preview: {getErrorMessage(rendered.error)}{' '}
+          <Button variant="secondary" size="sm" onClick={rendered.retry}>
+            Try again
+          </Button>
         </p>
       )}
       <PostCard post={rendered.post} coverUrl={coverUrl} />
