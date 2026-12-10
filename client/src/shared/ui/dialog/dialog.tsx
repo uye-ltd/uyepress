@@ -16,7 +16,7 @@ export interface DialogProps {
   readonly trigger?: ReactNode;
   readonly triggerVariant?: ButtonProps['variant'];
   readonly triggerSize?: ButtonProps['size'];
-  /** `fullscreen` fills the viewport with a black block that the content lays out itself. */
+  /** `fullscreen` fills the viewport with the page ground; the content lays itself out. */
   readonly size?: 'md' | 'fullscreen';
   readonly children: ReactNode;
 }

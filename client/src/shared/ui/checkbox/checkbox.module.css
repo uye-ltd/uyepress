@@ -41,10 +41,10 @@
   box-sizing: border-box;
   height: var(--control-height-lg);
   padding: 0 var(--space-3);
-  border: var(--border-highlight);
+  border: var(--border);
   border-radius: var(--radius);
-  background-color: var(--color-spine);
-  color: var(--color-spine-text);
+  background-color: var(--color-control);
+  color: var(--color-text);
   font-weight: var(--weight-strong);
 }
 
@@ -54,12 +54,12 @@
 }
 
 .row[data-look='highlight'] .box {
-  border: var(--border-spine);
+  border-color: var(--color-text);
   background-color: transparent;
-  color: var(--color-highlight-contrast);
+  color: var(--color-text);
 }
 
 .row[data-look='highlight'][data-checked] .box {
   border-color: var(--color-highlight-contrast);
-  background-color: transparent;
+  color: var(--color-highlight-contrast);
 }

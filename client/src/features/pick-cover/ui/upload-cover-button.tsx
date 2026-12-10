@@ -23,14 +23,7 @@ export function UploadCoverButton({ onFile, pending, look }: UploadCoverButtonPr
   return (
     <>
       {look === 'icon' ? (
-        <IconButton
-          label="Upload cover"
-          icon="plus"
-          size="lg"
-          tone="spine"
-          disabled={pending}
-          onClick={open}
-        />
+        <IconButton label="Upload cover" icon="plus" size="lg" disabled={pending} onClick={open} />
       ) : (
         <button type="button" className={styles.dashed} disabled={pending} onClick={open}>
           {pending && <Spinner label="Uploading cover" size="sm" />}

@@ -32,7 +32,6 @@
   --color-highlight-contrast: #111;
   --color-spine: #111;
   --color-spine-text: #fbfaf6;
-  --color-spine-muted: #b5b5b0;
   --color-spine-hover: #2d2b26;
   --color-spine-warning: #f2c462;
   --color-spine-danger: #ff8f97;
@@ -58,7 +57,6 @@
   --border-dashed: var(--border-width) dashed var(--color-border-addable);
   --border-transparent: var(--border-width) solid transparent;
   --border-spine: var(--border-width) solid var(--color-spine-text);
-  --border-highlight: var(--border-width) solid var(--color-highlight);
   --radius: 1px;
   --radius-round: 50%;
 

@@ -22,7 +22,7 @@ export interface CoverViewerBodyProps {
   readonly onClose: () => void;
 }
 
-/** State of an open viewer: a square cover between two black columns, or the empty state. */
+/** State of an open viewer: a square cover between two columns of panels, or the empty state. */
 export function CoverViewerBody({
   reviewId,
   covers,

@@ -13,10 +13,8 @@ export interface IconButtonProps extends Omit<
   /** Accessible name; also the tooltip. */
   readonly label: string;
   readonly icon: IconName;
-  /** `lg` is the 44px target with a large thin icon, for black blocks. */
+  /** `lg` is the 44px outlined target with a large thin icon, for controls on the page ground. */
   readonly size?: 'md' | 'sm' | 'lg';
-  /** `spine` is for buttons on a black block. */
-  readonly tone?: 'default' | 'spine';
 }
 
 /** Square button that shows an icon and is named by `label`. */
@@ -24,7 +22,6 @@ export function IconButton({
   label,
   icon,
   size = 'md',
-  tone = 'default',
   type = 'button',
   ...props
 }: IconButtonProps): ReactNode {
@@ -35,7 +32,6 @@ export function IconButton({
       aria-label={label}
       title={label}
       data-size={size}
-      data-tone={tone}
       className={styles.button}
     >
       <Icon name={icon} size={size === 'lg' ? 'lg' : 'sm'} thin={size === 'lg'} />

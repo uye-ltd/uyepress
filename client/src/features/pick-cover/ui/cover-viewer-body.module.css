@@ -3,64 +3,64 @@
   display: grid;
   grid-template-columns:
     minmax(13.75rem, 1fr)
-    min(100dvh, calc(100vw - 27.5rem))
+    min(calc(100dvh - 2 * var(--space-2)), calc(100% - 27.5rem - 2 * var(--space-2)))
     minmax(13.75rem, 1fr);
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto minmax(var(--control-height-lg), 1fr) auto;
+  gap: var(--space-2);
+  box-sizing: border-box;
   height: 100dvh;
+  padding: var(--space-2);
   overflow: hidden;
-  background-color: var(--color-spine);
-  color: var(--color-spine-text);
+  background-color: var(--color-bg);
+  color: var(--color-text);
 }
 
 .stage,
 .empty {
   grid-area: 1 / 2 / 4 / 3;
   align-self: center;
+  min-width: 0;
 }
 
 .empty {
   display: grid;
+  box-sizing: border-box;
   aspect-ratio: 1 / 1;
   place-items: center;
+  border: var(--border);
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
 }
 
 .previous,
 .next {
   display: grid;
+  min-width: 0;
 }
 
 .previous {
-  grid-area: 1 / 1 / 4 / 2;
+  grid-area: 2 / 1;
 }
 
 .next {
-  grid-area: 1 / 3 / 4 / 4;
+  grid-area: 2 / 3;
 }
 
 .topLeft,
-.topRight,
-.bottomLeft,
-.bottomRight {
-  position: relative;
-  z-index: var(--z-raised);
+.bottomLeft {
   box-sizing: border-box;
-  padding: var(--space-5);
-
-  /* The arrow column behind stays clickable; only the controls take the pointer. */
-  pointer-events: none;
-}
-
-.topLeft > *,
-.topRight > *,
-.bottomLeft > *,
-.bottomRight > * {
-  pointer-events: auto;
+  min-width: 0;
+  padding: var(--space-2);
+  border: var(--border);
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
 }
 
 .topLeft {
   grid-area: 1 / 1;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
 }
 
@@ -73,11 +73,6 @@
   grid-area: 1 / 3;
   display: flex;
   justify-content: flex-end;
-
-  /* The 32px icon sits in a 44px target: pull the button out so the glyph edge meets the padding. */
-  --edge: calc(var(--space-5) - (var(--control-height-lg) - 2rem) / 2 - 2rem / 6);
-
-  padding-right: var(--edge);
 }
 
 .bottomLeft {
@@ -96,16 +91,15 @@
 
 .dropHint {
   position: absolute;
-  z-index: var(--z-sticky);
   inset: var(--space-2);
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 0;
-  border: var(--border-highlight);
-  border-style: dashed;
-  background-color: var(--color-spine);
-  color: var(--color-highlight);
+  border: var(--border-dashed);
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
+  color: var(--color-text);
   font-size: var(--font-size-xl);
   font-weight: var(--weight-strong);
   pointer-events: none;
@@ -116,7 +110,6 @@
     grid-template-columns: auto 1fr auto;
     grid-template-rows: auto;
     align-content: start;
-    height: 100dvh;
     overflow-y: auto;
   }
 
@@ -128,34 +121,28 @@
 
   .topLeft {
     grid-area: 1 / 1 / 2 / 3;
-    padding: var(--space-3);
   }
 
   .topRight {
     grid-area: 1 / 3;
     align-items: center;
-    padding: var(--space-3) var(--space-3) var(--space-3) 0;
   }
 
   .previous {
     grid-area: 3 / 1;
-    padding: var(--space-3) 0 var(--space-3) var(--space-3);
   }
 
   .next {
     grid-area: 3 / 3;
-    padding: var(--space-3) var(--space-3) var(--space-3) 0;
   }
 
   .bottomRight {
     grid-area: 3 / 2;
     align-items: center;
     justify-content: center;
-    padding: var(--space-3);
   }
 
   .bottomLeft {
     grid-area: 4 / 1 / 5 / 4;
-    padding: var(--space-3);
   }
 }

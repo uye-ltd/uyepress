@@ -1,8 +1,11 @@
 .frame {
   width: 100%;
   aspect-ratio: 1 / 1;
+  box-sizing: border-box;
   overflow: auto;
-  background-color: var(--color-spine);
+  border: var(--border);
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
 }
 
 .zoom {
@@ -11,7 +14,7 @@
   aspect-ratio: 1 / 1;
   padding: 0;
   border: 0;
-  background-color: var(--color-spine);
+  background-color: var(--color-surface);
   cursor: zoom-in;
 }
 

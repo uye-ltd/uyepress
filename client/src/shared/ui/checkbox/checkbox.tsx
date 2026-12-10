@@ -9,7 +9,7 @@ export interface CheckboxProps {
   readonly checked: boolean;
   readonly onCheckedChange: (checked: boolean) => void;
   readonly disabled?: boolean;
-  /** `highlight` is a 44px yellow-outlined block that fills with yellow when checked, for black blocks. */
+  /** `highlight` is a 44px outlined block that fills with yellow when checked. */
   readonly look?: 'default' | 'highlight';
 }
 

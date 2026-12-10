@@ -14,7 +14,7 @@ The look of the client: a dense record catalogue made of sleeves, labels and ind
 
 | Role              | Tokens                                              | Use                                                             |
 | ----------------- | --------------------------------------------------- | --------------------------------------------------------------- |
-| Ground            | `--color-bg`                                        | The page behind the panels and the top bar                      |
+| Ground            | `--color-bg`                                        | The page behind the panels and the top bar; the cover viewer |
 | Panel             | `--color-surface`                                   | Panels and cards                                                |
 | Control           | `--color-control`                                   | Secondary buttons and unselected segments, tabs and toggles     |
 | Field             | `--color-field`                                     | Anything typed into, and chips                                  |
@@ -22,8 +22,8 @@ The look of the client: a dense record catalogue made of sleeves, labels and ind
 | Action            | `--color-primary` and its `-hover`, `-contrast`     | The main button, the selected segment, tab or card              |
 | Link              | `--color-link`                                      | Links and other accents drawn in the action color without a fill |
 | Destructive fill  | `--color-danger-fill` and its `-hover`, `--color-danger-contrast` | The `danger` button                            |
-| Highlight         | `--color-highlight`, `-contrast`                    | Marks that must be noticed: chosen cover, disagreement          |
-| Spine             | `--color-spine`, `-text`, `-muted`, `-hover`, `-warning`, `-danger` | Black blocks: the review header and the cover viewer. Text on them uses these colors, never the themed ones |
+| Highlight         | `--color-highlight`, `-contrast`                    | Marks that must be noticed: chosen cover, disagreement. The same in both themes          |
+| Spine             | `--color-spine`, `-text`, `-muted`, `-hover`, `-warning`, `-danger` | Black blocks: the review header. Text on them uses these colors, never the themed ones |
 | Status            | `--color-danger`, `-success`, `-warning`, `-info`   | Outcomes, always with text or an icon                           |
 | Telegram          | `--tg-*`                                            | The post preview only                                           |
 
@@ -54,6 +54,7 @@ The look of the client: a dense record catalogue made of sleeves, labels and ind
 - The Preview tab puts the post on the left and the album player on the right, with a `--border` line of full height between them. A long post scrolls alone, so the player stays in view. When the side panel is `36rem` or narrower, the player goes under the post and lists eight rows.
 - Panels are separated by `--space-2` of ground and have `--space-2` padding.
 - Controls in one row share a height: `--control-height`, `--control-height-sm` for chips, `--control-height-lg` in the cover viewer.
+- The cover viewer is a fullscreen grid on the ground: left column counter and upload panel, previous button, details panel; centre the square cover framed with `--border`, as tall as the viewport minus the padding and narrow enough to leave side columns of `13.75rem`; right column close, next button, zoom. Rows are auto, `1fr`, auto, so the two arrows are equally tall, and nothing overlaps. Below `60rem` it is one column: counter and close, cover, arrows around the zoom, details.
 - Toolbars align to the edges of their panel: tools on the left, modes on the right, free space between.
 - Pages sit on the ground: their content is inside `Panel`s, and any text placed directly on the ground (the page title) must keep 4.5:1 against it in both themes.
 - The editor column has no surface of its own: the header (black), publishing row, covers, post, and tech part are separate panels on the ground, `--space-2` apart.
@@ -75,9 +76,9 @@ Components of `client/src/shared/ui` that carry the style. Use them instead of d
 | Component                             | Use                                                               |
 | ------------------------------------- | ----------------------------------------------------------------- |
 | `Panel`                               | An outlined surface; an optional title is in small capitals       |
-| `Button`                              | Actions: `primary`, `secondary`, `danger`, `ghost`, `spine` (outlined in spine text on a black block), `dashed`                |
-| `IconButton`                          | An action shown as an icon with an accessible name; `lg` with `spine` is the 44px target with a large thin icon on a black block |
-| `Icon`                                | Every icon; text glyphs such as `×` are not icons. `thin` is the 1.5 stroke with square caps for large icons (`lg`, `xl`) on black blocks. The playback icons are solid |
+| `Button`                              | Actions: `primary`, `secondary`, `danger`, `ghost`, `spine` (outlined in spine text on the black header), `dashed`                |
+| `IconButton`                          | An action shown as an icon with an accessible name; `lg` is the 44px target, outlined with the control fill, with a large thin icon, for the page ground |
+| `Icon`                                | Every icon; text glyphs such as `×` are not icons. `thin` is the 1.5 stroke with square caps for large icons (`lg`, `xl`). The playback icons are solid |
 | `SegmentedControl`                    | One choice out of two to four; `stretch` fills the width with equal segments |
 | `Slider`                              | A position in a range, such as the time in a track: a ruled bar filled with the action color; its value is said in words |
 | `ScrollRegion`                        | A named block that scrolls by itself and takes the keyboard focus |
@@ -85,11 +86,11 @@ Components of `client/src/shared/ui` that carry the style. Use them instead of d
 | `TextField`, `SelectField`            | Labelled inputs over a shared `Field`; `compact` is the dashed, shorter input that adds an item to a row |
 | `ToggleGrid`                          | Any number of choices, as two columns of toggle buttons with optional counts |
 | `Switch`                              | An option that is on or off                                       |
-| `Checkbox`                            | A labelled choice; the `highlight` look is a 44px block outlined in highlight that fills with highlight when checked, for black blocks |
+| `Checkbox`                            | A labelled choice; the `highlight` look is a 44px block outlined in `--border` on the control fill that fills with highlight when checked |
 | `Badge`, `Chip`, `ChipButton`         | Statuses (`highlight` tone: yellow, for the review status), removable values, suggestions |
 | `CellGrid`, `Cell`                    | A ruled grid of cells that share single outlines: `quad` is four cells (two, then one when narrow), `fit` packs cells of 12rem or more |
 | `SectionLabel`                        | Small uppercase caption of a row or group of fields               |
-| `Dialog`, `ConfirmDialog`, `Toast`    | Layers above the page; `Dialog` with `size="fullscreen"` is a black block over the whole viewport with a visually hidden title (the cover viewer) |
+| `Dialog`, `ConfirmDialog`, `Toast`    | Layers above the page; `Dialog` with `size="fullscreen"` is the ground over the whole viewport with a visually hidden title (the cover viewer) |
 | `ErrorState`, `Skeleton`, `Spinner`   | Failure (with an optional retry, named by `retryLabel`) and loading |
 
 Entity components worth reusing: `FactList` with `FactRow` and `SourceList` (the ruled dossier rows: a small uppercase label about `6rem` wide, a strong value, source chips below; a disagreement between sources is a `--color-highlight` strip headed "Sources disagree"), `CoverThumbnail` (square cover with placeholder) and `CoverSleeve` (the review header's cover: outlined in spine text, a record in `--color-vinyl` peeking out, a yellow position mark, or a dashed "Add cover" square).

@@ -38,7 +38,7 @@ export type IconName = keyof typeof PATHS;
 export interface IconProps {
   readonly name: IconName;
   readonly size?: 'sm' | 'md' | 'lg' | 'xl';
-  /** A 1.5 stroke with square caps for large icons on black blocks. */
+  /** A 1.5 stroke with square caps for large icons. */
   readonly thin?: boolean;
 }
 

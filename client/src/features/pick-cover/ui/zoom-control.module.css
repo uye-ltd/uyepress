@@ -4,8 +4,9 @@
   width: 11rem;
   height: var(--control-height-lg);
   overflow: hidden;
-  border: var(--border-spine);
+  border: var(--border);
   border-radius: var(--radius);
+  background-color: var(--color-control);
 }
 
 .step {
@@ -17,8 +18,8 @@
   height: 100%;
   padding: 0;
   border: 0;
-  background-color: var(--color-spine);
-  color: var(--color-spine-text);
+  background-color: var(--color-control);
+  color: var(--color-text);
   cursor: pointer;
 }
 
@@ -28,7 +29,7 @@
 }
 
 .step:hover:not(:disabled) {
-  background-color: var(--color-spine-hover);
+  background-color: var(--color-hover);
 }
 
 .value {
@@ -37,7 +38,7 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  border-right: var(--border-spine);
-  border-left: var(--border-spine);
+  border-right: var(--border);
+  border-left: var(--border);
   font-weight: var(--weight-strong);
 }

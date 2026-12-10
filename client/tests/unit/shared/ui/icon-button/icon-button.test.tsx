@@ -16,8 +16,8 @@ describe('IconButton', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('has a large spine look for black blocks', () => {
-    render(<IconButton label="Upload" icon="plus" size="lg" tone="spine" />);
+  it('has a large outlined size', () => {
+    render(<IconButton label="Upload" icon="plus" size="lg" />);
 
     expect(screen.getByRole('button', { name: 'Upload' })).toHaveAttribute('data-size', 'lg');
   });

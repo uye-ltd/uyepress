@@ -31,12 +31,10 @@
 .button[data-size='lg'] {
   width: var(--control-height-lg);
   height: var(--control-height-lg);
+  border: var(--border);
+  background-color: var(--color-control);
 }
 
-.button[data-tone='spine'] {
-  color: var(--color-spine-text);
-}
-
-.button[data-tone='spine']:hover {
-  background-color: var(--color-spine-hover);
+.button[data-size='lg']:hover {
+  background-color: var(--color-hover);
 }

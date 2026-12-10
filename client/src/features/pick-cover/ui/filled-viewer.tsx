@@ -80,7 +80,7 @@ export function FilledViewer({
         <UploadCoverButton look="icon" pending={upload.pending} onFile={upload.send} />
       </div>
       <div className={styles.topRight}>
-        <IconButton label="Close" icon="close" size="lg" tone="spine" onClick={onClose} />
+        <IconButton label="Close" icon="close" size="lg" onClick={onClose} />
       </div>
       <div className={styles.bottomLeft}>
         <CoverDetails record={record} cover={cover} />
