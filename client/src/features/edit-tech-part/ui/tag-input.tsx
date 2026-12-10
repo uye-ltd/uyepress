@@ -60,7 +60,7 @@ export function TagInput({
           compact
           value={text}
           disabled={disabled}
-          placeholder="Add tag, press Enter"
+          placeholder="Add tag"
           onChange={setText}
           onKeyDown={(event) => {
             if (event.key === 'Enter' || event.key === ',') {
