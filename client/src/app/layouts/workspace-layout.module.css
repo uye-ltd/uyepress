@@ -8,7 +8,11 @@
 }
 
 .sidebar {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
   min-height: 0;
+  max-height: 100%;
   border: var(--border);
   border-radius: var(--radius);
   background-color: var(--color-surface);
@@ -25,6 +29,10 @@
   .workspace {
     grid-template-columns: minmax(0, 1fr);
     height: auto;
+  }
+
+  .sidebar {
+    max-height: none;
   }
 
   .content {
