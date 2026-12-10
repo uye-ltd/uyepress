@@ -80,7 +80,7 @@ Do not copy server data into Zustand. Invalidate query keys after a mutation (`<
 
 `createApiClient()` in `shared/api` adds an `X-Request-ID` header to every request. It throws error responses as `ApiError`, which carries RFC 9457 problem details, and failed `fetch` calls as `NetworkError`. Response validation errors are rethrown unchanged. `getErrorMessage()` turns any of them into text for the user; never render `error.message` directly.
 
-The contract comes from the uyepress FastAPI server: reviews, dossiers, tag suggestions, tech-field reset, covers, rendering, publishing, and channel settings under `/api/v1`, plus `/live` and `/ready`. MSW handlers in `shared/mocks` implement the contract; any other `/api/*` request gets a `404` problem response.
+The contract comes from the uyepress FastAPI server: reviews, dossiers, tag suggestions, tech-field reset, covers, rendering, publishing, channel settings, and album track lists under `/api/v1`, plus `/live` and `/ready`. MSW handlers in `shared/mocks` implement the contract; any other `/api/*` request gets a `404` problem response.
 
 ## Review workspace
 
@@ -92,8 +92,11 @@ The contract comes from the uyepress FastAPI server: reviews, dossiers, tag sugg
 | `features/edit-tech-part`                                    | Artist, album, year, label, hashtags with suggestions, link slots, per-field "Reset" to the dossier value (`tech_auto`)                                                  |
 | `features/pick-cover`, `refresh-lookup`, `autosave-review`   | Fullscreen cover viewer (paging, zoom, choice, upload by button or drop); automatic lookup, retry mutation and `useLookupSync`; background saving of drafts              |
 | `widgets/review-sidebar`, `review-editor`, `reference-panel` | Review list with search and filter; the editor column; the dossier in tabs                                                                                               |
+| `entities/playback`, `widgets/album-player`                  | Album track lists, the playback port with Spotify and Bandcamp adapters; the player beside the post preview (see Album player)                                           |
 
 Layout: `app/layouts/workspace-layout.tsx` is a pathless route around `/`, `/reviews/$reviewId`, and `/settings`. It keeps the sidebar and `ReviewDraftProvider` mounted while reviews switch. `pages/review` renders the editor and a side panel with Preview and Reference tabs. Preview is selected by default and the editor header keeps the counter visible.
+
+Side panel: the page grid is the editor (`1fr`) and the side panel, which is exactly `--post-column-width` + `--player-column-width` + the divider wide (both tokens in `tokens.css`). The panel is as tall as its content, up to the workspace. The Preview tab puts the post (in a `ScrollRegion`) beside the player, with a border between them. The panel is a container (`side-panel`): at `36rem` or narrower the player moves under the post and its track list holds at most eight rows. Below `72rem` the editor and the panel stack.
 
 Body contract: the server accepts `doc` → `paragraph | blockquote(paragraph+)`, inline `text` and `hardBreak`, and marks `bold`, `italic`, `underline`, `strike`, `code`, `spoiler`, `link` (`attrs.href` only). `createBodyExtensions()` limits the schema to it and `toReviewBody()` strips editor-only attributes. Shortcuts follow Telegram: ⌘B, ⌘I, ⌘U, ⌘⇧X strike, ⌘⇧P (or ⌘⇧S) spoiler, ⌘E monospace, ⌘K link, ⌘⇧B quote.
 
@@ -102,6 +105,20 @@ Autosave: `useDraftStore` (Zustand) keeps a local draft of each opened review's 
 Lookup: review queries poll every 1.5 s while `lookup_status` is `pending` or `running`; `useLookupSync` refreshes the dossier, covers, and tag suggestions when it finishes. `useAutoLookup` (called by the review editor) starts a lookup in the background once per review per session, when the last one failed or the dossier is older than seven days; it skips active lookups and unreadable dossiers and ignores failures (the lookup status shows them). The Reference panel shows a failed lookup with "Retry", and a missing dossier with "Look up". The MSW mocks simulate the lookup (`createReviewsDb({ lookupDelayMs })`), fail it for artists named "fail", and seed two reviews when `APP_ENABLE_MOCKS=true`.
 
 Publishing: `useRenderedPost` debounces the current draft and shares the server render between the preview and header counter. Publishing actions require a current render with no blocking problems and flush draft edits before sending. `entities/channel` owns the channel port. `features/manage-channels` edits and checks channels from Settings, and `features/publish-review` handles publish, schedule, test send, and update.
+
+## Album player
+
+`entities/playback` holds everything about playing an album; `widgets/album-player` draws it.
+
+- Tracks come from `GET /albums/tracks` through `AlbumRepository` (`albumQueries`). The Spotify client ID comes from `GET /albums/spotify-client`; the secret never reaches the browser.
+- `PlaybackAdapter` is the port of one service (`start`, `release`, optional `signIn`). `createSpotifyAdapter` (Web Playback SDK, loaded on the first start; the whole album is started with `context_uri` and `offset`, so Spotify moves to the next track itself) and `createBandcampAdapter` (an audio element; stream URLs are fetched just before a track starts, because they expire) are bound in `app/composition/dependencies.ts` and provided by `PlaybackAdaptersProvider`.
+- `createAlbumPlayback(adapters)` is the engine: a Zustand store (`PlaybackState`) with `play`, `toggle`, `skip`, `seek`, `stop`, and `release`. Every start or stop takes a new generation number. The `StartContext` an adapter receives reports progress, track changes, the end, and errors only while its generation is current, and `attach` stops a session that was superseded while it was starting. A late report from an old track cannot change the state.
+- Sign-in is a second port, `PlaybackSignIn` (`state`, `obstacle`, `start`). `useSignInState()` reads it; a service without sign-in counts as signed in. `createSpotifySession` implements it with PKCE: the code verifier and state wait in `sessionStorage`, and the tokens are kept in `localStorage` so that tabs share them. Refreshing runs inside a Web Lock (`navigator.locks`) named by the token key, because a refresh spends the refresh token of every tab. The `storage` event keeps the sign-in state of all tabs equal.
+- Spotify returns to `/` with `?code` or `?error`. `takeSpotifyRedirect()` runs first in `app/main.tsx`, before the router reads the address: it removes the parameters, goes back to the review the user left, and hands the outcome to `createDependencies`, which calls `spotifySession.complete()`. The code is therefore used once and never shown in the address.
+- `useConnect()` calls `useSaveDrafts()` before `signIn.start()` leaves the page, and refuses to leave when an edit is not saved.
+- `AlbumPlayerProvider` is mounted in `pages/review` above `Tabs`, so the music goes on when the Reference tab is open. `useReviewPlayer(reviewId)` creates one player per review: it stops when another review opens, or when the link of the playing album is gone, and frees the services when the page unmounts.
+- The player reads album links from the draft through `useDraftTech` (with the loaded review as the fallback), not from the saved review, so a link typed in the tech part is playable before autosave sends it. Changes are debounced by 700 ms to keep a half-typed URL from being requested. A link that appears while another service plays does not take over.
+- Position changes every second, so only `SeekBar` and the time labels subscribe to `position` through `usePlaybackState(playback, selector)`. Other components select `status`, `trackId`, or `album`, and do not render on each tick.
 
 ## Errors and logging
 

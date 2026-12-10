@@ -36,6 +36,10 @@ Create a review with an artist and album. When the lookup finishes, the review h
 
 Set the Telegram bot token and optional deadwax API keys in `server/.env`; the [server README](server/README.md#credentials) has step-by-step instructions. The app starts without them; publishing then answers 503.
 
+## Listening
+
+The player beside the post preview plays the albums linked in the technical part. Bandcamp needs nothing. Spotify needs Premium, the Spotify client ID and secret in `server/.env`, and the redirect URIs `http://127.0.0.1:8010/` and `http://127.0.0.1:8011/` in the Spotify app. Open the app by `127.0.0.1`, not `localhost`. See [Listening to albums](server/README.md#listening-to-albums).
+
 ## Channels
 
 Add the bot to each channel as an administrator with the "Post messages" right, then open **Settings** and register the channel with its `@username` or numeric `-100…` chat ID and press "Check". See [Credentials](server/README.md#credentials).
