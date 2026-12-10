@@ -104,6 +104,18 @@ describe('ReviewBodyEditor links and quotes', () => {
     });
   });
 
+  it('places the cursor with a click after a selection', async () => {
+    const { textbox } = renderEditor();
+    await selectAll(textbox);
+
+    // Later than ProseMirror's double-click window, so this is a single click.
+    const later = Date.now() + 1000;
+    vi.spyOn(Date, 'now').mockReturnValue(later);
+    await userEvent.click(textbox);
+
+    expect(document.getSelection()?.isCollapsed).toBe(true);
+  });
+
   it('inserts a link at the cursor and cancels the dialog', async () => {
     const { onChange, textbox } = renderEditor({ type: 'doc', content: [{ type: 'paragraph' }] });
     await userEvent.click(textbox);

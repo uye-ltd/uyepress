@@ -8,6 +8,13 @@ import { resetAutoLookupStore } from '@/features/refresh-lookup/model/auto-looku
 
 import { server } from './msw';
 
+// Script tests run in Node, without a DOM.
+if ('Selection' in globalThis) {
+  // happy-dom has no layout and no Selection.modify. ProseMirror calls it when a single click moves
+  // the cursor, then checks the result and sets the selection itself if nothing moved.
+  Selection.prototype.modify = () => undefined;
+}
+
 beforeAll(() => {
   // Any request without a handler fails the test; tests never reach the network.
   server.listen({ onUnhandledFrame: 'error' });
