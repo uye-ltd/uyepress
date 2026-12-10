@@ -21,21 +21,19 @@ export function PostCard({
       <img className={styles.cover} src={coverUrl} alt="Cover" />
     );
   return (
-    <div className={styles.backdrop}>
-      <article className={styles.card} data-mode={post.mode}>
-        {post.mode === 'caption' ? (
-          cover
-        ) : (
-          <div className={styles.linkPreview} aria-label="Link preview">
-            {cover}
-          </div>
-        )}
-        {post.text === '' ? (
-          <p className={styles.empty}>The post is empty.</p>
-        ) : (
-          <PostText text={post.text} entities={post.entities} />
-        )}
-      </article>
-    </div>
+    <article className={styles.card} data-mode={post.mode}>
+      {post.mode === 'caption' ? (
+        cover
+      ) : (
+        <div className={styles.linkPreview} aria-label="Link preview">
+          {cover}
+        </div>
+      )}
+      {post.text === '' ? (
+        <p className={styles.empty}>The post is empty.</p>
+      ) : (
+        <PostText text={post.text} entities={post.entities} />
+      )}
+    </article>
   );
 }

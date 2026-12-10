@@ -49,7 +49,7 @@ The look of the client: a dense record catalogue made of sleeves, labels and ind
 
 ## Layout
 
-- The workspace has three columns: reviews, editor, side panel. Editor and side panel share the free width 3:2, the panel never narrower than `--panel-width`. Each scrolls by itself; below `72rem` they stack.
+- The workspace has three columns: reviews, editor, side panel. Editor and side panel share the free width 3:2, the panel never narrower than `--panel-width`. The side panel is as tall as its content, up to the height of the workspace. Each scrolls by itself; below `72rem` they stack.
 - Panels are separated by `--space-2` of ground and have `--space-2` padding.
 - Controls in one row share a height: `--control-height`, `--control-height-sm` for chips, `--control-height-lg` in the cover viewer.
 - Toolbars align to the edges of their panel: tools on the left, modes on the right, free space between.

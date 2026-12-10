@@ -3,19 +3,13 @@
   gap: var(--space-3);
 }
 
-.backdrop {
-  padding: var(--space-3);
-  border: var(--border);
-  border-radius: var(--radius);
-  background-color: var(--tg-backdrop);
-}
-
 .card {
   display: grid;
   width: 100%;
   max-width: var(--tg-width);
   margin-inline: auto;
   overflow: hidden;
+  border: var(--border);
   border-radius: var(--tg-radius);
   background-color: var(--tg-bubble);
   color: var(--tg-text);
