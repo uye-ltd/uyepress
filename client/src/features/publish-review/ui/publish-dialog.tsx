@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useRef } from 'react';
 import type { ReactNode } from 'react';
 
 import { channelQueries, useChannelRepository } from '@/entities/channel';
@@ -21,6 +22,7 @@ export interface PublishDialogProps {
 
 /** Dialog that publishes a review now or schedules it: channel, silent, and time. */
 export function PublishDialog(props: PublishDialogProps): ReactNode {
+  const busy = useRef(false);
   const channels = useQuery({
     ...channelQueries.list(useChannelRepository()),
     enabled: props.open,
@@ -28,13 +30,24 @@ export function PublishDialog(props: PublishDialogProps): ReactNode {
   return (
     <Dialog
       open={props.open}
-      onOpenChange={props.onOpenChange}
+      onOpenChange={(open) => {
+        // The failure is shown by the form, so it must stay mounted while a send runs.
+        if (open || !busy.current) {
+          props.onOpenChange(open);
+        }
+      }}
       title={props.initialWhen === 'now' ? 'Publish the post' : 'Schedule the post'}
     >
       {/* Mounted only while open, so each opening starts from fresh values. */}
       {props.open &&
         (channels.isSuccess ? (
-          <PublishForm {...props} channels={channels.data} />
+          <PublishForm
+            {...props}
+            channels={channels.data}
+            onBusyChange={(next) => {
+              busy.current = next;
+            }}
+          />
         ) : (
           <ChannelsState error={channels.error} />
         ))}

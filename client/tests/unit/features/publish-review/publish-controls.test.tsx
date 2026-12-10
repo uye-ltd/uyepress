@@ -206,3 +206,27 @@ describe('PublishControls', () => {
     });
   });
 });
+
+describe('PublishControls while a send runs', () => {
+  it('keeps the dialog open, with Cancel disabled, until a failure is shown', async () => {
+    const { user, testSend } = await setup();
+    let reject: (error: Error) => void = () => undefined;
+    testSend.mockReturnValueOnce(
+      new Promise((_resolve, rejectFn: (error: Error) => void) => {
+        reject = rejectFn;
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Test send' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Send a test post' }));
+    await user.click(await dialog.findByRole('button', { name: 'Send test' }));
+    await waitFor(() => {
+      expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    });
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog', { name: 'Send a test post' })).toBeVisible();
+    reject(new Error('boom'));
+    expect(await dialog.findByText(/Could not send the test|boom|went wrong/i)).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Send a test post' })).toBeVisible();
+    expect(dialog.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  });
+});

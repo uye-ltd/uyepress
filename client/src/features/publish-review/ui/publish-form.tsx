@@ -5,10 +5,8 @@ import type { Channel } from '@/entities/channel';
 import type { Review } from '@/entities/review';
 import { Button, SegmentedControl, Switch, TextField } from '@/shared/ui';
 
-import { pickChannels } from '../model/last-channel';
-import type { PublishErrorMessage } from '../model/publish-error';
 import { parseScheduleTime, suggestScheduleTime, toLocalInputValue } from '../model/schedule-time';
-import { useSendActions } from '../model/use-send-actions';
+import { useSendForm } from '../model/use-send-form';
 
 import { ChannelPicker } from './channel-picker';
 import { InlineError } from './inline-error';
@@ -29,6 +27,7 @@ export interface PublishFormProps {
   readonly blocked: boolean;
   readonly initialWhen: PublishWhen;
   readonly onOpenChange: (open: boolean) => void;
+  readonly onBusyChange: (busy: boolean) => void;
   /** Saves pending edits; resolves to whether the server has all of them. */
   readonly saveDraft: () => Promise<boolean>;
 }
@@ -46,21 +45,30 @@ function initialTime(review: Review): string {
 export function PublishForm({
   review,
   onOpenChange,
+  onBusyChange,
   initialWhen,
   saveDraft,
   blocked,
   channels,
 }: PublishFormProps): ReactNode {
-  const send = useSendActions(review, saveDraft);
-  const { options, initialId } = pickChannels(channels, 'publish', review.publication?.channel_id);
+  const form = useSendForm({
+    review,
+    channels,
+    purpose: 'publish',
+    preferredChannelId: review.publication?.channel_id,
+    blocked,
+    saveDraft,
+    onClose: () => {
+      onOpenChange(false);
+    },
+    onBusyChange,
+  });
+  const { channel, channelId, setChannelId } = form;
   const [when, setWhen] = useState<PublishWhen>(initialWhen);
-  const [channelId, setChannelId] = useState(initialId);
   const [silent, setSilent] = useState(Boolean(review.publication?.silent));
   const [time, setTime] = useState(() => initialTime(review));
   const [minTime] = useState(() => toLocalInputValue(new Date()));
   const [timeError, setTimeError] = useState<string | undefined>(undefined);
-  const [failure, setFailure] = useState<PublishErrorMessage | undefined>(undefined);
-  const channel = blocked || send.busy ? undefined : options.find((item) => item.id === channelId);
 
   const submit = async (target: Channel): Promise<void> => {
     const schedule = when === 'schedule' ? parseScheduleTime(time, new Date()) : undefined;
@@ -69,15 +77,11 @@ export function PublishForm({
       return;
     }
     setTimeError(undefined);
-    setFailure(undefined);
-    const outcome =
-      schedule === undefined
-        ? await send.publish(target, silent)
-        : await send.schedule(target, silent, schedule.at);
-    setFailure(outcome);
-    if (outcome === undefined) {
-      onOpenChange(false);
-    }
+    await form.submit(
+      (send, to) =>
+        schedule === undefined ? send.publish(to, silent) : send.schedule(to, silent, schedule.at),
+      target,
+    );
   };
 
   return (
@@ -91,7 +95,7 @@ export function PublishForm({
         }
       }}
     >
-      <ChannelPicker channels={options} value={channelId} onChange={setChannelId} />
+      <ChannelPicker channels={form.options} value={channelId} onChange={setChannelId} />
       <SegmentedControl label="When" value={when} options={WHEN_OPTIONS} onValueChange={setWhen} />
       {when === 'schedule' && (
         <TextField
@@ -108,10 +112,11 @@ export function PublishForm({
         <Switch label="Send silently" checked={silent} onCheckedChange={setSilent} />
         <span aria-hidden="true">Send silently, without a notification sound</span>
       </div>
-      {failure !== undefined && <InlineError {...failure} />}
+      {form.failure !== undefined && <InlineError {...form.failure} />}
       <div className={styles.formActions}>
         <Button
           variant="secondary"
+          disabled={form.busy}
           onClick={() => {
             onOpenChange(false);
           }}
