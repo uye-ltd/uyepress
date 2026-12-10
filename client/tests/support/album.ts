@@ -45,6 +45,7 @@ export function createFakeAlbumRepository(albums?: readonly Album[]): AlbumRepos
       }
       return `https://t4.bcbits.com/stream/${trackId}`;
     },
+    spotifyClientId: () => Promise.resolve('mock-spotify-client'),
   };
 }
 
@@ -60,6 +61,10 @@ export function describeAlbumRepositoryContract(name: string, create: () => Albu
 
     it('rejects a URL that is not an album', async () => {
       await expect(create().tracks('https://example.com/album/x')).rejects.toThrow();
+    });
+
+    it('knows the Spotify client ID', async () => {
+      await expect(create().spotifyClientId()).resolves.toBe('mock-spotify-client');
     });
 
     it('resolves the stream of a playable track only', async () => {

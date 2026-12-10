@@ -14,7 +14,7 @@ async function openPlayer(page: Page) {
 
 test('plays a Bandcamp album across tabs and stops when the review changes', async ({ page }) => {
   const player = await openPlayer(page);
-  await expect(player.getByText('Spotify playback is not available yet')).toBeVisible();
+  await expect(player.getByText(/Spotify does not accept localhost/)).toBeVisible();
   await player.getByRole('button', { name: 'Bandcamp' }).click();
 
   // The first mock track lasts four seconds, then the next one starts.

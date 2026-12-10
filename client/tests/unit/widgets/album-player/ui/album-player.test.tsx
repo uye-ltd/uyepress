@@ -1,8 +1,10 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { createStore } from 'zustand';
 
-import type { Album } from '@/entities/playback';
+import { PlaybackError } from '@/entities/playback';
+import type { Album, PlaybackSignIn, SignInState } from '@/entities/playback';
 import { useReviewRepository } from '@/entities/review';
 import type { Review } from '@/entities/review';
 import { useReviewDraft } from '@/features/autosave-review';
@@ -49,13 +51,18 @@ function LinkField({ review }: { readonly review: Review }) {
 
 function renderPlayer(
   reviews: readonly Review[],
-  { withSpotify = false, albums }: { withSpotify?: boolean; albums?: readonly Album[] } = {},
+  {
+    albums,
+    signIn,
+    delayMs = 20,
+  }: { albums?: readonly Album[]; signIn?: PlaybackSignIn; delayMs?: number } = {},
 ) {
   const bandcamp = createFakePlaybackAdapter('bandcamp');
   const spotify = createFakePlaybackAdapter('spotify');
   const albumRepository = createFakeAlbumRepository(
     albums ?? [makeAlbum('bandcamp'), makeAlbum('spotify')],
   );
+  const reviewRepository = createFakeReviewRepository(reviews);
   const tracks = vi.spyOn(albumRepository, 'tracks');
   const tree = (id: string, shown = true) => (
     <AlbumPlayerProvider reviewId={id}>
@@ -64,15 +71,17 @@ function renderPlayer(
     </AlbumPlayerProvider>
   );
   const view = renderWithProviders(tree('r1'), {
-    reviewRepository: createFakeReviewRepository(reviews),
+    reviewRepository,
     albumRepository,
-    playbackAdapters: withSpotify ? [bandcamp.adapter, spotify.adapter] : [bandcamp.adapter],
+    delayMs,
+    playbackAdapters: [bandcamp.adapter, { ...spotify.adapter, ...(signIn && { signIn }) }],
   });
   return {
     ...view,
     bandcamp,
     spotify,
     tracks,
+    reviewRepository,
     show: (id: string, shown?: boolean) => {
       view.rerender(tree(id, shown));
     },
@@ -91,23 +100,24 @@ const pressPlay = async () => {
 };
 const both = { spotify: SPOTIFY_URL, bandcamp: BANDCAMP_URL };
 
+function makeSignIn(
+  initial: SignInState = { status: 'signed-out', problem: null },
+  obstacle: () => Promise<string | null> = () => Promise.resolve(null),
+) {
+  const state = createStore<SignInState>()(() => initial);
+  const start = vi.fn<() => Promise<void>>(() => Promise.resolve());
+  return { state, obstacle: vi.fn(obstacle), start };
+}
+
 describe('AlbumPlayer', () => {
-  it('prefers Spotify, and says that it cannot play yet', async () => {
-    const { tracks } = renderPlayer([reviewWith(both)]);
+  it('prefers Spotify', async () => {
+    const { spotify, tracks } = renderPlayer([reviewWith(both)]);
 
     expect(await button('Spotify')).toHaveAttribute('aria-pressed', 'true');
-    expect(await screen.findByText('Spotify playback is not available yet')).toBeVisible();
-    expect(await row('One')).toBeDisabled();
-    expect(await button('Play')).toHaveAttribute('aria-disabled', 'true');
-    expect(tracks.mock.calls).toEqual([[SPOTIFY_URL]]);
-  });
-
-  it('plays Spotify once it has an adapter', async () => {
-    const { spotify } = renderPlayer([reviewWith(both)], { withSpotify: true });
-
     await pressPlay();
 
     expect(spotify.titles()).toEqual(['One']);
+    expect(tracks.mock.calls).toEqual([[SPOTIFY_URL]]);
   });
 
   it('shows Bandcamp on request', async () => {
@@ -252,7 +262,7 @@ describe('AlbumPlayer', () => {
   });
 
   it('explains a playback failure and plays again on request', async () => {
-    const { spotify } = renderPlayer([reviewWith(both)], { withSpotify: true });
+    const { spotify } = renderPlayer([reviewWith(both)]);
     await pressPlay();
     spotify.last().context.onError(new Error('x'));
 
@@ -310,5 +320,129 @@ describe('AlbumPlayer', () => {
 
     expect(await screen.findByText('1:01')).toBeVisible();
     expect(renders).toHaveBeenCalledTimes(before);
+  });
+});
+
+describe('Signing in', () => {
+  it('shows the tracks and connects on request only', async () => {
+    const signIn = makeSignIn();
+    renderPlayer([reviewWith(both)], { signIn });
+
+    expect(await screen.findByText('Sign in to Spotify to play')).toBeVisible();
+    expect(await row('One')).toBeDisabled();
+    expect(await button('Play')).toHaveAttribute('aria-disabled', 'true');
+    // Safari would not scroll the list otherwise.
+    expect(screen.getByRole('list', { name: 'Tracks' })).toHaveAttribute('tabindex', '0');
+    expect(signIn.start).not.toHaveBeenCalled();
+    await userEvent.click(await button('Connect Spotify'));
+
+    expect(signIn.start).toHaveBeenCalledOnce();
+  });
+
+  it('opens the player once the user is signed in', async () => {
+    const signIn = makeSignIn({ status: 'signing-in', problem: null });
+    const { spotify } = renderPlayer([reviewWith(both)], { signIn });
+    expect(await screen.findByText('Connecting to Spotify…')).toBeVisible();
+    signIn.state.setState({ status: 'signed-in' });
+
+    await pressPlay();
+
+    expect(spotify.titles()).toEqual(['One']);
+    expect(screen.getByRole('list', { name: 'Tracks' })).not.toHaveAttribute('tabindex');
+  });
+
+  it('says why the last sign-in failed', async () => {
+    renderPlayer([reviewWith(both)], {
+      signIn: makeSignIn({ status: 'signed-out', problem: 'It failed' }),
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('It failed');
+    expect(await button('Connect Spotify')).toBeVisible();
+  });
+
+  it('says why signing in is not possible, without the button', async () => {
+    renderPlayer([reviewWith(both)], {
+      signIn: makeSignIn(undefined, () => Promise.resolve('Not configured')),
+    });
+
+    expect(await screen.findByText('Not configured')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Connect Spotify' })).not.toBeInTheDocument();
+  });
+
+  it('retries when it cannot find out', async () => {
+    const signIn = makeSignIn();
+    signIn.obstacle.mockRejectedValueOnce(new PlaybackError('No answer'));
+    renderPlayer([reviewWith(both)], { signIn });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No answer');
+    await userEvent.click(await button('Try again'));
+
+    expect(await button('Connect Spotify')).toBeVisible();
+  });
+
+  it('saves the edits before it leaves', async () => {
+    const signIn = makeSignIn();
+    const { reviewRepository } = renderPlayer([reviewWith(both)], { signIn, delayMs: 60_000 });
+    const update = vi.spyOn(reviewRepository, 'update');
+    await screen.findByText('Sign in to Spotify to play');
+    fireEvent.change(screen.getByLabelText('Links'), { target: { value: JSON.stringify(both) } });
+    await userEvent.click(await button('Connect Spotify'));
+
+    await waitFor(() => {
+      expect(signIn.start).toHaveBeenCalledOnce();
+    });
+    expect(update).toHaveBeenCalledOnce();
+    expect(update.mock.invocationCallOrder[0]).toBeLessThan(
+      signIn.start.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it('waits for a save in progress', async () => {
+    const signIn = makeSignIn();
+    const { reviewRepository } = renderPlayer([reviewWith(both)], { signIn, delayMs: 0 });
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const original = reviewRepository.update.bind(reviewRepository);
+    const update = vi.spyOn(reviewRepository, 'update').mockImplementation(async (...args) => {
+      await held;
+      return original(...args);
+    });
+    await screen.findByText('Sign in to Spotify to play');
+    fireEvent.change(screen.getByLabelText('Links'), { target: { value: JSON.stringify(both) } });
+    await waitFor(() => {
+      expect(update).toHaveBeenCalled();
+    });
+    await userEvent.click(await button('Connect Spotify'));
+    expect(signIn.start).not.toHaveBeenCalled();
+    release();
+
+    await waitFor(() => {
+      expect(signIn.start).toHaveBeenCalledOnce();
+    });
+  });
+
+  it('stays when the edits cannot be saved', async () => {
+    const signIn = makeSignIn();
+    const { reviewRepository } = renderPlayer([reviewWith(both)], { signIn, delayMs: 60_000 });
+    vi.spyOn(reviewRepository, 'update').mockRejectedValue(new Error('x'));
+    await screen.findByText('Sign in to Spotify to play');
+    fireEvent.change(screen.getByLabelText('Links'), { target: { value: JSON.stringify(both) } });
+    await userEvent.click(await button('Connect Spotify'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('edits are not saved');
+    expect(signIn.start).not.toHaveBeenCalled();
+  });
+
+  it('frees the services when the page closes, not when the review changes', async () => {
+    const other = reviewWith({ bandcamp: BANDCAMP_URL }, { id: 'r2' });
+    const { spotify, show, unmount } = renderPlayer([reviewWith(both), other]);
+    await pressPlay();
+    show('r2');
+    expect(spotify.release).not.toHaveBeenCalled();
+    unmount();
+
+    expect(spotify.release).toHaveBeenCalledOnce();
   });
 });

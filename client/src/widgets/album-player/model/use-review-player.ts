@@ -21,6 +21,12 @@ export function useReviewPlayer(reviewId: string): AlbumPlayerValue {
     },
     [playback, reviewId],
   );
+  useEffect(
+    () => () => {
+      playback.release();
+    },
+    [playback],
+  );
   useEffect(() => {
     const url = playback.state.getState().album?.url;
     if (links !== null && url !== undefined && !Object.values(links).includes(url)) {

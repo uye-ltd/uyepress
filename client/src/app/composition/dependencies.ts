@@ -6,8 +6,13 @@ import { createHttpCoverRepository } from '@/entities/cover';
 import type { CoverRepository } from '@/entities/cover';
 import { createHttpDossierRepository } from '@/entities/dossier';
 import type { DossierRepository } from '@/entities/dossier';
-import { createBandcampAdapter, createHttpAlbumRepository } from '@/entities/playback';
-import type { AlbumRepository, PlaybackAdapter } from '@/entities/playback';
+import {
+  createBandcampAdapter,
+  createHttpAlbumRepository,
+  createSpotifyAdapter,
+  createSpotifySession,
+} from '@/entities/playback';
+import type { AlbumRepository, PlaybackAdapter, SpotifyRedirect } from '@/entities/playback';
 import { createHttpReviewRepository } from '@/entities/review';
 import type { ReviewRepository } from '@/entities/review';
 import { createApiClient, isTransientError } from '@/shared/api';
@@ -52,10 +57,18 @@ export function createQueryClient(logger: Logger): QueryClient {
   });
 }
 
-/** Composition root: binds ports to adapters for the running application. */
-export function createDependencies(config: AppConfig, logger: Logger): AppDependencies {
+/** Composition root: binds ports to adapters; finishes the Spotify sign-in the page returned from. */
+export function createDependencies(
+  config: AppConfig,
+  logger: Logger,
+  spotifyRedirect: SpotifyRedirect | null = null,
+): AppDependencies {
   const apiClient = createApiClient({ baseUrl: config.apiBaseUrl });
   const albumRepository = createHttpAlbumRepository(apiClient);
+  const spotifySession = createSpotifySession(albumRepository);
+  if (spotifyRedirect !== null) {
+    void spotifySession.complete(spotifyRedirect);
+  }
   return {
     logger,
     queryClient: createQueryClient(logger),
@@ -65,6 +78,9 @@ export function createDependencies(config: AppConfig, logger: Logger): AppDepend
     coverRepository: createHttpCoverRepository(apiClient),
     channelRepository: createHttpChannelRepository(apiClient),
     albumRepository,
-    playbackAdapters: [createBandcampAdapter(albumRepository)],
+    playbackAdapters: [
+      createSpotifyAdapter(spotifySession),
+      createBandcampAdapter(albumRepository),
+    ],
   };
 }

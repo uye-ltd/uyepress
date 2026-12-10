@@ -201,7 +201,9 @@ function albumHandlers(baseUrl: string) {
           });
     }),
 
-    http.get(`${albums}/spotify-client`, () => HttpResponse.json({ client_id: null })),
+    http.get(`${albums}/spotify-client`, () =>
+      HttpResponse.json({ client_id: 'mock-spotify-client' }),
+    ),
   ];
 }
 

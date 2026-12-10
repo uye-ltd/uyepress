@@ -17,8 +17,11 @@ export interface TrackListProps {
 
 /** All tracks of the album; scrolls when the player is too short. */
 export function TrackList({ tracks, currentId, playing, onPlay }: TrackListProps): ReactNode {
+  // Safari does not scroll a list by keyboard when none of its buttons takes the focus.
+  const inert = onPlay === undefined || !tracks.some((track) => track.playable);
   return (
-    <ol className={styles.list} aria-label="Tracks">
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the list scrolls by keyboard only when it takes focus
+    <ol className={styles.list} aria-label="Tracks" tabIndex={inert ? 0 : undefined}>
       {tracks.map((track) => (
         <li key={track.id} className={styles.item}>
           <TrackRow

@@ -5,6 +5,7 @@ import { firstPlayable, nearestPlayable } from './album';
 import type { Album, AlbumService, AlbumTrack } from './album';
 import type { PlaybackAdapter, PlaybackSession, StartContext } from './playback-adapter';
 import { PlaybackError } from './playback-error';
+import type { PlaybackSignIn } from './sign-in';
 
 export interface PlaybackState {
   readonly album: Album | null;
@@ -29,8 +30,8 @@ const IDLE: PlaybackState = {
 /** Plays one album at a time. Commands name the album, and load it when another one is loaded. */
 export interface AlbumPlayback {
   readonly state: Pick<StoreApi<PlaybackState>, 'getState' | 'getInitialState' | 'subscribe'>;
-  /** Whether albums of `service` can be played. */
-  canPlay(service: AlbumService): boolean;
+  /** Sign-in that albums of `service` need, if any. */
+  signIn(service: AlbumService): PlaybackSignIn | undefined;
   /** Starts a track, or pauses and resumes it when it is the current one. */
   play(album: Album, trackId: string): void;
   /** Pauses or resumes the current track; starts the first one when there is none. */
@@ -40,6 +41,8 @@ export interface AlbumPlayback {
   seek(album: Album, seconds: number): void;
   /** Stops and unloads the album. */
   stop(): void;
+  /** Stops and frees the services; the player can still start again. */
+  release(): void;
 }
 
 /** Creates a stopped player over the adapters of the services that can play. */
@@ -177,7 +180,7 @@ export function createAlbumPlayback(adapters: readonly PlaybackAdapter[]): Album
 
   return {
     state: store,
-    canPlay: (service) => adapters.some((adapter) => adapter.service === service),
+    signIn: (service) => adapters.find((adapter) => adapter.service === service)?.signIn,
     play: (album, trackId) => {
       const state = store.getState();
       if (state.album?.url === album.url && state.trackId === trackId) {
@@ -210,6 +213,13 @@ export function createAlbumPlayback(adapters: readonly PlaybackAdapter[]): Album
     stop: () => {
       release();
       store.setState(IDLE);
+    },
+    release: () => {
+      release();
+      store.setState(IDLE);
+      for (const adapter of adapters) {
+        adapter.release();
+      }
     },
   };
 }

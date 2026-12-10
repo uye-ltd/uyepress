@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
 
-import { getPlaybackErrorMessage } from '@/entities/playback';
+import { getPlaybackErrorMessage, useSignInState } from '@/entities/playback';
 import type { Album, AlbumTrack } from '@/entities/playback';
 
-import { SERVICE_NAMES } from '../model/album-links';
 import { useAlbumPlayer } from '../model/player-context';
 
 import { PlayerNotice } from './player-notice';
 import { SeekBar } from './seek-bar';
+import { SignInNotice } from './sign-in-notice';
 
 export interface PlayerHeadProps {
   readonly album: Album;
@@ -20,10 +20,10 @@ export interface PlayerHeadProps {
 /** The line under the buttons: the seek bar, or why nothing plays. */
 export function PlayerHead({ album, track, error, action }: PlayerHeadProps): ReactNode {
   const { playback } = useAlbumPlayer();
-  if (!playback.canPlay(album.service)) {
-    return (
-      <PlayerNotice>{SERVICE_NAMES[album.service]} playback is not available yet</PlayerNotice>
-    );
+  const signIn = playback.signIn(album.service);
+  const { status } = useSignInState(signIn);
+  if (signIn !== undefined && status !== 'signed-in') {
+    return <SignInNotice service={album.service} signIn={signIn} />;
   }
   if (track === undefined) {
     return <PlayerNotice>No track of this album can be played</PlayerNotice>;

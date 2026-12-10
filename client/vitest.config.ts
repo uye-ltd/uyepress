@@ -11,6 +11,8 @@ export default defineConfig((env) =>
     },
     test: {
       environment: 'happy-dom',
+      // MSW answers for other origins too; it does not implement their CORS preflights.
+      environmentOptions: { happyDOM: { settings: { fetch: { disableSameOriginPolicy: true } } } },
       include: ['tests/{unit,scripts}/**/*.test.{ts,tsx}'],
       setupFiles: ['./tests/support/setup.ts'],
       sequence: { shuffle: true },

@@ -94,7 +94,7 @@ export function createDraftSaver({
     flush,
     flushAll: async (options) => {
       const ids = Object.entries(store.getState().drafts)
-        .filter(([id, draft]) => draft.dirty.length > 0 || timers.has(id))
+        .filter(([id, draft]) => draft.dirty.length > 0 || draft.saving || timers.has(id))
         .map(([id]) => id);
       await Promise.all(ids.map((id) => flush(id, options)));
     },

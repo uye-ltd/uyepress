@@ -1,4 +1,9 @@
-import { firstPlayable, nearestPlayable, usePlaybackState } from '@/entities/playback';
+import {
+  firstPlayable,
+  nearestPlayable,
+  usePlaybackState,
+  useSignInState,
+} from '@/entities/playback';
 import type { Album, AlbumTrack } from '@/entities/playback';
 
 import { useAlbumPlayer } from './player-context';
@@ -30,15 +35,23 @@ const NOTHING: AlbumView = {
   onPlay: undefined,
 };
 
-/** Reads the playback state of `album`, if it has loaded; renders when the track or the status changes. */
-export function useAlbumView(album: Album | undefined): AlbumView {
+/** Returns `album` if the user is signed in to its service. */
+function useAccessible(album: Album | undefined): Album | undefined {
   const { playback } = useAlbumPlayer();
+  const { status } = useSignInState(album && playback.signIn(album.service));
+  return status === 'signed-in' ? album : undefined;
+}
+
+/** Reads the playback state of `shown`, if it has loaded and may play; renders when the track or the status changes. */
+export function useAlbumView(shown: Album | undefined): AlbumView {
+  const { playback } = useAlbumPlayer();
+  const album = useAccessible(shown);
   const loadedId = usePlaybackState(playback, (state) =>
     state.album !== null && state.album.url === album?.url ? state.trackId : null,
   );
   const status = usePlaybackState(playback, (state) => state.status);
   const error = usePlaybackState(playback, (state) => state.error);
-  if (album === undefined || !playback.canPlay(album.service)) {
+  if (album === undefined) {
     return NOTHING;
   }
   const loaded = album.tracks.find((track) => track.id === loadedId);

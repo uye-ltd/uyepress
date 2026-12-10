@@ -1,4 +1,4 @@
-import { albumsStream, albumsTracks } from '@/shared/api';
+import { albumsSpotifyClient, albumsStream, albumsTracks } from '@/shared/api';
 import type { ApiClient } from '@/shared/api';
 
 import type { AlbumRepository } from '../model/repository';
@@ -18,6 +18,10 @@ export function createHttpAlbumRepository(client: ApiClient): AlbumRepository {
         throwOnError: true,
       });
       return data.url;
+    },
+    spotifyClientId: async () => {
+      const { data } = await albumsSpotifyClient({ client, throwOnError: true });
+      return data.client_id;
     },
   };
 }

@@ -5,6 +5,7 @@ import './styles/global.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { takeSpotifyRedirect } from '@/entities/playback';
 import { applyStoredTheme } from '@/features/toggle-theme';
 import { readAppConfig } from '@/shared/config';
 import { createLogger } from '@/shared/lib/logger';
@@ -14,6 +15,8 @@ import { App } from './app';
 import { createDependencies } from './composition/dependencies';
 
 async function bootstrap(container: HTMLElement): Promise<void> {
+  // Before the router reads the address, so that the code is used once and never shown.
+  const spotifyRedirect = takeSpotifyRedirect();
   const config = readAppConfig();
   const logger = createLogger({ level: config.logLevel, format: config.logFormat });
 
@@ -32,7 +35,7 @@ async function bootstrap(container: HTMLElement): Promise<void> {
     },
   }).render(
     <StrictMode>
-      <App dependencies={createDependencies(config, logger)} />
+      <App dependencies={createDependencies(config, logger, spotifyRedirect)} />
     </StrictMode>,
   );
   reportWebVitals(logger);

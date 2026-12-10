@@ -70,5 +70,8 @@ export function createBandcampAdapter(albums: Pick<AlbumRepository, 'streamUrl'>
       });
       await play(audio);
     },
+    release: () => {
+      element = null;
+    },
   };
 }

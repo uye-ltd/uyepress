@@ -1,4 +1,5 @@
 import type { Album, AlbumService, AlbumTrack } from './album';
+import type { PlaybackSignIn } from './sign-in';
 
 /** What a service plays at the moment. */
 export interface PlaybackProgress {
@@ -42,9 +43,13 @@ export interface StartContext {
 /** Port that plays the albums of one service. */
 export interface PlaybackAdapter {
   readonly service: AlbumService;
+  /** Present when the service plays only for a signed-in user. */
+  readonly signIn?: PlaybackSignIn;
   /**
    * Starts a track; rejects when it cannot play. Called synchronously in the click that caused it,
    * unless the previous track ended.
    */
   readonly start: (request: PlaybackRequest, context: StartContext) => Promise<void>;
+  /** Frees what is kept between tracks; the adapter can start again afterwards. */
+  readonly release: () => void;
 }

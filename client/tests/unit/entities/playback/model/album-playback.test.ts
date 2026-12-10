@@ -154,7 +154,7 @@ describe('createAlbumPlayback', () => {
 
   it('does not play a service without an adapter or an album without tracks', () => {
     const { fake, playback, state } = setUp();
-    expect(playback.canPlay('spotify')).toBe(false);
+    expect(playback.signIn('spotify')).toBeUndefined();
     playback.toggle(makeAlbum('spotify'));
     expect(state()).toMatchObject({ status: 'stopped', error: expect.any(Error) });
 
@@ -163,5 +163,17 @@ describe('createAlbumPlayback', () => {
     playback.toggle(empty);
     playback.skip(empty, 1);
     expect(fake.starts).toHaveLength(0);
+  });
+
+  it('frees the services when it is released', async () => {
+    const { fake, playback, state } = setUp();
+    playback.toggle(album);
+    await settle();
+
+    playback.release();
+
+    expect(fake.last().session.stop).toHaveBeenCalledOnce();
+    expect(fake.release).toHaveBeenCalledOnce();
+    expect(state().album).toBeNull();
   });
 });

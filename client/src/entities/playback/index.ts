@@ -1,5 +1,7 @@
 export { createHttpAlbumRepository } from './api/http-album-repository';
 export { createBandcampAdapter } from './lib/bandcamp-adapter';
+export { createSpotifyAdapter } from './lib/spotify-adapter';
+export { type SpotifyRedirect, takeSpotifyRedirect } from './lib/spotify-redirect';
 export { PlaybackAdaptersProvider, usePlaybackAdapters } from './model/adapters-context';
 export {
   type Album,
@@ -25,3 +27,5 @@ export { getPlaybackErrorMessage, PlaybackError } from './model/playback-error';
 export { albumQueries } from './model/queries';
 export type { AlbumRepository } from './model/repository';
 export { AlbumRepositoryProvider, useAlbumRepository } from './model/repository-context';
+export { type PlaybackSignIn, type SignInState, useSignInState } from './model/sign-in';
+export { createSpotifySession, type SpotifySession } from './model/spotify-session';

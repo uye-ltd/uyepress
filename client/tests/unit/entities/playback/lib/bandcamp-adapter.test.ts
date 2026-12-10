@@ -1,33 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createBandcampAdapter, PlaybackError } from '@/entities/playback';
-import type { PlaybackSession, StartContext } from '@/entities/playback';
 import { makeAlbum } from '@tests/support/album';
+import { FakeAudio } from '@tests/support/audio';
+import { describePlaybackAdapterContract, makeContext } from '@tests/support/playback';
 
 const album = makeAlbum();
 const track = album.tracks[0]!;
-
-/** Stand-in for the browser's audio element. */
-class FakeAudio {
-  src = '';
-  currentTime = 0;
-  duration = Number.NaN;
-  paused = true;
-  onplaying: (() => void) | null = null;
-  onended: (() => void) | null = null;
-  onerror: (() => void) | null = null;
-  load = vi.fn();
-  play = vi.fn(() => {
-    this.paused = false;
-    return Promise.resolve();
-  });
-  pause = vi.fn(() => {
-    this.paused = true;
-  });
-  removeAttribute = vi.fn(() => {
-    this.src = '';
-  });
-}
 
 let audio: FakeAudio;
 let created: number;
@@ -43,21 +22,6 @@ beforeEach(() => {
     }),
   );
 });
-
-function makeContext(current = () => true) {
-  const sessions: PlaybackSession[] = [];
-  const context = {
-    current,
-    attach: (session: PlaybackSession) => {
-      sessions.push(session);
-    },
-    onProgress: vi.fn(),
-    onTrack: vi.fn(),
-    onEnd: vi.fn(),
-    onError: vi.fn(),
-  } satisfies StartContext;
-  return { context, sessions };
-}
 
 const streamUrl = vi.fn((_: string, id: string) => Promise.resolve(`https://bcbits.com/${id}`));
 
@@ -143,3 +107,12 @@ describe('createBandcampAdapter', () => {
     ).resolves.toBeUndefined();
   });
 });
+
+describePlaybackAdapterContract('createBandcampAdapter', () => ({
+  adapter: createBandcampAdapter({ streamUrl }),
+  album,
+  isPlaying: () => !audio.paused,
+  refuse: () => {
+    streamUrl.mockRejectedValueOnce(new PlaybackError('x'));
+  },
+}));
