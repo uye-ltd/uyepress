@@ -17,7 +17,8 @@ export function ReferencePanel({ reviewId }: { readonly reviewId: string }): Rea
   if (review.isPending) {
     return <Skeleton label="Loading reference" lines={6} />;
   }
-  if (review.isError) {
+  // A failed background refetch keeps its data and the panel.
+  if (review.data === undefined) {
     return null;
   }
   return <ReviewReference review={review.data} />;
@@ -25,28 +26,36 @@ export function ReferencePanel({ reviewId }: { readonly reviewId: string }): Rea
 
 function ReviewReference({ review }: { readonly review: Review }): ReactNode {
   const repository = useDossierRepository();
-  const done = review.lookup_status === 'done';
-  const dossier = useQuery({ ...dossierQueries.detail(repository, review.id), enabled: done });
+  // The server keeps the stored dossier while a refresh runs or fails; `tech_auto` marks that one exists.
+  const stored = review.lookup_status === 'done' || review.tech_auto !== null;
+  const dossier = useQuery({ ...dossierQueries.detail(repository, review.id), enabled: stored });
+  const lookupState = isLookupActive(review.lookup_status) ? (
+    <LookupProgress review={review} />
+  ) : review.lookup_status === 'failed' ? (
+    <LookupFailed review={review} />
+  ) : null;
 
-  if (isLookupActive(review.lookup_status)) {
-    return <LookupProgress review={review} />;
+  if (dossier.data !== undefined) {
+    return (
+      <>
+        {lookupState}
+        <DossierTabs review={review} dossier={dossier.data} />
+      </>
+    );
   }
-  if (review.lookup_status === 'failed') {
-    return <LookupFailed review={review} />;
+  if (lookupState !== null) {
+    return lookupState;
   }
   if (dossier.isPending) {
     return <Skeleton label="Loading the dossier" lines={8} />;
   }
-  if (dossier.isError) {
-    return dossier.error instanceof DossierNotFoundError ? (
-      <NoDossier review={review} />
-    ) : (
-      <ErrorState
-        title="Could not load the dossier"
-        message={getErrorMessage(dossier.error)}
-        onRetry={() => void dossier.refetch()}
-      />
-    );
-  }
-  return <DossierTabs review={review} dossier={dossier.data} />;
+  return dossier.error instanceof DossierNotFoundError ? (
+    <NoDossier review={review} />
+  ) : (
+    <ErrorState
+      title="Could not load the dossier"
+      message={getErrorMessage(dossier.error)}
+      onRetry={() => void dossier.refetch()}
+    />
+  );
 }

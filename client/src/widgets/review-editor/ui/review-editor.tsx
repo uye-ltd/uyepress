@@ -21,10 +21,12 @@ export function ReviewEditor({ reviewId, onDeleted }: ReviewEditorProps): ReactN
   if (review.isPending) {
     return <Spinner label="Loading review" />;
   }
-  if (review.isError) {
-    return review.error instanceof ReviewNotFoundError ? (
-      <ErrorState title="Review not found" message="It may have been deleted." />
-    ) : (
+  if (review.error instanceof ReviewNotFoundError) {
+    return <ErrorState title="Review not found" message="It may have been deleted." />;
+  }
+  // A failed background refetch keeps its data: show the error only when there is none.
+  if (review.isError && review.data === undefined) {
+    return (
       <ErrorState
         title="Could not load the review"
         message={getErrorMessage(review.error)}

@@ -1,6 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { reviewKeys } from '@/entities/review';
 import type { Review, ReviewBody } from '@/entities/review';
 import { renderPostMock } from '@/shared/mocks/render-post';
 import { PostPreview } from '@/widgets/post-preview';
@@ -94,5 +95,22 @@ describe('PostPreview', () => {
     renderWithProviders(<PostPreview reviewId="missing" />);
 
     expect(await screen.findByText('Could not load the review')).toBeVisible();
+  });
+
+  it('keeps the preview when a background refetch of the review fails', async () => {
+    const reviewRepository = createFakeReviewRepository([makeReview({ id: 'r1' })]);
+    const view = renderWithProviders(<PostPreview reviewId="r1" />, {
+      reviewRepository,
+      coverRepository: createFakeCoverRepository({ r1: [] }),
+    });
+    expect(await screen.findByRole('region', { name: 'Post preview' })).toBeVisible();
+    vi.spyOn(reviewRepository, 'get').mockRejectedValueOnce(new Error('offline'));
+
+    await act(() => view.queryClient.refetchQueries({ queryKey: reviewKeys.detail('r1') }));
+    expect(view.queryClient.getQueryState(reviewKeys.detail('r1'))?.status).toBe('error');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    expect(screen.getByRole('region', { name: 'Post preview' })).toBeVisible();
+    expect(screen.queryByText('Could not load the review')).not.toBeInTheDocument();
   });
 });

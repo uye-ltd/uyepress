@@ -1,8 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { reviewKeys } from '@/entities/review';
+import { reviewKeys, ReviewNotFoundError } from '@/entities/review';
 import type { Review } from '@/entities/review';
 import { ReviewEditor } from '@/widgets/review-editor';
 import { renderWithProviders } from '@tests/support';
@@ -160,5 +160,27 @@ describe('ReviewEditor', () => {
       status: 'draft',
     });
     expect(screen.getByRole('heading', { name: /Beta/, hidden: true })).toBeVisible();
+  });
+
+  it('keeps the editor when a background refetch fails but not when the review is gone', async () => {
+    const reviewRepository = createFakeReviewRepository([makeReview({ id: 'r1' })]);
+    const view = renderWithProviders(<ReviewEditor reviewId="r1" onDeleted={vi.fn()} />, {
+      reviewRepository,
+      coverRepository: createFakeCoverRepository({ r1: [] }),
+    });
+    expect(await screen.findByRole('textbox', { name: 'Review text' })).toBeVisible();
+    const get = vi.spyOn(reviewRepository, 'get').mockRejectedValueOnce(new Error('offline'));
+
+    await act(() => view.queryClient.refetchQueries({ queryKey: reviewKeys.detail('r1') }));
+    expect(view.queryClient.getQueryState(reviewKeys.detail('r1'))?.status).toBe('error');
+
+    expect(get).toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: 'Review text' })).toBeVisible();
+    expect(screen.queryByText('Could not load the review')).not.toBeInTheDocument();
+
+    get.mockRejectedValueOnce(new ReviewNotFoundError('r1'));
+    await act(() => view.queryClient.refetchQueries({ queryKey: reviewKeys.detail('r1') }));
+    expect(view.queryClient.getQueryState(reviewKeys.detail('r1'))?.status).toBe('error');
+    expect(await screen.findByText('Review not found')).toBeVisible();
   });
 });

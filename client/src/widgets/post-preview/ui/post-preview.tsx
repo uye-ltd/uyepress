@@ -24,7 +24,8 @@ export function PostPreview({ reviewId }: PostPreviewProps): ReactNode {
   if (review.isPending) {
     return <Spinner label="Loading preview" />;
   }
-  if (review.isError) {
+  // A failed background refetch keeps its data and the preview.
+  if (review.isError && review.data === undefined) {
     return (
       <ErrorState
         title="Could not load the review"

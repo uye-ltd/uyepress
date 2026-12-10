@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Dossier } from '@/entities/dossier';
+import { reviewKeys } from '@/entities/review';
 import type { Review } from '@/entities/review';
 import { ReferencePanel } from '@/widgets/reference-panel';
 import { renderWithProviders } from '@tests/support';
@@ -148,5 +149,44 @@ describe('ReferencePanel', () => {
     await waitFor(() => {
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
+  });
+
+  it('keeps the stored dossier under a running or failed refresh', async () => {
+    const stored = makeReview({ id: 'r1', tech_auto: makeTech(), lookup_status: 'running' });
+    renderPanel(stored);
+
+    expect(await screen.findByRole('status', { name: 'Looking up the dossier' })).toBeVisible();
+    expect(await screen.findByRole('tablist', { name: 'Dossier' })).toBeVisible();
+  });
+
+  it('shows the failed refresh above the stored dossier with its retry', async () => {
+    const stored = makeReview({
+      id: 'r1',
+      tech_auto: makeTech(),
+      lookup_status: 'failed',
+      lookup_error: 'Timed out',
+    });
+    const { reviewRepository } = renderPanel(stored);
+    const lookup = vi.spyOn(reviewRepository, 'lookup');
+
+    expect(await screen.findByText('Timed out')).toBeVisible();
+    expect(await screen.findByRole('tablist', { name: 'Dossier' })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(lookup).toHaveBeenCalledWith('r1');
+  });
+
+  it('keeps the panel when a background refetch of the review fails', async () => {
+    const reviewRepository = createFakeReviewRepository([done]);
+    const view = renderWithProviders(<ReferencePanel reviewId="r1" />, {
+      reviewRepository,
+      dossierRepository: createFakeDossierRepository({ r1: makeDossier() }),
+    });
+    expect(await screen.findByRole('tablist', { name: 'Dossier' })).toBeVisible();
+    vi.spyOn(reviewRepository, 'get').mockRejectedValueOnce(new Error('offline'));
+
+    await act(() => view.queryClient.refetchQueries({ queryKey: reviewKeys.detail('r1') }));
+    expect(view.queryClient.getQueryState(reviewKeys.detail('r1'))?.status).toBe('error');
+
+    expect(screen.getByRole('tablist', { name: 'Dossier' })).toBeVisible();
   });
 });
