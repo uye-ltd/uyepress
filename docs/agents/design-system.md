@@ -21,13 +21,14 @@ The look of the client: a dense record catalogue made of sleeves, labels and ind
 | Action            | `--color-primary` and its `-hover`, `-contrast`     | The main button, the selected segment, tab or card              |
 | Link              | `--color-link`                                      | Links and other accents drawn in the action color without a fill |
 | Destructive fill  | `--color-danger-fill` and its `-hover`, `--color-danger-contrast` | The `danger` button                            |
-| Highlight         | `--color-highlight`, `-contrast`                    | Marks that must be noticed: status, chosen cover, disagreement  |
+| Highlight         | `--color-highlight`, `-contrast`                    | Marks that must be noticed: chosen cover, disagreement          |
 | Spine             | `--color-spine`, `-text`, `-muted`, `-hover` | The black cover viewer. Text on it uses the `-text` and `-muted` colors, never the themed ones |
 | Status            | `--color-danger`, `-success`, `-warning`, `-info`   | Outcomes, always with text or an icon                           |
 | Telegram          | `--tg-*`                                            | The post preview only                                           |
 
 - Highlight and spine colors are the same in both themes. The rest switch with `light-dark()`.
-- The dark theme is the light one with the lights dimmed, not inverted: the ground is a dark mustard, darker panels lie on it, and outlines are a warm grey of at least 3:1 against the panel rather than white. Fills keep white text; pastel tints are for text only.
+- The dark theme swaps the two brand colors of the light one: the ground is an electric blue, navy panels lie on it, and the action color is the yellow with black text. Outlines are periwinkle, at least 3:1 against the panel.
+- The review status badge uses `--color-status-fill` and `-text`: filled with yellow in the light theme, only outlined in the dark one, where a yellow fill means an action.
 - At most one primary button is visible per panel or dialog. Dialog buttons run from the quietest to the main one: `secondary` actions, `Cancel`, then the primary (or `danger`) button on the right.
 - Selection uses the action color with its contrast color, never color alone: the state is also in `aria-*` or text.
 

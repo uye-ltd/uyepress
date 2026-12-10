@@ -36,6 +36,6 @@
 
 .badge[data-tone='highlight'] {
   border-color: var(--color-highlight);
-  background-color: var(--color-highlight);
-  color: var(--color-highlight-contrast);
+  background-color: var(--color-status-fill);
+  color: var(--color-status-text);
 }
