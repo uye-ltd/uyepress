@@ -16,7 +16,14 @@ from app.services.albums import (
     TrackNotPlayableError,
 )
 from tests.api.test_reviews import assert_problem
-from tests.fakes import FakeBandcampAlbums, FakeLookup, FakeSpotifyAlbums, FakeTelegramGateway
+from tests.fakes import (
+    FakeBandcampAlbums,
+    FakeClock,
+    FakeLookup,
+    FakeSpotifyAlbums,
+    FakeTelegramGateway,
+    MemoryAlbumCache,
+)
 
 ID: Final[str] = "4aawyAB9vmqN3uQ7FjRGTy"
 SPOTIFY: Final[str] = f"https://open.spotify.com/album/{ID}"
@@ -41,7 +48,12 @@ def player(
     spotify: FakeSpotifyAlbums,
     bandcamp: FakeBandcampAlbums,
 ) -> TestClient:
-    service = AlbumService(spotify=spotify, bandcamp=bandcamp)
+    service = AlbumService(
+        spotify=spotify,
+        bandcamp=bandcamp,
+        cache=MemoryAlbumCache(),
+        clock=FakeClock(),
+    )
     app.dependency_overrides[get_album_service] = lambda: service
     return client
 
@@ -80,6 +92,24 @@ def test_lists_bandcamp_tracks(player: TestClient) -> None:
 
     assert (body["service"], body["url"], body["uri"]) == ("bandcamp", BANDCAMP, None)
     assert body["tracks"][0]["uri"] is None
+
+
+def test_refresh_reaches_the_service(
+    player: TestClient,
+    spotify: FakeSpotifyAlbums,
+    bandcamp: FakeBandcampAlbums,
+) -> None:
+    spotify.found = spotify.found[:1]
+    player.get(TRACKS, params={"url": SPOTIFY})
+    player.get(TRACKS, params={"url": SPOTIFY})
+    assert spotify.calls == [ID]
+    player.get(TRACKS, params={"url": SPOTIFY, "refresh": "true"})
+    assert spotify.calls == [ID, ID]
+
+    player.get(f"{TRACKS}/11/stream", params={"url": BANDCAMP})
+    response = player.get(f"{TRACKS}/11/stream", params={"url": BANDCAMP, "refresh": "true"})
+    assert bandcamp.refreshes == [False, True]
+    assert response.headers["cache-control"] == "no-store"
 
 
 def test_resolves_a_stream(player: TestClient) -> None:

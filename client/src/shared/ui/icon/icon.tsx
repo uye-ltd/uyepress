@@ -19,6 +19,7 @@ const PATHS = {
   pause: 'M6 4h4v16H6zM14 4h4v16h-4z',
   previous: 'M20 4L9 12l11 8zM4 4h3v16H4z',
   next: 'M4 4l11 8-11 8zM17 4h3v16h-3z',
+  refresh: 'M20 12a8 8 0 11-2.3-5.7M20 4v5h-5',
 } as const;
 
 /** Large glyphs for the thin stroke: they fill the same 16 unit box, so icons align by their edges. */

@@ -6,15 +6,19 @@ import type { AlbumRepository } from '../model/repository';
 /** Album repository backed by `/api/v1/albums`. */
 export function createHttpAlbumRepository(client: ApiClient): AlbumRepository {
   return {
-    tracks: async (url) => {
-      const { data } = await albumsTracks({ client, query: { url }, throwOnError: true });
+    tracks: async (url, { refresh = false } = {}) => {
+      const { data } = await albumsTracks({
+        client,
+        query: { url, refresh },
+        throwOnError: true,
+      });
       return { ...data, url };
     },
-    streamUrl: async (albumUrl, trackId) => {
+    streamUrl: async (albumUrl, trackId, { refresh = false } = {}) => {
       const { data } = await albumsStream({
         client,
         path: { track_id: trackId },
-        query: { url: albumUrl },
+        query: { url: albumUrl, refresh },
         throwOnError: true,
       });
       return data.url;

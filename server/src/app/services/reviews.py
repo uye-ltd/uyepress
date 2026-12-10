@@ -9,6 +9,7 @@ from typing import Final, Literal, Protocol, final
 import structlog
 
 from app.services.body import parse_body
+from app.services.clock import Clock
 from app.services.covers import Cover, CoverRepository, CoverStore
 from app.services.errors import ConflictError, InvalidInputError, NotFoundError
 from app.services.lookup import (
@@ -176,14 +177,6 @@ class CoverCollection(Protocol):
 
     async def collect(self, review_id: str, candidates: Sequence[CoverCandidate]) -> None:
         """Store the candidates as covers; never raise for a candidate that cannot be fetched."""
-        ...
-
-
-class Clock(Protocol):
-    """Tell the current time."""
-
-    def now(self) -> datetime:
-        """Return the current aware UTC time."""
         ...
 
 

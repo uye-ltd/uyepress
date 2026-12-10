@@ -37,7 +37,7 @@ export function createFakeAlbumRepository(albums?: readonly Album[]): AlbumRepos
       : Promise.resolve(album);
   };
   return {
-    tracks: find,
+    tracks: (url) => find(url),
     streamUrl: async (albumUrl, trackId) => {
       const { tracks } = await find(albumUrl);
       if (!tracks.some((track) => track.id === trackId && track.playable)) {
@@ -57,6 +57,15 @@ export function describeAlbumRepositoryContract(name: string, create: () => Albu
 
       expect(album).toMatchObject({ service: 'spotify', url: SPOTIFY_URL });
       expect(album.tracks[0]).toMatchObject({ id: '1', position: 1, playable: true });
+    });
+
+    it('accepts the refresh option', async () => {
+      const album = await create().tracks(SPOTIFY_URL, { refresh: true });
+
+      expect(album).toMatchObject({ service: 'spotify', url: SPOTIFY_URL });
+      await expect(create().streamUrl(BANDCAMP_URL, '1', { refresh: true })).resolves.toMatch(
+        /^(https|data):/,
+      );
     });
 
     it('rejects a URL that is not an album', async () => {

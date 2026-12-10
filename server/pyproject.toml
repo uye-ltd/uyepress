@@ -297,7 +297,7 @@ name = "Infrastructure modules layers"
 type = "layers"
 containers = ["app.infra"]
 layers = [
-    "albums | repositories | deadwax | jobs | covers | cover_downloader | clock | telegram | scheduler",
+    "albums | album_cache | repositories | deadwax | jobs | covers | cover_downloader | clock | telegram | scheduler",
     "db | models | http",
 ]
 exhaustive = true
@@ -315,7 +315,7 @@ layers = [
     "render",
     "techpart | covers | body",
     "lookup | albums",
-    "unit_of_work | errors",
+    "unit_of_work | errors | clock",
 ]
 exhaustive = true
 

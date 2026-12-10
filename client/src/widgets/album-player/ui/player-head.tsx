@@ -2,12 +2,15 @@ import type { ReactNode } from 'react';
 
 import { getPlaybackErrorMessage, useSignInState } from '@/entities/playback';
 import type { Album, AlbumTrack } from '@/entities/playback';
+import { RefreshAlbumButton } from '@/features/refresh-album';
 
 import { useAlbumPlayer } from '../model/player-context';
 
 import { PlayerNotice } from './player-notice';
 import { SeekBar } from './seek-bar';
 import { SignInNotice } from './sign-in-notice';
+
+import styles from './player-head.module.css';
 
 export interface PlayerHeadProps {
   readonly album: Album;
@@ -17,8 +20,19 @@ export interface PlayerHeadProps {
   readonly action: ReactNode;
 }
 
-/** The line under the buttons: the seek bar, or why nothing plays. */
-export function PlayerHead({ album, track, error, action }: PlayerHeadProps): ReactNode {
+/** The line under the buttons: the seek bar, or why nothing plays, and the refresh button. */
+export function PlayerHead(props: PlayerHeadProps): ReactNode {
+  return (
+    <div className={styles.head}>
+      <div className={styles.content}>
+        <PlayerStatus {...props} />
+      </div>
+      <RefreshAlbumButton url={props.album.url} />
+    </div>
+  );
+}
+
+function PlayerStatus({ album, track, error, action }: PlayerHeadProps): ReactNode {
   const { playback } = useAlbumPlayer();
   const signIn = playback.signIn(album.service);
   const { status } = useSignInState(signIn);

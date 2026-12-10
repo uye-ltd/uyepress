@@ -1877,6 +1877,12 @@ export type AlbumsTracksData = {
      * Spotify or Bandcamp album page
      */
     url: string;
+    /**
+     * Refresh
+     *
+     * Skip the stored answer and ask the service again
+     */
+    refresh?: boolean;
   };
   url: '/api/v1/albums/tracks';
 };
@@ -1930,6 +1936,12 @@ export type AlbumsStreamData = {
      * Spotify or Bandcamp album page
      */
     url: string;
+    /**
+     * Refresh
+     *
+     * Skip the stored answer and ask the service again
+     */
+    refresh?: boolean;
   };
   url: '/api/v1/albums/tracks/{track_id}/stream';
 };

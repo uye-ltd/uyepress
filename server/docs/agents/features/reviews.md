@@ -6,7 +6,7 @@ Read alongside the layer guides when changing reviews, reference lookups, the te
 
 | Module | Holds |
 | --- | --- |
-| `src/app/services/reviews.py` | `Review`, `ReviewSummary`, `ReviewChanges` (`UNSET` marks omitted fields), the `ReviewRepository`, `ReviewUnitOfWork`, `JobQueue`, and `Clock` ports, and `ReviewService` with every use case |
+| `src/app/services/reviews.py` | `Review`, `ReviewSummary`, `ReviewChanges` (`UNSET` marks omitted fields), the `ReviewRepository`, `ReviewUnitOfWork`, and `JobQueue` ports, and `ReviewService` with every use case |
 | `src/app/services/techpart.py` | `TechPart`, `LinkSlot`, `ExtraLink`, and the pure rules below |
 | `src/app/services/lookup.py` | `LookupResult` with its candidates, `TagSuggestion`, `StoredDossier`, and the `ReferenceLookup` and `DossierRepository` ports |
 | `src/app/services/covers.py` | `Cover`, `StoredImage`, `InvalidImageError`, and the `CoverRepository`, `CoverStore`, and `CoverDownloader` ports |

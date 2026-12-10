@@ -25,7 +25,7 @@ export type {
 } from './model/playback-adapter';
 export { getPlaybackErrorMessage, PlaybackError } from './model/playback-error';
 export { albumQueries } from './model/queries';
-export type { AlbumRepository } from './model/repository';
+export type { AlbumRepository, ReadOptions } from './model/repository';
 export { AlbumRepositoryProvider, useAlbumRepository } from './model/repository-context';
 export { type PlaybackSignIn, type SignInState, useSignInState } from './model/sign-in';
 export { createSpotifySession, type SpotifySession } from './model/spotify-session';

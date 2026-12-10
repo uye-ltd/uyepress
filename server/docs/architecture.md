@@ -1,6 +1,6 @@
 # Architecture and layer boundaries
 
-The service exposes `/live`, `/ready`, and, when the client is built into `app/frontend/`, the client with its `/config.js`. Persistence is a local SQLite file in `data_dir` (`app/infra/db.py`, models in `app/infra/models.py`, Alembic revisions in `app/infra/migrations/`). The `/api/v1` routes manage reviews, their deadwax dossiers, tech parts, and covers ([reviews feature guide](agents/features/reviews.md)), and render, schedule, and publish posts to Telegram channels ([publishing feature guide](agents/features/publishing.md)). `/api/v1/albums` lists album tracks for the player ([album player guide](agents/features/albums.md)).
+The service exposes `/live`, `/ready`, and, when the client is built into `app/frontend/`, the client with its `/config.js`. Persistence is a local SQLite file in `data_dir` (`app/infra/db.py`, models in `app/infra/models.py`, Alembic revisions in `app/infra/migrations/`). The `/api/v1` routes manage reviews, their deadwax dossiers, tech parts, and covers ([reviews feature guide](agents/features/reviews.md)), and render, schedule, and publish posts to Telegram channels ([publishing feature guide](agents/features/publishing.md)). `/api/v1/albums` lists album tracks for the player (complete lists are stored in `album_cache`) ([album player guide](agents/features/albums.md)).
 
 ## Layers
 
@@ -87,6 +87,7 @@ task = asyncio.create_task(worker(), context=contextvars.Context())
 | `dossiers` | `review_id` (primary key) → `reviews` (`CASCADE`), `payload` (deadwax dossier JSON), `deadwax_version`, `tag_suggestions` (ranked hashtags, JSON), `generated_at` |
 | `covers` | `id`, `review_id` → `reviews` (`CASCADE`), `origin` (`upload`, `deadwax`), `source`, `public_url`, `path`, `thumbnail_path`, `width`, `height`, `position`, `created_at` |
 | `channels` | `id`, `title`, `chat_id` (numeric or `@username`), `is_test`, `position`, `created_at` |
+| `album_cache` | `url` (canonical album URL, primary key), `tracks` (JSON), `fetched_at` |
 | `publications` | `id`, `review_id` → `reviews` (`CASCADE`), `channel_id` → `channels` (`SET NULL`), `kind` (`channel`, `test`), `mode`, `message_id`, `silent`, `cover_id` (cover sent), `scheduled_at`, `claimed_at` (scheduler send started), `published_at`, `edited_at`, `error`, `created_at` |
 
 IDs are UUID4 strings; timestamps are UTC. Cover file paths are relative to `covers/` in `data_dir`.

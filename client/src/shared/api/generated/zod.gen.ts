@@ -1022,6 +1022,7 @@ export const zAlbumsSpotifyClientResponse = zSpotifyClient;
 
 export const zAlbumsTracksQuery = z.object({
   url: z.string().max(2048),
+  refresh: z.boolean().optional().default(false),
 });
 
 /**
@@ -1035,6 +1036,7 @@ export const zAlbumsStreamPath = z.object({
 
 export const zAlbumsStreamQuery = z.object({
   url: z.string().max(2048),
+  refresh: z.boolean().optional().default(false),
 });
 
 /**

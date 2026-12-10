@@ -3269,7 +3269,7 @@
     },
     "/api/v1/albums/tracks": {
       "get": {
-        "description": "List the tracks of a Spotify or Bandcamp album.",
+        "description": "List the tracks of a Spotify or Bandcamp album; a complete list is stored for 30 days.",
         "operationId": "albums-tracks",
         "parameters": [
           {
@@ -3282,6 +3282,18 @@
               "maxLength": 2048,
               "title": "Url",
               "type": "string"
+            }
+          },
+          {
+            "description": "Skip the stored answer and ask the service again",
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Skip the stored answer and ask the service again",
+              "title": "Refresh",
+              "type": "boolean"
             }
           }
         ],
@@ -3380,7 +3392,7 @@
     },
     "/api/v1/albums/tracks/{track_id}/stream": {
       "get": {
-        "description": "Return a fresh audio URL of a Bandcamp track; it expires, so ask right before playing.",
+        "description": "Return an audio URL of a Bandcamp track; it expires, so ask right before playing.",
         "operationId": "albums-stream",
         "parameters": [
           {
@@ -3402,6 +3414,18 @@
               "maxLength": 2048,
               "title": "Url",
               "type": "string"
+            }
+          },
+          {
+            "description": "Skip the stored answer and ask the service again",
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Skip the stored answer and ask the service again",
+              "title": "Refresh",
+              "type": "boolean"
             }
           }
         ],

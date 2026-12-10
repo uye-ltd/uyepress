@@ -38,3 +38,13 @@
 .button[data-size='lg']:hover {
   background-color: var(--color-hover);
 }
+
+.button[aria-busy='true'] > svg {
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

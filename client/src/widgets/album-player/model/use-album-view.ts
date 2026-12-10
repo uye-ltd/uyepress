@@ -49,18 +49,24 @@ export function useAlbumView(shown: Album | undefined): AlbumView {
   const loadedId = usePlaybackState(playback, (state) =>
     state.album !== null && state.album.url === album?.url ? state.trackId : null,
   );
+  // The playing track as the playback knows it: a refreshed album may no longer list it.
+  const playing = usePlaybackState(playback, (state) =>
+    state.album !== null && state.album.url === album?.url
+      ? state.album.tracks.find((track) => track.id === state.trackId)
+      : undefined,
+  );
   const status = usePlaybackState(playback, (state) => state.status);
   const error = usePlaybackState(playback, (state) => state.error);
   if (album === undefined) {
     return NOTHING;
   }
-  const loaded = album.tracks.find((track) => track.id === loadedId);
+  const loaded = album.tracks.find((track) => track.id === loadedId) ?? playing;
   const track = loaded ?? firstPlayable(album);
   if (track === undefined) {
     return NOTHING;
   }
   const skip = (direction: 1 | -1): (() => void) | undefined =>
-    nearestPlayable(album, track.id, direction) === undefined
+    nearestPlayable(album, track, direction) === undefined
       ? undefined
       : () => {
           playback.skip(album, direction);

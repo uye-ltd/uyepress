@@ -5,6 +5,7 @@ from datetime import timedelta
 from typing import final
 
 from app.config import Settings
+from app.infra.album_cache import SqlAlbumCache
 from app.infra.albums import open_album_sources
 from app.infra.clock import SystemClock
 from app.infra.cover_downloader import open_cover_downloader
@@ -90,7 +91,13 @@ async def open_container(
         await reviews.recover_lookups()
 
         spotify, bandcamp = await stack.enter_async_context(open_album_sources(settings.deadwax))
-        albums = AlbumService(spotify=spotify, bandcamp=bandcamp)
+        albums = AlbumService(
+            spotify=spotify,
+            bandcamp=bandcamp,
+            cache=SqlAlbumCache(database.sessions),
+            clock=clock,
+        )
+        stack.push_async_callback(albums.aclose)
 
         channels = ChannelService(unit_of_work=unit_of_work, gateway=gateway, clock=clock)
         publishing = PublishingService(

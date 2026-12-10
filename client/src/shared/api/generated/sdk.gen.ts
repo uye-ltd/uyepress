@@ -213,7 +213,7 @@ export const albumsSpotifyClient = <ThrowOnError extends boolean = false>(
 /**
  * Tracks
  *
- * List the tracks of a Spotify or Bandcamp album.
+ * List the tracks of a Spotify or Bandcamp album; a complete list is stored for 30 days.
  */
 export const albumsTracks = <ThrowOnError extends boolean = false>(
   options: Options<AlbumsTracksData, ThrowOnError>,
@@ -235,7 +235,7 @@ export const albumsTracks = <ThrowOnError extends boolean = false>(
 /**
  * Stream
  *
- * Return a fresh audio URL of a Bandcamp track; it expires, so ask right before playing.
+ * Return an audio URL of a Bandcamp track; it expires, so ask right before playing.
  */
 export const albumsStream = <ThrowOnError extends boolean = false>(
   options: Options<AlbumsStreamData, ThrowOnError>,

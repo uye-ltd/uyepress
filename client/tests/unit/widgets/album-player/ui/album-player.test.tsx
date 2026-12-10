@@ -249,6 +249,117 @@ describe('AlbumPlayer', () => {
     expect(bandcamp.last().session.stop).toHaveBeenCalled();
   });
 
+  describe('refreshing the tracks', () => {
+    const original = makeAlbum('bandcamp');
+    const refreshed = (without: readonly string[] = []): Album => ({
+      ...original,
+      tracks: [
+        ...original.tracks.filter((track) => !without.includes(track.id)),
+        { ...original.tracks[0]!, id: 'bandcamp-9', position: 9, title: 'Nine' },
+      ],
+    });
+
+    it('replaces the list with the fresh one', async () => {
+      const { tracks } = renderPlayer([reviewWith({ bandcamp: BANDCAMP_URL })], {
+        albums: [original],
+      });
+      await row('One');
+      tracks.mockImplementation((_, options) =>
+        Promise.resolve(options?.refresh === true ? refreshed() : original),
+      );
+
+      await userEvent.click(await button('Refresh tracks'));
+
+      expect(await button(/Nine/)).toBeEnabled();
+      expect(tracks).toHaveBeenLastCalledWith(BANDCAMP_URL, { refresh: true });
+    });
+
+    it('is busy and cannot be pressed again while it loads', async () => {
+      const { tracks } = renderPlayer([reviewWith({ bandcamp: BANDCAMP_URL })], {
+        albums: [original],
+      });
+      await row('One');
+      let finish: (album: Album) => void = () => undefined;
+      tracks.mockImplementation(() => new Promise<Album>((resolve) => (finish = resolve)));
+
+      const refresh = await button('Refresh tracks');
+      await userEvent.click(refresh);
+
+      await waitFor(() => {
+        expect(refresh).toHaveAttribute('aria-disabled', 'true');
+      });
+      expect(refresh).toHaveAttribute('aria-busy', 'true');
+      expect(refresh).toHaveFocus();
+      await userEvent.click(refresh);
+      expect(tracks).toHaveBeenCalledTimes(2);
+
+      finish(refreshed());
+      expect(await button(/Nine/)).toBeVisible();
+      await waitFor(() => {
+        expect(refresh).toHaveAttribute('aria-disabled', 'false');
+      });
+      expect(refresh).toHaveAttribute('aria-busy', 'false');
+    });
+
+    it('reports a failure in a toast and keeps the list', async () => {
+      const { tracks } = renderPlayer([reviewWith({ bandcamp: BANDCAMP_URL })], {
+        albums: [original],
+      });
+      await row('One');
+      tracks.mockRejectedValue(new Error('Bandcamp is unavailable'));
+
+      const refresh = await button('Refresh tracks');
+      await userEvent.click(refresh);
+
+      expect((await screen.findAllByText('Could not refresh the tracks'))[0]).toBeVisible();
+      expect(await row('One')).toBeEnabled();
+      expect(screen.queryByText('Could not load the tracks')).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(refresh).toHaveAttribute('aria-disabled', 'false');
+      });
+    });
+
+    it('does not interrupt the track that plays', async () => {
+      const { bandcamp, tracks } = renderPlayer([reviewWith({ bandcamp: BANDCAMP_URL })], {
+        albums: [original],
+      });
+      await userEvent.click(await row('Three'));
+      expect(await button('Pause')).toBeVisible();
+      tracks.mockResolvedValue(refreshed());
+
+      await userEvent.click(await button('Refresh tracks'));
+
+      expect(await button(/Nine/)).toBeVisible();
+      expect(await row('Three')).toHaveAttribute('aria-current', 'true');
+      expect(await button('Pause')).toBeVisible();
+      expect(bandcamp.titles()).toEqual(['Three']);
+      expect(bandcamp.last().session.stop).not.toHaveBeenCalled();
+    });
+
+    it('keeps playing and navigating when the playing track is gone', async () => {
+      const { bandcamp, tracks } = renderPlayer([reviewWith({ bandcamp: BANDCAMP_URL })], {
+        albums: [original],
+      });
+      await userEvent.click(await row('Three'));
+      tracks.mockResolvedValue(refreshed(['bandcamp-3']));
+
+      await userEvent.click(await button('Refresh tracks'));
+
+      expect(await button(/Nine/)).toBeVisible();
+      expect(screen.queryByRole('button', { name: /Three/ })).not.toBeInTheDocument();
+      expect(await button('Pause')).toBeVisible();
+      expect(bandcamp.last().session.stop).not.toHaveBeenCalled();
+
+      await userEvent.click(await button('Pause'));
+      expect(bandcamp.last().session.setPlaying).toHaveBeenCalledWith(false);
+      expect(await button('Play')).toBeVisible();
+
+      await userEvent.click(await button('Next track'));
+      expect(bandcamp.titles()).toEqual(['Three', 'Four']);
+      expect(await row('Four')).toHaveAttribute('aria-current', 'true');
+    });
+  });
+
   it('offers a retry and the other service when the tracks do not load', async () => {
     const { tracks } = renderPlayer([reviewWith(both)], { albums: [makeAlbum('bandcamp')] });
 

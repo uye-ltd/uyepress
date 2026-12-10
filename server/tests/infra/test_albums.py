@@ -323,3 +323,135 @@ async def test_spotify_needs_both_credentials(secret: SecretStr | None, configur
     async with open_album_sources(settings, transport=transport) as (spotify_client, client):
         assert (spotify_client is not None) is configured
         assert len(await client.tracks(URL)) == 1
+
+
+STAMP: Final[int] = 1_800_000_000
+
+
+def stream_of(name: str, *, stops: int | None = STAMP + 86400) -> str:
+    query = "p=0&t=x&token=SECRET" if stops is None else f"p=0&ts={stops}&t=x&token=SECRET"
+    return f"https://t4.bcbits.com/stream/{name}?{query}"
+
+
+def album_page(*, stops: int | None = STAMP + 86400, version: str = "1") -> httpx.Response:
+    return page(
+        {"id": 1, "title": "A", "file": {"mp3-128": stream_of(f"a{version}", stops=stops)}},
+        {"id": 2, "title": "B", "file": {"mp3-128": stream_of(f"b{version}", stops=stops)}},
+    )
+
+
+class Counting:
+    def __init__(self, *, stops: int | None = STAMP + 86400) -> None:
+        self.loads = 0
+        self.stops = stops
+        self.now = float(STAMP)
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.loads += 1
+        return album_page(stops=self.stops, version=str(self.loads))
+
+    def client(self) -> BandcampClient:
+        return BandcampClient(http(self), clock=lambda: self.now)
+
+
+async def test_one_page_load_fills_the_streams_of_every_track() -> None:
+    pages = Counting()
+    client = pages.client()
+
+    await client.tracks(URL)
+    first = await client.stream_url(URL, "1")
+    second = await client.stream_url(URL, "2")
+
+    assert pages.loads == 1
+    assert "a1" in first
+    assert "b1" in second
+
+
+async def test_a_stream_page_load_also_fills_the_store() -> None:
+    pages = Counting()
+    client = pages.client()
+
+    await client.stream_url(URL, "1")
+    await client.stream_url(URL, "2")
+
+    assert pages.loads == 1
+
+
+async def test_streams_are_reloaded_shortly_before_they_expire() -> None:
+    pages = Counting()
+    client = pages.client()
+    await client.stream_url(URL, "1")
+
+    pages.now = STAMP + 86400 - albums.STREAM_MARGIN - 1
+    await client.stream_url(URL, "1")
+    assert pages.loads == 1
+
+    pages.now = STAMP + 86400 - albums.STREAM_MARGIN
+    assert "a2" in await client.stream_url(URL, "1")
+    assert pages.loads == 2
+
+
+async def test_refresh_bypasses_the_stored_stream() -> None:
+    pages = Counting()
+    client = pages.client()
+    await client.stream_url(URL, "1")
+
+    assert "a2" in await client.stream_url(URL, "1", refresh=True)
+    assert "a2" in await client.stream_url(URL, "1")
+    assert pages.loads == 2
+
+
+@pytest.mark.parametrize("stops", [None, STAMP - 5, STAMP + 10 * 86400])
+async def test_streams_without_a_believable_expiry_are_kept_briefly(stops: int | None) -> None:
+    pages = Counting(stops=stops)
+    client = pages.client()
+    await client.stream_url(URL, "1")
+
+    pages.now = STAMP + albums.STREAM_FALLBACK - 1
+    await client.stream_url(URL, "1")
+    assert pages.loads == 1
+
+    pages.now = STAMP + albums.STREAM_FALLBACK
+    await client.stream_url(URL, "1")
+    assert pages.loads == 2
+    assert albums.STREAM_FALLBACK <= 600
+
+
+def test_expiry_ignores_a_malformed_timestamp() -> None:
+    url = "https://t4.bcbits.com/stream/x?ts=soon"
+
+    assert albums.stream_expiry(url, 100.0) == 100.0 + albums.STREAM_FALLBACK
+
+
+async def test_the_store_is_bounded_and_forgets_the_oldest_album(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(albums, "STREAM_ALBUMS", 2)
+    pages = Counting()
+    client = pages.client()
+    urls = [f"https://c418.bandcamp.com/album/a{n}" for n in range(3)]
+    for url in urls:
+        await client.stream_url(url, "1")
+    assert pages.loads == 3
+
+    await client.stream_url(urls[1], "1")
+    await client.stream_url(urls[2], "1")
+    assert pages.loads == 3
+
+    await client.stream_url(urls[0], "1")
+    assert pages.loads == 4
+
+
+async def test_streams_never_reach_the_logs_or_the_database(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    pages = Counting()
+    client = pages.client()
+
+    with caplog.at_level("DEBUG"):
+        await client.tracks(URL)
+        await client.stream_url(URL, "1")
+        await client.stream_url(URL, "1", refresh=True)
+
+    assert "SECRET" not in caplog.text
+    assert "bcbits" not in caplog.text

@@ -112,7 +112,8 @@ export function createAlbumPlayback(adapters: readonly PlaybackAdapter[]): Album
         }
       }),
       onEnd: whenCurrent(() => {
-        const next = nearestPlayable(album, store.getState().trackId ?? '', 1);
+        const playing = album.tracks.find((track) => track.id === store.getState().trackId);
+        const next = nearestPlayable(album, playing ?? { id: '', position: 0 }, 1);
         if (next === undefined) {
           release();
           store.setState({ status: 'stopped', position: 0 });
@@ -194,8 +195,14 @@ export function createAlbumPlayback(adapters: readonly PlaybackAdapter[]): Album
     },
     toggle,
     skip: (album, direction) => {
-      const from = currentTrack(album);
-      const track = from === undefined ? undefined : nearestPlayable(album, from.id, direction);
+      const state = store.getState();
+      // A refreshed copy of the album may not list the track that plays; the loaded album does.
+      const playing =
+        state.album?.url === album.url
+          ? state.album.tracks.find((candidate) => candidate.id === state.trackId)
+          : undefined;
+      const from = playing ?? currentTrack(album);
+      const track = from === undefined ? undefined : nearestPlayable(album, from, direction);
       if (track !== undefined) {
         start(album, track);
       }

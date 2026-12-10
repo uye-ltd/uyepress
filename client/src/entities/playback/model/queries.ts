@@ -16,7 +16,7 @@ export const albumQueries = {
     queryOptions({
       queryKey: albumKeys.tracks(url),
       queryFn: () => repository.tracks(url),
-      // A released album does not change.
+      // A released album rarely changes; the player refreshes it on request.
       staleTime: Number.POSITIVE_INFINITY,
     }),
   /** Why the user cannot sign in to `service`, or null. */

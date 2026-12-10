@@ -1,11 +1,13 @@
 import asyncio
 import json
 import time
+from collections import OrderedDict
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from html.parser import HTMLParser
 from typing import Final, final, override
-from urllib.parse import urljoin
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 import httpx
 from pydantic import BaseModel, ValidationError
@@ -39,6 +41,19 @@ MAX_PAGES: Final[int] = 40
 
 # A token is renewed this many seconds before it expires.
 TOKEN_MARGIN: Final[float] = 60.0
+
+# Stream URLs carry `ts`, the Unix time they stop working, always 24 hours after the page load.
+# A remembered URL is dropped this many seconds before then.
+STREAM_MARGIN: Final[float] = 600.0
+
+# Lifetime of a stream URL without a usable `ts`.
+STREAM_FALLBACK: Final[float] = 300.0
+
+# A `ts` further ahead than this is not believed.
+STREAM_MAX_LIFETIME: Final[float] = 2 * 86400.0
+
+# Albums whose stream URLs are remembered.
+STREAM_ALBUMS: Final[int] = 64
 
 
 async def send(client: httpx.AsyncClient, request: httpx.Request) -> httpx.Response:
@@ -239,30 +254,74 @@ def parse_bandcamp(page: bytes) -> list[tuple[Track, str | None]]:
     ]
 
 
+def stream_expiry(url: str, now: float) -> float:
+    """Return the time up to which a remembered stream URL may be used."""
+    try:
+        values = parse_qs(urlsplit(url).query).get("ts", [])
+        stops = float(values[0]) if values else 0.0
+    except ValueError:
+        stops = 0.0
+    if now < stops <= now + STREAM_MAX_LIFETIME:
+        return stops - STREAM_MARGIN
+    return now + STREAM_FALLBACK
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class _Streams:
+    """The stream URLs of one loaded album page; kept in memory only."""
+
+    urls: dict[str, str]
+    expires: float
+
+
 @final
 class BandcampClient:
     """Public Bandcamp album pages; implements `BandcampAlbums`."""
 
-    def __init__(self, client: httpx.AsyncClient) -> None:
+    def __init__(
+        self,
+        client: httpx.AsyncClient,
+        *,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
         self._client = client
+        self._clock = clock
+        self._streams: OrderedDict[str, _Streams] = OrderedDict()
 
     async def tracks(self, url: str) -> tuple[Track, ...]:
         """List the tracks of an album page."""
         return tuple(track for track, _ in await self._load(url))
 
-    async def stream_url(self, url: str, track_id: str) -> str:
-        """Read the stream URL of one track from a freshly loaded album page."""
+    async def stream_url(self, url: str, track_id: str, *, refresh: bool = False) -> str:
+        """Return the remembered stream URL of a track, or read it from a freshly loaded page."""
+        if not refresh:
+            streams = self._streams.get(url)
+            if streams is not None and self._clock() < streams.expires and track_id in streams.urls:
+                self._streams.move_to_end(url)
+                return streams.urls[track_id]
         for track, stream in await self._load(url):
             if track.id == track_id and stream is not None:
                 return stream
         raise TrackNotPlayableError
+
+    def _remember(self, url: str, page: list[tuple[Track, str | None]]) -> None:
+        now = self._clock()
+        urls = {track.id: stream for track, stream in page if stream is not None}
+        expires = min((stream_expiry(stream, now) for stream in urls.values()), default=now)
+        self._streams[url] = _Streams(urls, expires)
+        self._streams.move_to_end(url)
+        while len(self._streams) > STREAM_ALBUMS:
+            self._streams.popitem(last=False)
 
     async def _load(self, url: str) -> list[tuple[Track, str | None]]:
         target = url
         for _ in range(MAX_REDIRECTS + 1):
             response = await send(self._client, self._client.build_request("GET", target))
             if not response.has_redirect_location:
-                return self._parse(response)
+                page = self._parse(response)
+                self._remember(url, page)
+                return page
             target = self._redirect(target, response.headers["location"])
         raise AlbumServiceError("Bandcamp redirects too many times")
 

@@ -13,14 +13,22 @@ export function firstPlayable(album: Album): AlbumTrack | undefined {
   return album.tracks.find((track) => track.playable);
 }
 
-/** Returns the playable track nearest to `trackId`, after it (`1`) or before it (`-1`). */
+/**
+ * Returns the playable track nearest to `from`, after it (`1`) or before it (`-1`). A `from` that
+ * the album no longer lists, because it was refreshed, counts by its position.
+ */
 export function nearestPlayable(
   album: Album,
-  trackId: string,
+  from: Pick<AlbumTrack, 'id' | 'position'>,
   direction: 1 | -1,
 ): AlbumTrack | undefined {
-  const index = album.tracks.findIndex((track) => track.id === trackId);
+  const index = album.tracks.findIndex((track) => track.id === from.id);
+  if (index === -1) {
+    return direction === 1
+      ? album.tracks.find((track) => track.playable && track.position > from.position)
+      : album.tracks.findLast((track) => track.playable && track.position < from.position);
+  }
   return direction === 1
     ? album.tracks.slice(index + 1).find((track) => track.playable)
-    : album.tracks.slice(0, Math.max(index, 0)).findLast((track) => track.playable);
+    : album.tracks.slice(0, index).findLast((track) => track.playable);
 }

@@ -36,7 +36,7 @@ export function createAlbumTracker(album: Album, requested: AlbumTrack): AlbumTr
   let pausedByUser = false;
 
   const next = (): AlbumTrack | undefined =>
-    current === null ? requested : nearestPlayable(album, current.id, 1);
+    current === null ? requested : nearestPlayable(album, current, 1);
 
   const identify = ({ context, track_window: { current_track: played } }: SdkState) => {
     if (played === null) {

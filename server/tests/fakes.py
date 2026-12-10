@@ -7,7 +7,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Final, Self
 
-from app.services.albums import Track
+from app.services.albums import CachedTracks, Track
 from app.services.covers import Cover, CoverDownloadError, InvalidImageError, StoredImage
 from app.services.lookup import LinkCandidate, LookupResult, StoredDossier, TagCandidate
 from app.services.publications import Channel, Publication
@@ -494,9 +494,12 @@ class FakeSpotifyAlbums:
     )
     error: Exception | None = None
     calls: list[str] = field(default_factory=list)
+    gate: asyncio.Event | None = None
 
     async def tracks(self, album_id: str) -> tuple[Track, ...]:
         self.calls.append(album_id)
+        if self.gate is not None:
+            await self.gate.wait()
         if self.error is not None:
             raise self.error
         return self.found
@@ -509,15 +512,45 @@ class FakeBandcampAlbums:
     found: tuple[Track, ...] = (Track("11", 1, "Key", 65.0, playable=True),)
     error: Exception | None = None
     calls: list[str] = field(default_factory=list)
+    refreshes: list[bool] = field(default_factory=list)
+    gate: asyncio.Event | None = None
+    started: asyncio.Event = field(default_factory=asyncio.Event)
 
     async def tracks(self, url: str) -> tuple[Track, ...]:
         self.calls.append(url)
+        self.started.set()
+        if self.gate is not None:
+            await self.gate.wait()
         if self.error is not None:
             raise self.error
         return self.found
 
-    async def stream_url(self, url: str, track_id: str) -> str:
+    async def stream_url(self, url: str, track_id: str, *, refresh: bool = False) -> str:
         self.calls.append(url)
+        self.refreshes.append(refresh)
         if self.error is not None:
             raise self.error
         return f"https://t4.bcbits.com/stream/{track_id}"
+
+
+@dataclass
+class MemoryAlbumCache:
+    """Stored track lists kept in a dict."""
+
+    entries: dict[str, CachedTracks] = field(default_factory=dict)
+    error: Exception | None = None
+
+    async def get(self, url: str) -> CachedTracks | None:
+        if self.error is not None:
+            raise self.error
+        return self.entries.get(url)
+
+    async def put(self, url: str, entry: CachedTracks) -> None:
+        if self.error is not None:
+            raise self.error
+        self.entries[url] = entry
+
+    async def delete(self, url: str) -> None:
+        if self.error is not None:
+            raise self.error
+        self.entries.pop(url, None)

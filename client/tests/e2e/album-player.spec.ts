@@ -40,6 +40,27 @@ test('plays a Bandcamp album across tabs and stops when the review changes', asy
   await expect(player.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
 });
 
+test('refreshes the tracks without interrupting what plays', async ({ page }) => {
+  const player = await openPlayer(page);
+  await player.getByRole('button', { name: 'Bandcamp' }).click();
+  await player.getByRole('button', { name: /Second Watch/ }).click();
+  await expect(player.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+
+  const request = page.waitForRequest(/\/api\/v1\/albums\/tracks\?.*refresh=true/);
+  await player.getByRole('button', { name: 'Refresh tracks' }).click();
+  await request;
+
+  await expect(player.getByRole('button', { name: 'Refresh tracks' })).toHaveAttribute(
+    'aria-busy',
+    'false',
+  );
+  await expect(player.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  await expect(player.getByRole('button', { name: /Second Watch/ })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+});
+
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`${colorScheme} theme`, () => {
     test.use({ colorScheme });

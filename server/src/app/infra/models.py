@@ -246,3 +246,17 @@ class Publication(Base):
 
     review: Mapped[Review] = relationship(back_populates="publications")
     channel: Mapped[Channel | None] = relationship()
+
+
+class AlbumCache(Base):
+    """The complete track list of an album page, kept between runs."""
+
+    __tablename__ = "album_cache"
+
+    # Canonical album URL from `parse_album_url`.
+    url: Mapped[str] = mapped_column(String(2048), primary_key=True)
+
+    # List of tracks: id, position, title, duration_seconds, playable, uri.
+    tracks: Mapped[list[dict[str, object]]] = mapped_column(JSON)
+
+    fetched_at: Mapped[datetime] = mapped_column(UTCDateTime)

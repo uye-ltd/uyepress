@@ -54,8 +54,6 @@ describe('createBandcampAdapter', () => {
     );
     audio.onended?.();
     expect(context.onEnd).toHaveBeenCalledOnce();
-    audio.onerror?.();
-    expect(context.onError).toHaveBeenCalledWith(expect.any(PlaybackError));
   });
 
   it('pauses, resumes, seeks, and stops', async () => {
@@ -105,6 +103,138 @@ describe('createBandcampAdapter', () => {
         makeContext().context,
       ),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe('createBandcampAdapter after a failure', () => {
+  const refreshed = { refresh: true };
+  const streams = () =>
+    vi.fn((_: string, id: string, options?: { refresh?: boolean }) =>
+      Promise.resolve(`https://bcbits.com/${id}${options?.refresh === true ? '-fresh' : ''}`),
+    );
+
+  it('retries a stream that fails to play on a fresh URL, at the same position', async () => {
+    const urls = streams();
+    audio.play.mockRejectedValueOnce(new DOMException('', 'NotSupportedError'));
+    const { context } = makeContext();
+
+    await createBandcampAdapter({ streamUrl: urls }).start({ album, track, position: 12 }, context);
+
+    expect(urls).toHaveBeenNthCalledWith(1, album.url, track.id);
+    expect(urls).toHaveBeenNthCalledWith(2, album.url, track.id, refreshed);
+    expect(audio).toMatchObject({ src: `https://bcbits.com/${track.id}-fresh`, currentTime: 12 });
+    expect(audio.play).toHaveBeenCalledTimes(2);
+    expect(context.onError).not.toHaveBeenCalled();
+  });
+
+  it('retries once when the stream breaks in the middle, and resumes where it stopped', async () => {
+    const urls = streams();
+    const { context } = makeContext();
+    await createBandcampAdapter({ streamUrl: urls }).start({ album, track, position: 0 }, context);
+    audio.currentTime = 41;
+
+    audio.onerror?.();
+
+    await vi.waitFor(() => {
+      expect(audio).toMatchObject({ src: `https://bcbits.com/${track.id}-fresh`, currentTime: 41 });
+    });
+    expect(urls).toHaveBeenCalledTimes(2);
+
+    // The retry is spent: the next failure is reported.
+    audio.onerror?.();
+    await vi.waitFor(() => {
+      expect(context.onError).toHaveBeenCalledWith(expect.any(PlaybackError));
+    });
+    expect(urls).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports a failure of the retry itself', async () => {
+    audio.play.mockRejectedValue(new DOMException('', 'NotSupportedError'));
+    const urls = streams();
+
+    await expect(
+      createBandcampAdapter({ streamUrl: urls }).start(
+        { album, track, position: 0 },
+        makeContext().context,
+      ),
+    ).rejects.toThrow(/could not play/);
+
+    expect(urls).toHaveBeenCalledTimes(2);
+    expect(audio.play).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports a refused URL request of the retry', async () => {
+    const urls = vi
+      .fn<(...args: [string, string, { refresh?: boolean }?]) => Promise<string>>()
+      .mockResolvedValueOnce('https://bcbits.com/first')
+      .mockRejectedValueOnce(new PlaybackError('gone'));
+    audio.play.mockRejectedValueOnce(new DOMException('', 'NotSupportedError'));
+
+    await expect(
+      createBandcampAdapter({ streamUrl: urls }).start(
+        { album, track, position: 0 },
+        makeContext().context,
+      ),
+    ).rejects.toThrow('gone');
+  });
+
+  it('shares one retry between the rejected play and the error event', async () => {
+    const urls = streams();
+    audio.play.mockImplementationOnce(() => {
+      audio.onerror?.();
+      return Promise.reject(new DOMException('', 'NotSupportedError'));
+    });
+    const { context } = makeContext();
+
+    await createBandcampAdapter({ streamUrl: urls }).start({ album, track, position: 0 }, context);
+
+    expect(urls).toHaveBeenCalledTimes(2);
+    expect(context.onError).not.toHaveBeenCalled();
+  });
+
+  it.each(['NotAllowedError', 'AbortError'])('does not retry after %s', async (name) => {
+    const urls = streams();
+    audio.play.mockRejectedValueOnce(new DOMException('', name));
+
+    await createBandcampAdapter({ streamUrl: urls })
+      .start({ album, track, position: 0 }, makeContext().context)
+      .catch(() => undefined);
+
+    expect(urls).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays silent when the track was replaced while the retry loaded', async () => {
+    let current = true;
+    const { context } = makeContext(() => current);
+    let answer: (url: string) => void = () => undefined;
+    const urls = vi
+      .fn<(...args: [string, string, { refresh?: boolean }?]) => Promise<string>>()
+      .mockResolvedValueOnce('https://bcbits.com/first')
+      .mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    await createBandcampAdapter({ streamUrl: urls }).start({ album, track, position: 0 }, context);
+
+    audio.onerror?.();
+    current = false;
+    answer('https://bcbits.com/late');
+    await Promise.resolve();
+
+    expect(audio.src).toBe('https://bcbits.com/first');
+    expect(audio.play).toHaveBeenCalledTimes(1);
+    expect(context.onError).not.toHaveBeenCalled();
+  });
+
+  it('ignores an error event of a superseded start', async () => {
+    let current = true;
+    const urls = streams();
+    await createBandcampAdapter({ streamUrl: urls }).start(
+      { album, track, position: 0 },
+      makeContext(() => current).context,
+    );
+
+    current = false;
+    audio.onerror?.();
+
+    expect(urls).toHaveBeenCalledTimes(1);
   });
 });
 

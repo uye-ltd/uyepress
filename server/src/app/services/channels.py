@@ -3,9 +3,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Final, final
 
+from app.services.clock import Clock
 from app.services.errors import InvalidInputError, NotFoundError
 from app.services.publications import Channel, is_chat_id
-from app.services.reviews import UNSET, Clock, ReviewUnitOfWork, Unset
+from app.services.reviews import UNSET, ReviewUnitOfWork, Unset
 from app.services.telegram import (
     ChannelAccessError,
     TelegramGateway,

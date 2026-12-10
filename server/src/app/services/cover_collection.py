@@ -6,6 +6,7 @@ from typing import Final, final
 
 import structlog
 
+from app.services.clock import Clock
 from app.services.covers import (
     Cover,
     CoverDownloader,
@@ -14,7 +15,7 @@ from app.services.covers import (
     InvalidImageError,
 )
 from app.services.lookup import CoverCandidate
-from app.services.reviews import MAX_SOURCE_LENGTH, Clock, ReviewUnitOfWork
+from app.services.reviews import MAX_SOURCE_LENGTH, ReviewUnitOfWork
 
 # Covers downloaded at once.
 DOWNLOAD_CONCURRENCY: Final[int] = 3

@@ -13,19 +13,26 @@ router = APIRouter(prefix="/albums", tags=["albums"])
 
 Albums = Annotated[AlbumService, Depends(get_album_service)]
 AlbumUrl = Annotated[str, Query(max_length=2048, description="Spotify or Bandcamp album page")]
+Refresh = Annotated[bool, Query(description="Skip the stored answer and ask the service again")]
 
 
 @router.get("/tracks", name="tracks", responses=problem_responses(404, 502))
-async def list_tracks(url: AlbumUrl, albums: Albums) -> AlbumTracks:
-    """List the tracks of a Spotify or Bandcamp album."""
-    return AlbumTracks.of(await albums.tracks(url))
+async def list_tracks(url: AlbumUrl, albums: Albums, refresh: Refresh = False) -> AlbumTracks:
+    """List the tracks of a Spotify or Bandcamp album; a complete list is stored for 30 days."""
+    return AlbumTracks.of(await albums.tracks(url, refresh=refresh))
 
 
 @router.get("/tracks/{track_id}/stream", name="stream", responses=problem_responses(404, 502))
-async def stream(track_id: str, url: AlbumUrl, albums: Albums, response: Response) -> TrackStream:
-    """Return a fresh audio URL of a Bandcamp track; it expires, so ask right before playing."""
+async def stream(
+    track_id: str,
+    url: AlbumUrl,
+    albums: Albums,
+    response: Response,
+    refresh: Refresh = False,
+) -> TrackStream:
+    """Return an audio URL of a Bandcamp track; it expires, so ask right before playing."""
     response.headers["Cache-Control"] = "no-store"
-    return TrackStream(url=await albums.stream_url(url, track_id))
+    return TrackStream(url=await albums.stream_url(url, track_id, refresh=refresh))
 
 
 @router.get("/spotify-client", name="spotify-client")
