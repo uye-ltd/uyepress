@@ -103,6 +103,75 @@ describe('TechPartForm', () => {
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ links: auto.links }));
   });
 
+  it('keeps an incomplete year local and shows an error until it is valid', async () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    const year = screen.getByRole('textbox', { name: 'Year' });
+
+    await userEvent.clear(year);
+    onChange.mockClear();
+    await userEvent.type(year, '199');
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(year).toHaveValue('199');
+    expect(year).toBeInvalid();
+    await userEvent.type(year, '9');
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ year: 1999 }));
+    expect(year).toBeValid();
+    await userEvent.clear(year);
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ year: null }));
+  });
+
+  it('shows a year set from outside while an incomplete one is typed, and on reset', async () => {
+    const onChange = vi.fn();
+    const view = render(
+      <TechPartForm tech={auto} techAuto={auto} suggestions={[]} onChange={onChange} />,
+    );
+    const year = screen.getByRole('textbox', { name: 'Year' });
+
+    await userEvent.type(year, '{Backspace}{Backspace}');
+    expect(year).toHaveValue('20');
+    view.rerender(
+      <TechPartForm
+        tech={{ ...auto, year: 2001 }}
+        techAuto={auto}
+        suggestions={[]}
+        onChange={onChange}
+      />,
+    );
+
+    expect(year).toHaveValue('2001');
+  });
+
+  it('limits the length of text fields and link URLs', () => {
+    render(<Harness onChange={vi.fn()} />);
+
+    expect(screen.getByRole('textbox', { name: 'Artist' })).toHaveAttribute('maxlength', '300');
+    expect(screen.getByRole('textbox', { name: 'Album' })).toHaveAttribute('maxlength', '300');
+    expect(screen.getByRole('textbox', { name: 'Label' })).toHaveAttribute('maxlength', '300');
+    expect(screen.getByRole('textbox', { name: 'Spotify URL' })).toHaveAttribute(
+      'maxlength',
+      '2048',
+    );
+  });
+
+  it('stops adding hashtags at the limit and says why', () => {
+    const tags = Array.from({ length: 30 }, (_, index) => `tag${String(index)}`);
+    const onChange = vi.fn();
+    render(
+      <TechPartForm
+        tech={{ ...auto, tags }}
+        techAuto={null}
+        suggestions={suggestions}
+        onChange={onChange}
+      />,
+    );
+
+    expect(screen.getByRole('textbox', { name: 'Add hashtag' })).toBeDisabled();
+    expect(screen.getByText('Up to 30 hashtags')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Add #space_ambient' })).toBeDisabled();
+  });
+
   it('locks every field while disabled', () => {
     render(<Harness onChange={vi.fn()} disabled />);
 

@@ -1,5 +1,7 @@
 import type { LinkService, TechField, TechPart } from '@/entities/review';
 
+import { MAX_YEAR, MIN_YEAR } from './limits';
+
 /** Names of the streaming services of the link slots. */
 export const SERVICE_LABELS: Record<LinkService, string> = {
   apple: 'Apple Music',
@@ -22,8 +24,23 @@ export function resetField(tech: TechPart, auto: TechPart, field: TechField): Te
   return { ...tech, [field]: auto[field] };
 }
 
-/** Parses the year input: digits only, empty for none. */
+/** Keeps the digits of a year input, at most four. */
+export function sanitizeYearText(text: string): string {
+  return text.replaceAll(/\D/g, '').slice(0, 4);
+}
+
+/** Message for a year text that is neither empty nor a year the server accepts. */
+export function validateYear(text: string): string | undefined {
+  if (text === '') {
+    return undefined;
+  }
+  const year = Number(text);
+  return /^\d{4}$/.test(text) && year >= MIN_YEAR && year <= MAX_YEAR
+    ? undefined
+    : `Enter a year from ${String(MIN_YEAR)} to ${String(MAX_YEAR)}`;
+}
+
+/** Parses a year text that passed `validateYear`: empty for none. */
 export function parseYear(text: string): number | null {
-  const digits = text.replaceAll(/\D/g, '').slice(0, 4);
-  return digits === '' ? null : Number(digits);
+  return text === '' ? null : Number(text);
 }

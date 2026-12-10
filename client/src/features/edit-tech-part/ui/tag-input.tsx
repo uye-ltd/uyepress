@@ -5,6 +5,7 @@ import type { TagSuggestion } from '@/entities/review';
 import { Chip, ChipButton, SectionLabel, TextField } from '@/shared/ui';
 
 import { addHashtag } from '../model/hashtag';
+import { MAX_TAGS } from '../model/limits';
 
 import styles from './tag-input.module.css';
 
@@ -25,6 +26,7 @@ export function TagInput({
   labelAction,
 }: TagInputProps): ReactNode {
   const [text, setText] = useState('');
+  const full = tags.length >= MAX_TAGS;
   const available = suggestions.filter((suggestion) => !tags.includes(suggestion.hashtag));
   const commit = (): void => {
     onChange(addHashtag(tags, text));
@@ -59,7 +61,7 @@ export function TagInput({
           hideLabel
           compact
           value={text}
-          disabled={disabled}
+          disabled={disabled || full}
           placeholder="Add tag"
           onChange={setText}
           onKeyDown={(event) => {
@@ -72,6 +74,7 @@ export function TagInput({
           }}
         />
       </div>
+      {full && <span className={styles.reason}>Up to {MAX_TAGS} hashtags</span>}
       {available.length > 0 && (
         <div className={styles.suggestions}>
           <SectionLabel>Suggestions</SectionLabel>
@@ -81,7 +84,7 @@ export function TagInput({
                 <ChipButton
                   label={`Add #${suggestion.hashtag}`}
                   title={`${suggestion.name} · ${suggestion.kind} · ${String(suggestion.source_count)} sources`}
-                  disabled={disabled}
+                  disabled={disabled || full}
                   onClick={() => {
                     onChange(addHashtag(tags, suggestion.hashtag));
                   }}

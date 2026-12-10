@@ -5,6 +5,7 @@ import type { ExtraLink, LinkSlot, TechField, TechPart } from '@/entities/review
 import { Button, Cell, CellGrid, SectionLabel, Switch, TextField } from '@/shared/ui';
 
 import { appendSource, MAX_EXTRA_LINKS } from '../model/extra-links';
+import { MAX_SLOT_URL_LENGTH } from '../model/limits';
 import { SERVICE_LABELS } from '../model/tech-fields';
 
 import { AddSourceForm } from './add-source-form';
@@ -68,6 +69,7 @@ export function LinkSlots({ tech, onChange, disabled, resetAction }: LinkSlotsPr
               type="url"
               inputMode="url"
               value={slot.url ?? ''}
+              maxLength={MAX_SLOT_URL_LENGTH}
               disabled={disabled}
               placeholder="https://"
               hideLabel

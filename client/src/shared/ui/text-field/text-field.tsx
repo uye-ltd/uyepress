@@ -20,6 +20,8 @@ export interface TextFieldProps {
   /** Lowest accepted value, for date and number inputs. */
   readonly min?: string;
   readonly inputMode?: 'text' | 'numeric' | 'url' | 'search';
+  /** Longest text the field accepts. */
+  readonly maxLength?: number;
   readonly disabled?: boolean;
   /** Keeps the label for assistive technology only. */
   readonly hideLabel?: boolean;
@@ -43,6 +45,7 @@ export function TextField({
   type = 'text',
   inputMode,
   min,
+  maxLength,
   disabled = false,
   hideLabel = false,
   labelAction,
@@ -64,6 +67,7 @@ export function TextField({
         placeholder={placeholder}
         inputMode={inputMode}
         {...(min === undefined ? {} : { min })}
+        {...(maxLength === undefined ? {} : { maxLength })}
         onValueChange={(next) => {
           onChange(next);
         }}

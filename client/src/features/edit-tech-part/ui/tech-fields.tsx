@@ -3,7 +3,9 @@ import type { ReactNode } from 'react';
 import type { TechField, TechPart } from '@/entities/review';
 import { Cell, CellGrid, TextField } from '@/shared/ui';
 
-import { parseYear } from '../model/tech-fields';
+import { MAX_TEXT_LENGTH } from '../model/limits';
+
+import { YearField } from './year-field';
 
 export interface TechFieldsProps {
   readonly tech: TechPart;
@@ -21,6 +23,7 @@ export function TechFields({ tech, onChange, disabled, resetAction }: TechFields
         <TextField
           label="Artist"
           value={tech.artist}
+          maxLength={MAX_TEXT_LENGTH}
           disabled={disabled}
           labelAction={resetAction('artist')}
           onChange={(artist) => {
@@ -32,6 +35,7 @@ export function TechFields({ tech, onChange, disabled, resetAction }: TechFields
         <TextField
           label="Album"
           value={tech.title}
+          maxLength={MAX_TEXT_LENGTH}
           disabled={disabled}
           labelAction={resetAction('title')}
           onChange={(title) => {
@@ -40,14 +44,12 @@ export function TechFields({ tech, onChange, disabled, resetAction }: TechFields
         />
       </Cell>
       <Cell>
-        <TextField
-          label="Year"
-          inputMode="numeric"
-          value={tech.year === null || tech.year === undefined ? '' : String(tech.year)}
+        <YearField
+          year={tech.year}
           disabled={disabled}
           labelAction={resetAction('year')}
           onChange={(year) => {
-            onChange({ ...tech, year: parseYear(year) });
+            onChange({ ...tech, year });
           }}
         />
       </Cell>
@@ -55,6 +57,7 @@ export function TechFields({ tech, onChange, disabled, resetAction }: TechFields
         <TextField
           label="Label"
           value={tech.label ?? ''}
+          maxLength={MAX_TEXT_LENGTH}
           disabled={disabled}
           labelAction={resetAction('label')}
           onChange={(label) => {
