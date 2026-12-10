@@ -1,0 +1,35 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  min-width: 0;
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: var(--border);
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.item:hover {
+  background-color: var(--color-hover);
+}
+
+.item[data-pressed] {
+  background-color: var(--color-primary);
+  color: var(--color-primary-contrast);
+}
+
+.item[data-pressed]:hover {
+  background-color: var(--color-primary-hover);
+}

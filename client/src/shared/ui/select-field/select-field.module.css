@@ -1,5 +1,10 @@
-.select {
+.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   width: 100%;
+  min-width: 0;
   height: var(--control-height);
   padding: 0 var(--space-2);
   border: var(--border);
@@ -8,4 +13,60 @@
   color: var(--color-text);
   font: inherit;
   font-size: var(--font-size-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.value {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.positioner {
+  z-index: var(--z-menu);
+}
+
+.popup {
+  box-sizing: border-box;
+  width: var(--anchor-width);
+  border: var(--border);
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+}
+
+.list {
+  max-height: var(--available-height);
+  overflow-y: auto;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.item[data-highlighted] {
+  background-color: var(--color-hover);
+}
+
+.item[data-selected] {
+  background-color: var(--color-primary);
+  color: var(--color-primary-contrast);
+}
+
+.item[data-selected][data-highlighted] {
+  background-color: var(--color-primary-hover);
+}
+
+.itemText {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

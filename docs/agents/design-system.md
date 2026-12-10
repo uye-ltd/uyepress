@@ -79,6 +79,7 @@ Components of `client/src/shared/ui` that carry the style. Use them instead of d
 | `SegmentedControl`                    | One choice out of two to four                                     |
 | `Tabs`                                | Folder tabs (`primary`), or underlined ones inside a panel (`secondary`) |
 | `TextField`, `SelectField`            | Labelled inputs over a shared `Field`; `compact` is the dashed, shorter input that adds an item to a row |
+| `ToggleGrid`                          | Any number of choices, as two columns of toggle buttons with optional counts |
 | `Switch`                              | An option that is on or off                                       |
 | `Checkbox`                            | A labelled choice; the `highlight` look is a 44px block outlined in highlight that fills with highlight when checked, for black blocks |
 | `Badge`, `Chip`, `ChipButton`         | Statuses (`highlight` tone: yellow, for the review status), removable values, suggestions |

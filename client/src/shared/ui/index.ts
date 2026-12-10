@@ -22,6 +22,7 @@ export { Switch, type SwitchProps } from './switch';
 export { type TabItem, Tabs, type TabsProps } from './tabs';
 export { TextField, type TextFieldProps } from './text-field';
 export { type Toaster, type ToastOptions, ToastProvider, useToast } from './toast';
+export { ToggleGrid, type ToggleGridOption, type ToggleGridProps } from './toggle-grid';
 export { Toolbar, ToolbarButton, type ToolbarButtonProps, type ToolbarProps } from './toolbar';
 export { TooltipProvider } from './tooltip';
 export { VisuallyHidden } from './visually-hidden';

@@ -9,6 +9,8 @@ export interface FieldProps {
   readonly label: string;
   /** Keeps the label for assistive technology only. */
   readonly hideLabel?: boolean;
+  /** Set to false for a control that a `<label>` cannot name, such as a Base UI `Select`. */
+  readonly nativeLabel?: boolean;
   /** Controls rendered next to the label, such as a reset button. */
   readonly labelAction?: ReactNode;
   readonly name?: string;
@@ -16,7 +18,7 @@ export interface FieldProps {
   /** Validation message; the field is marked invalid while it is set. */
   readonly error?: string | undefined;
   readonly disabled?: boolean;
-  /** The control, a Base UI `Field.Control`. */
+  /** The control, a Base UI `Field.Control` or `Select.Root`. */
   readonly children: ReactNode;
 }
 
@@ -24,6 +26,7 @@ export interface FieldProps {
 export function Field({
   label,
   hideLabel = false,
+  nativeLabel = true,
   labelAction,
   name,
   description,
@@ -33,7 +36,13 @@ export function Field({
 }: FieldProps): ReactNode {
   const labelContent = (
     <>
-      <BaseField.Label className={styles.label}>{label}</BaseField.Label>
+      <BaseField.Label
+        className={styles.label}
+        nativeLabel={nativeLabel}
+        {...(nativeLabel ? {} : { render: <div /> })}
+      >
+        {label}
+      </BaseField.Label>
       {labelAction}
     </>
   );

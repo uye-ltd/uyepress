@@ -64,19 +64,37 @@ describe('ReviewSidebar', () => {
     expect(links[2]).toHaveFocus();
   });
 
-  it('searches and filters by status', async () => {
+  it('searches, counting the found reviews by status', async () => {
     renderSidebar();
-    await screen.findByRole('list', { name: 'Review list' });
+    expect(await screen.findByRole('button', { name: 'Draft 2', pressed: true })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Published 1', pressed: true })).toBeVisible();
 
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search reviews' }), 'perma');
     await waitFor(() => {
       expect(screen.getAllByRole('link')).toHaveLength(1);
     });
     expect(screen.getByRole('link', { name: /Thomas Köner/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Draft 1' })).toBeVisible();
 
-    await userEvent.clear(screen.getByRole('searchbox', { name: 'Search reviews' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'scheduled');
-    expect(await screen.findByText('No reviews match.')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Draft 1' }));
+    expect(screen.getByText('No reviews match.')).toBeVisible();
+  });
+
+  it('shows every status at first and hides the ones switched off', async () => {
+    renderSidebar();
+    expect(await screen.findAllByRole('link')).toHaveLength(3);
+    for (const name of [/^Draft/, /^Scheduled/, /^Published/, /^Missed/]) {
+      expect(screen.getByRole('button', { name, pressed: true })).toBeVisible();
+    }
+
+    await userEvent.click(screen.getByRole('button', { name: 'Draft 2' }));
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Draft 2', pressed: false })).toBeVisible();
+
+    for (const name of [/^Scheduled/, /^Published/, /^Missed/]) {
+      await userEvent.click(screen.getByRole('button', { name }));
+    }
+    expect(screen.getByText('No statuses selected.')).toBeVisible();
   });
 
   it('shows an empty state and an error with retry', async () => {

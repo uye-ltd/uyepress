@@ -13,8 +13,10 @@ import type { Review, ReviewStatus } from '@/entities/review';
 import { CreateReviewDialog } from '@/features/create-review';
 import { getErrorMessage } from '@/shared/api';
 import { useDebouncedValue } from '@/shared/lib/react';
-import { ErrorState, SelectField, Spinner, TextField } from '@/shared/ui';
+import { ErrorState, Spinner, TextField, ToggleGrid } from '@/shared/ui';
 
+import { countByStatus } from '../lib/count-by-status';
+import { emptyMessage } from '../lib/empty-message';
 import { moveFocusInList } from '../lib/list-navigation';
 
 import styles from './review-sidebar.module.css';
@@ -26,15 +28,10 @@ export interface ReviewSidebarProps {
   readonly onCreated: (review: Review) => void;
 }
 
-type StatusFilter = ReviewStatus | 'all';
-
-const STATUS_OPTIONS: readonly { value: StatusFilter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  ...REVIEW_STATUSES.map((status) => ({
-    value: status,
-    label: status.charAt(0).toUpperCase() + status.slice(1),
-  })),
-];
+const STATUS_OPTIONS = REVIEW_STATUSES.map((status) => ({
+  value: status,
+  label: status.charAt(0).toUpperCase() + status.slice(1),
+}));
 
 /** Searchable list of reviews with a status filter and a "New review" button. */
 export function ReviewSidebar({
@@ -46,13 +43,13 @@ export function ReviewSidebar({
   const repository = useReviewRepository();
   const covers = useCoverRepository();
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState<StatusFilter>('all');
+  const [statuses, setStatuses] = useState<readonly ReviewStatus[]>(REVIEW_STATUSES);
   const q = useDebouncedValue(search.trim(), 250);
   const reviews = useQuery({
-    ...reviewQueries.list(repository, { q, status: status === 'all' ? undefined : status }),
+    ...reviewQueries.list(repository, { q }),
     placeholderData: (previous) => previous,
   });
-  const filtered = q !== '' || status !== 'all';
+  const visible = reviews.data?.filter(({ status }) => statuses.includes(status)) ?? [];
 
   return (
     <nav className={styles.root} aria-label="Reviews">
@@ -69,12 +66,14 @@ export function ReviewSidebar({
           placeholder="Search"
           hideLabel
         />
-        <SelectField
+        <ToggleGrid
           label="Status"
-          value={status}
-          options={STATUS_OPTIONS}
-          onValueChange={setStatus}
-          hideLabel
+          values={statuses}
+          options={STATUS_OPTIONS.map((option) => ({
+            ...option,
+            count: reviews.data && countByStatus(reviews.data, option.value),
+          }))}
+          onValuesChange={setStatuses}
         />
       </div>
       {reviews.isPending ? (
@@ -85,12 +84,17 @@ export function ReviewSidebar({
           message={getErrorMessage(reviews.error)}
           onRetry={() => void reviews.refetch()}
         />
-      ) : reviews.data.length === 0 ? (
-        <p className={styles.empty}>{filtered ? 'No reviews match.' : 'No reviews yet.'}</p>
+      ) : visible.length === 0 ? (
+        <p className={styles.empty}>
+          {emptyMessage({
+            noReviews: reviews.data.length === 0 && q === '',
+            noStatuses: statuses.length === 0,
+          })}
+        </p>
       ) : (
         // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- arrow keys move focus between the links inside
         <ul className={styles.list} aria-label="Review list" onKeyDown={moveFocusInList}>
-          {reviews.data.map((review) => (
+          {visible.map((review) => (
             <li key={review.id}>
               <ReviewListItem
                 review={review}

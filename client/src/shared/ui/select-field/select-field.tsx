@@ -1,14 +1,10 @@
-import { Field as BaseField } from '@base-ui/react/field';
+import { Select } from '@base-ui/react/select';
 import type { ReactNode } from 'react';
 
 import { Field } from '../field';
 
-import styles from './select-field.module.css';
-
-export interface SelectOption<T extends string> {
-  readonly value: T;
-  readonly label: string;
-}
+import { SelectMenu } from './select-menu';
+import type { SelectOption } from './select-menu';
 
 export interface SelectFieldProps<T extends string> {
   readonly label: string;
@@ -19,7 +15,7 @@ export interface SelectFieldProps<T extends string> {
   readonly hideLabel?: boolean;
 }
 
-/** Labelled native select. */
+/** Labelled menu for choosing one option. */
 export function SelectField<T extends string>({
   label,
   value,
@@ -28,27 +24,19 @@ export function SelectField<T extends string>({
   hideLabel = false,
 }: SelectFieldProps<T>): ReactNode {
   return (
-    <Field label={label} hideLabel={hideLabel}>
-      <BaseField.Control
-        render={
-          <select
-            className={styles.select}
-            value={value}
-            onChange={(event) => {
-              const selected = options.find((option) => option.value === event.target.value);
-              if (selected !== undefined) {
-                onValueChange(selected.value);
-              }
-            }}
-          >
-            {options.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        }
-      />
+    <Field label={label} hideLabel={hideLabel} nativeLabel={false}>
+      <Select.Root
+        modal={false}
+        items={options}
+        value={value}
+        onValueChange={(next) => {
+          if (next !== null) {
+            onValueChange(next);
+          }
+        }}
+      >
+        <SelectMenu options={options} />
+      </Select.Root>
     </Field>
   );
 }
