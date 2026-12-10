@@ -2,6 +2,34 @@
 
 import * as z from 'zod';
 
+export const zAlbumSource = z.enum(['spotify', 'bandcamp']);
+
+/**
+ * AlbumTrack
+ *
+ * One track of an album.
+ */
+export const zAlbumTrack = z.object({
+  duration_seconds: z.number(),
+  id: z.string(),
+  playable: z.boolean(),
+  position: z.int(),
+  title: z.string(),
+  uri: z.string().nullable(),
+});
+
+/**
+ * AlbumTracks
+ *
+ * The tracks of an album, in order.
+ */
+export const zAlbumTracks = z.object({
+  service: zAlbumSource,
+  tracks: z.array(zAlbumTrack),
+  uri: z.string().nullable(),
+  url: z.string(),
+});
+
 /**
  * ArtistType
  *
@@ -594,6 +622,15 @@ export const zLabelIdentity = z.object({
 });
 
 /**
+ * SpotifyClient
+ *
+ * The Spotify app the browser signs in to.
+ */
+export const zSpotifyClient = z.object({
+  client_id: z.string().nullable(),
+});
+
+/**
  * TagKind
  *
  * Vocabulary a tag comes from.
@@ -749,6 +786,15 @@ export const zTrackQuery = z.object({
   kind: z.literal('track').optional().default('track'),
   title: z.string().nullish(),
   url: z.string().nullish(),
+});
+
+/**
+ * TrackStream
+ *
+ * A short-lived audio URL.
+ */
+export const zTrackStream = z.object({
+  url: z.string(),
 });
 
 /**
@@ -968,6 +1014,33 @@ export const zCoverWritable = z.object({
   source_format: z.string().nullable(),
   width: z.int(),
 });
+
+/**
+ * Successful Response
+ */
+export const zAlbumsSpotifyClientResponse = zSpotifyClient;
+
+export const zAlbumsTracksQuery = z.object({
+  url: z.string().max(2048),
+});
+
+/**
+ * Successful Response
+ */
+export const zAlbumsTracksResponse = zAlbumTracks;
+
+export const zAlbumsStreamPath = z.object({
+  track_id: z.string(),
+});
+
+export const zAlbumsStreamQuery = z.object({
+  url: z.string().max(2048),
+});
+
+/**
+ * Successful Response
+ */
+export const zAlbumsStreamResponse = zTrackStream;
 
 /**
  * Response Channels-List

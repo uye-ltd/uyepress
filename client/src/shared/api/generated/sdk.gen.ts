@@ -12,6 +12,15 @@ import {
 } from './client';
 import { client } from './client.gen';
 import type {
+  AlbumsSpotifyClientData,
+  AlbumsSpotifyClientErrors,
+  AlbumsSpotifyClientResponses,
+  AlbumsStreamData,
+  AlbumsStreamErrors,
+  AlbumsStreamResponses,
+  AlbumsTracksData,
+  AlbumsTracksErrors,
+  AlbumsTracksResponses,
   ChannelsCheckData,
   ChannelsCheckErrors,
   ChannelsCheckResponses,
@@ -93,6 +102,12 @@ import type {
   ReviewsUpdateResponses,
 } from './types.gen';
 import {
+  zAlbumsSpotifyClientResponse,
+  zAlbumsStreamPath,
+  zAlbumsStreamQuery,
+  zAlbumsStreamResponse,
+  zAlbumsTracksQuery,
+  zAlbumsTracksResponse,
   zChannelsCheckPath,
   zChannelsCheckResponse,
   zChannelsCreateBody,
@@ -168,6 +183,76 @@ export type Options<
    */
   meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+/**
+ * Spotify-Client
+ *
+ * Return the public client ID for Spotify sign-in with PKCE.
+ */
+export const albumsSpotifyClient = <ThrowOnError extends boolean = false>(
+  options?: Options<AlbumsSpotifyClientData, ThrowOnError>,
+): RequestResult<AlbumsSpotifyClientResponses, AlbumsSpotifyClientErrors, ThrowOnError> =>
+  (options?.client ?? client).get<
+    AlbumsSpotifyClientResponses,
+    AlbumsSpotifyClientErrors,
+    ThrowOnError
+  >({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: z.never().optional(),
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zAlbumsSpotifyClientResponse.parseAsync(data),
+    url: '/api/v1/albums/spotify-client',
+    ...options,
+  });
+
+/**
+ * Tracks
+ *
+ * List the tracks of a Spotify or Bandcamp album.
+ */
+export const albumsTracks = <ThrowOnError extends boolean = false>(
+  options: Options<AlbumsTracksData, ThrowOnError>,
+): RequestResult<AlbumsTracksResponses, AlbumsTracksErrors, ThrowOnError> =>
+  (options.client ?? client).get<AlbumsTracksResponses, AlbumsTracksErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: z.never().optional(),
+          query: zAlbumsTracksQuery,
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zAlbumsTracksResponse.parseAsync(data),
+    url: '/api/v1/albums/tracks',
+    ...options,
+  });
+
+/**
+ * Stream
+ *
+ * Return a fresh audio URL of a Bandcamp track; it expires, so ask right before playing.
+ */
+export const albumsStream = <ThrowOnError extends boolean = false>(
+  options: Options<AlbumsStreamData, ThrowOnError>,
+): RequestResult<AlbumsStreamResponses, AlbumsStreamErrors, ThrowOnError> =>
+  (options.client ?? client).get<AlbumsStreamResponses, AlbumsStreamErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: zAlbumsStreamPath,
+          query: zAlbumsStreamQuery,
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zAlbumsStreamResponse.parseAsync(data),
+    url: '/api/v1/albums/tracks/{track_id}/stream',
+    ...options,
+  });
 
 /**
  * List

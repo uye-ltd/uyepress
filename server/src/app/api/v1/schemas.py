@@ -11,7 +11,8 @@ from pydantic import (
     model_validator,
 )
 
-from app.services import channels, covers, lookup, publications, render, reviews, techpart
+from app.services import albums, channels, covers, lookup, publications, render, reviews, techpart
+from app.services.albums import AlbumSource
 from app.services.covers import CoverOrigin
 from app.services.publications import PublicationKind
 from app.services.render import EntityType, PostMode, ProblemCode
@@ -361,3 +362,42 @@ class ChannelCheck(Schema):
     def of(cls, check: channels.ChannelCheck) -> Self:
         """Build from the service type."""
         return cls.model_validate(check)
+
+
+class AlbumTrack(Schema):
+    """One track of an album."""
+
+    id: str = Field(description="Spotify or Bandcamp track ID, unique in the album")
+    position: int = Field(description="Number in the whole album, from 1, across discs")
+    title: str
+    duration_seconds: float = Field(description="0 when unknown")
+    playable: bool = Field(
+        description="False when the track has no Bandcamp stream or Spotify restricts it",
+    )
+    uri: str | None = Field(description="Spotify URI; null on Bandcamp")
+
+
+class AlbumTracks(Schema):
+    """The tracks of an album, in order."""
+
+    service: AlbumSource
+    url: str = Field(description="Canonical album page, without query or locale")
+    uri: str | None = Field(description="Spotify URI for `context_uri`; null on Bandcamp")
+    tracks: list[AlbumTrack]
+
+    @classmethod
+    def of(cls, album: albums.AlbumTracks) -> Self:
+        """Build from the service type."""
+        return cls.model_validate(album)
+
+
+class TrackStream(Schema):
+    """A short-lived audio URL."""
+
+    url: str
+
+
+class SpotifyClient(Schema):
+    """The Spotify app the browser signs in to."""
+
+    client_id: str | None = Field(description="Null when Spotify is not configured")

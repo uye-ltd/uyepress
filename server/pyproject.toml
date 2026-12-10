@@ -282,14 +282,14 @@ exhaustive = true
 name = "API v1 modules layers"
 type = "layers"
 containers = ["app.api.v1"]
-layers = ["reviews | covers | publishing | render | channels", "schemas"]
+layers = ["albums | reviews | covers | publishing | render | channels", "schemas"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]
 name = "API dependency providers layers"
 type = "layers"
 containers = ["app.api.dependencies"]
-layers = ["config | database | reviews | publishing", "container"]
+layers = ["albums | config | database | reviews | publishing", "container"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]
@@ -297,8 +297,8 @@ name = "Infrastructure modules layers"
 type = "layers"
 containers = ["app.infra"]
 layers = [
-    "repositories | deadwax | jobs | covers | cover_downloader | clock | telegram | scheduler",
-    "db | models",
+    "albums | repositories | deadwax | jobs | covers | cover_downloader | clock | telegram | scheduler",
+    "db | models | http",
 ]
 exhaustive = true
 
@@ -314,7 +314,7 @@ layers = [
     "telegram | publications",
     "render",
     "techpart | covers | body",
-    "lookup",
+    "lookup | albums",
     "unit_of_work | errors",
 ]
 exhaustive = true

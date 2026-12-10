@@ -104,6 +104,104 @@
         "title": "AlbumQuery",
         "type": "object"
       },
+      "AlbumSource": {
+        "enum": [
+          "spotify",
+          "bandcamp"
+        ],
+        "type": "string"
+      },
+      "AlbumTrack": {
+        "description": "One track of an album.",
+        "properties": {
+          "duration_seconds": {
+            "description": "0 when unknown",
+            "title": "Duration Seconds",
+            "type": "number"
+          },
+          "id": {
+            "description": "Spotify or Bandcamp track ID, unique in the album",
+            "title": "Id",
+            "type": "string"
+          },
+          "playable": {
+            "description": "False when the track has no Bandcamp stream or Spotify restricts it",
+            "title": "Playable",
+            "type": "boolean"
+          },
+          "position": {
+            "description": "Number in the whole album, from 1, across discs",
+            "title": "Position",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "uri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Spotify URI; null on Bandcamp",
+            "title": "Uri"
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "title",
+          "duration_seconds",
+          "playable",
+          "uri"
+        ],
+        "title": "AlbumTrack",
+        "type": "object"
+      },
+      "AlbumTracks": {
+        "description": "The tracks of an album, in order.",
+        "properties": {
+          "service": {
+            "$ref": "#/components/schemas/AlbumSource"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/AlbumTrack"
+            },
+            "title": "Tracks",
+            "type": "array"
+          },
+          "uri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Spotify URI for `context_uri`; null on Bandcamp",
+            "title": "Uri"
+          },
+          "url": {
+            "description": "Canonical album page, without query or locale",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "url",
+          "uri",
+          "tracks"
+        ],
+        "title": "AlbumTracks",
+        "type": "object"
+      },
       "ArtistIdentity": {
         "additionalProperties": false,
         "description": "Canonical identity of an artist and disagreements between sources.",
@@ -2470,6 +2568,28 @@
         "title": "Sourced[str]",
         "type": "object"
       },
+      "SpotifyClient": {
+        "description": "The Spotify app the browser signs in to.",
+        "properties": {
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when Spotify is not configured",
+            "title": "Client Id"
+          }
+        },
+        "required": [
+          "client_id"
+        ],
+        "title": "SpotifyClient",
+        "type": "object"
+      },
       "Tag": {
         "additionalProperties": false,
         "description": "Genre, style, mood, or free-form tag.",
@@ -2848,6 +2968,20 @@
         "title": "TrackQuery",
         "type": "object"
       },
+      "TrackStream": {
+        "description": "A short-lived audio URL.",
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "TrackStream",
+        "type": "object"
+      },
       "UnresolvedQuery": {
         "additionalProperties": false,
         "description": "URL of a page whose record kind only the resolving source can tell.",
@@ -3066,6 +3200,304 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/albums/spotify-client": {
+      "get": {
+        "description": "Return the public client ID for Spotify sign-in with PKCE.",
+        "operationId": "albums-spotify-client",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpotifyClient"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Spotify-Client",
+        "tags": [
+          "albums"
+        ]
+      }
+    },
+    "/api/v1/albums/tracks": {
+      "get": {
+        "description": "List the tracks of a Spotify or Bandcamp album.",
+        "operationId": "albums-tracks",
+        "parameters": [
+          {
+            "description": "Spotify or Bandcamp album page",
+            "in": "query",
+            "name": "url",
+            "required": true,
+            "schema": {
+              "description": "Spotify or Bandcamp album page",
+              "maxLength": 2048,
+              "title": "Url",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlbumTracks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Tracks",
+        "tags": [
+          "albums"
+        ]
+      }
+    },
+    "/api/v1/albums/tracks/{track_id}/stream": {
+      "get": {
+        "description": "Return a fresh audio URL of a Bandcamp track; it expires, so ask right before playing.",
+        "operationId": "albums-stream",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "track_id",
+            "required": true,
+            "schema": {
+              "title": "Track Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Spotify or Bandcamp album page",
+            "in": "query",
+            "name": "url",
+            "required": true,
+            "schema": {
+              "description": "Spotify or Bandcamp album page",
+              "maxLength": 2048,
+              "title": "Url",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackStream"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Stream",
+        "tags": [
+          "albums"
+        ]
+      }
+    },
     "/api/v1/channels": {
       "get": {
         "description": "List channels by position.",

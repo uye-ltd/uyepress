@@ -4,6 +4,7 @@ from typing import Final, final
 
 import httpx
 
+from app.infra.http import BodyTooLargeError, read_body
 from app.services.covers import CoverDownloadError
 
 MAX_DOWNLOAD_BYTES: Final[int] = 25 * 1024 * 1024
@@ -28,17 +29,11 @@ class HttpCoverDownloader:
                 content_type = response.headers.get("content-type", "")
                 if not content_type.lower().startswith("image/"):
                     raise CoverDownloadError(f"{url} is not an image ({content_type or 'no type'})")
-                declared = response.headers.get("content-length", "")
-                if declared.isdigit() and int(declared) > self._max_bytes:
-                    raise CoverDownloadError(f"{url} is larger than {self._max_bytes} bytes")
-                data = bytearray()
-                async for chunk in response.aiter_bytes():
-                    data += chunk
-                    if len(data) > self._max_bytes:
-                        raise CoverDownloadError(f"{url} is larger than {self._max_bytes} bytes")
+                return await read_body(response, self._max_bytes)
+        except BodyTooLargeError as exc:
+            raise CoverDownloadError(f"{url} is {exc}") from exc
         except httpx.HTTPError as exc:
             raise CoverDownloadError(f"{url} failed: {type(exc).__name__}") from exc
-        return bytes(data)
 
 
 @asynccontextmanager

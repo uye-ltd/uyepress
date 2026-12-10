@@ -39,7 +39,9 @@ class DeadwaxSettings(BaseModel):
         default=None,
         description="Discogs personal access token",
     )
-    spotify_client_id: SecretStr | None = Field(default=None, description="Spotify client ID")
+    spotify_client_id: SecretStr | None = Field(
+        default=None, description="Spotify client ID; sent to the browser for sign-in"
+    )
     spotify_client_secret: SecretStr | None = Field(
         default=None,
         description="Spotify client secret",
@@ -58,6 +60,12 @@ class DeadwaxSettings(BaseModel):
         ge=1,
         description="Deadwax sources queried at the same time",
     )
+
+    @property
+    def public_spotify_client_id(self) -> str | None:
+        """Client ID for browser sign-in (PKCE); an app identifier that is not secret."""
+        value = self.spotify_client_id
+        return (value.get_secret_value().strip() or None) if value is not None else None
 
 
 class CoverSettings(BaseModel):

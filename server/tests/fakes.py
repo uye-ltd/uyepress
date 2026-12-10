@@ -7,6 +7,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Final, Self
 
+from app.services.albums import Track
 from app.services.covers import Cover, CoverDownloadError, InvalidImageError, StoredImage
 from app.services.lookup import LinkCandidate, LookupResult, StoredDossier, TagCandidate
 from app.services.publications import Channel, Publication
@@ -481,3 +482,42 @@ class FakeTelegramGateway:
     @property
     def names(self) -> list[str]:
         return [name for name, _ in self.calls]
+
+
+@dataclass
+class FakeSpotifyAlbums:
+    """Spotify albums answered from memory."""
+
+    found: tuple[Track, ...] = (
+        Track("t1", 1, "One", 61.5, playable=True, uri="spotify:track:t1"),
+        Track("t2", 2, "Two", 30.0, playable=False, uri="spotify:track:t2"),
+    )
+    error: Exception | None = None
+    calls: list[str] = field(default_factory=list)
+
+    async def tracks(self, album_id: str) -> tuple[Track, ...]:
+        self.calls.append(album_id)
+        if self.error is not None:
+            raise self.error
+        return self.found
+
+
+@dataclass
+class FakeBandcampAlbums:
+    """Bandcamp albums answered from memory."""
+
+    found: tuple[Track, ...] = (Track("11", 1, "Key", 65.0, playable=True),)
+    error: Exception | None = None
+    calls: list[str] = field(default_factory=list)
+
+    async def tracks(self, url: str) -> tuple[Track, ...]:
+        self.calls.append(url)
+        if self.error is not None:
+            raise self.error
+        return self.found
+
+    async def stream_url(self, url: str, track_id: str) -> str:
+        self.calls.append(url)
+        if self.error is not None:
+            raise self.error
+        return f"https://t4.bcbits.com/stream/{track_id}"

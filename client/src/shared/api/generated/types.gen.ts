@@ -58,6 +58,75 @@ export type AlbumQuery = {
   url?: string | null;
 };
 
+export type AlbumSource = 'spotify' | 'bandcamp';
+
+/**
+ * AlbumTrack
+ *
+ * One track of an album.
+ */
+export type AlbumTrack = {
+  /**
+   * Duration Seconds
+   *
+   * 0 when unknown
+   */
+  duration_seconds: number;
+  /**
+   * Id
+   *
+   * Spotify or Bandcamp track ID, unique in the album
+   */
+  id: string;
+  /**
+   * Playable
+   *
+   * False when the track has no Bandcamp stream or Spotify restricts it
+   */
+  playable: boolean;
+  /**
+   * Position
+   *
+   * Number in the whole album, from 1, across discs
+   */
+  position: number;
+  /**
+   * Title
+   */
+  title: string;
+  /**
+   * Uri
+   *
+   * Spotify URI; null on Bandcamp
+   */
+  uri: string | null;
+};
+
+/**
+ * AlbumTracks
+ *
+ * The tracks of an album, in order.
+ */
+export type AlbumTracks = {
+  service: AlbumSource;
+  /**
+   * Tracks
+   */
+  tracks: Array<AlbumTrack>;
+  /**
+   * Uri
+   *
+   * Spotify URI for `context_uri`; null on Bandcamp
+   */
+  uri: string | null;
+  /**
+   * Url
+   *
+   * Canonical album page, without query or locale
+   */
+  url: string;
+};
+
 /**
  * ArtistIdentity
  *
@@ -1376,6 +1445,20 @@ export type SourcedStr = {
 };
 
 /**
+ * SpotifyClient
+ *
+ * The Spotify app the browser signs in to.
+ */
+export type SpotifyClient = {
+  /**
+   * Client Id
+   *
+   * Null when Spotify is not configured
+   */
+  client_id: string | null;
+};
+
+/**
  * Tag
  *
  * Genre, style, mood, or free-form tag.
@@ -1575,6 +1658,18 @@ export type TrackQuery = {
 };
 
 /**
+ * TrackStream
+ *
+ * A short-lived audio URL.
+ */
+export type TrackStream = {
+  /**
+   * Url
+   */
+  url: string;
+};
+
+/**
  * UnresolvedQuery
  *
  * URL of a page whose record kind only the resolving source can tell.
@@ -1737,6 +1832,141 @@ export type CoverWritable = {
    */
   width: number;
 };
+
+export type AlbumsSpotifyClientData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/albums/spotify-client';
+};
+
+export type AlbumsSpotifyClientErrors = {
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type AlbumsSpotifyClientError = AlbumsSpotifyClientErrors[keyof AlbumsSpotifyClientErrors];
+
+export type AlbumsSpotifyClientResponses = {
+  /**
+   * Successful Response
+   */
+  200: SpotifyClient;
+};
+
+export type AlbumsSpotifyClientResponse =
+  AlbumsSpotifyClientResponses[keyof AlbumsSpotifyClientResponses];
+
+export type AlbumsTracksData = {
+  body?: never;
+  path?: never;
+  query: {
+    /**
+     * Url
+     *
+     * Spotify or Bandcamp album page
+     */
+    url: string;
+  };
+  url: '/api/v1/albums/tracks';
+};
+
+export type AlbumsTracksErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Bad Gateway
+   */
+  502: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type AlbumsTracksError = AlbumsTracksErrors[keyof AlbumsTracksErrors];
+
+export type AlbumsTracksResponses = {
+  /**
+   * Successful Response
+   */
+  200: AlbumTracks;
+};
+
+export type AlbumsTracksResponse = AlbumsTracksResponses[keyof AlbumsTracksResponses];
+
+export type AlbumsStreamData = {
+  body?: never;
+  path: {
+    /**
+     * Track Id
+     */
+    track_id: string;
+  };
+  query: {
+    /**
+     * Url
+     *
+     * Spotify or Bandcamp album page
+     */
+    url: string;
+  };
+  url: '/api/v1/albums/tracks/{track_id}/stream';
+};
+
+export type AlbumsStreamErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Bad Gateway
+   */
+  502: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type AlbumsStreamError = AlbumsStreamErrors[keyof AlbumsStreamErrors];
+
+export type AlbumsStreamResponses = {
+  /**
+   * Successful Response
+   */
+  200: TrackStream;
+};
+
+export type AlbumsStreamResponse = AlbumsStreamResponses[keyof AlbumsStreamResponses];
 
 export type ChannelsListData = {
   body?: never;

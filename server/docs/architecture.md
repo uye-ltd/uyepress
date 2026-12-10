@@ -1,6 +1,6 @@
 # Architecture and layer boundaries
 
-The service exposes `/live`, `/ready`, and, when the client is built into `app/frontend/`, the client with its `/config.js`. Persistence is a local SQLite file in `data_dir` (`app/infra/db.py`, models in `app/infra/models.py`, Alembic revisions in `app/infra/migrations/`). The `/api/v1` routes manage reviews, their deadwax dossiers, tech parts, and covers ([reviews feature guide](agents/features/reviews.md)), and render, schedule, and publish posts to Telegram channels ([publishing feature guide](agents/features/publishing.md)).
+The service exposes `/live`, `/ready`, and, when the client is built into `app/frontend/`, the client with its `/config.js`. Persistence is a local SQLite file in `data_dir` (`app/infra/db.py`, models in `app/infra/models.py`, Alembic revisions in `app/infra/migrations/`). The `/api/v1` routes manage reviews, their deadwax dossiers, tech parts, and covers ([reviews feature guide](agents/features/reviews.md)), and render, schedule, and publish posts to Telegram channels ([publishing feature guide](agents/features/publishing.md)). `/api/v1/albums` lists album tracks for the player ([album player guide](agents/features/albums.md)).
 
 ## Layers
 
@@ -49,6 +49,10 @@ Use cases raise service errors; `app/api/errors.py` renders them as RFC 9457 `ap
 | `ChannelAccessError` | `ConflictError` | 409 |
 | `UnavailableError` | `ServiceError` | 503 |
 | `TelegramNotConfiguredError` | `UnavailableError` | 503 |
+| `UnsupportedAlbumUrlError` | `InvalidInputError` | 422 |
+| `SpotifyNotConfiguredError` | `UnavailableError` | 503 |
+| `AlbumNotFoundError`, `TrackNotPlayableError` | `NotFoundError` | 404 |
+| `AlbumServiceError` | `ServiceError` | 502 |
 | `TelegramError` | `ServiceError` | 502 (`TelegramRequestError`, `TelegramUnavailableError`) |
 | `TelegramRateLimitError` | `TelegramError` | 429, with `Retry-After` |
 

@@ -29,6 +29,9 @@ All routes are under `/api/v1`; errors are RFC 9457 `application/problem+json`.
 | `POST /reviews/{id}/update-post` | Edit the published message to match the review; 409 if the post mode changed. |
 | `POST /reviews/{id}/test-send` `{channel_id}` | Send a test copy in any status; the review stays unchanged. |
 | `POST`, `DELETE /reviews/{id}/schedule` `{channel_id, at, silent}` | Schedule (or move, or reschedule a missed one) at a future aware time; cancel back to a draft. |
+| `GET /albums/tracks?url=` | Tracks of a Spotify or Bandcamp album for the player; 422 for other URLs, 503 without Spotify credentials. |
+| `GET /albums/tracks/{id}/stream?url=` | A fresh, short-lived audio URL of a Bandcamp track. |
+| `GET /albums/spotify-client` | The public Spotify client ID for browser sign-in; `null` when unset. |
 | `GET`, `POST /channels`; `PATCH`, `DELETE /channels/{id}` | Manage target channels (`title`, `chat_id`, `is_test`, `position`). |
 | `POST /channels/{id}/check` | Ask Telegram whether the bot can post there: `{ok, title, username, chat_type, problems}`. |
 
@@ -67,7 +70,7 @@ Reference lookups work without keys; each key enables one more source.
 
 - `UYEPRESS_DEADWAX__LASTFM_API_KEY`: create an API account at <https://www.last.fm/api/account/create> and copy the API key.
 - `UYEPRESS_DEADWAX__DISCOGS_TOKEN`: in Discogs, open Settings → Developers (<https://www.discogs.com/settings/developers>) and generate a personal access token.
-- `UYEPRESS_DEADWAX__SPOTIFY_CLIENT_ID` and `UYEPRESS_DEADWAX__SPOTIFY_CLIENT_SECRET`: create an app at <https://developer.spotify.com/dashboard>, then copy its client ID and client secret from the app settings.
+- `UYEPRESS_DEADWAX__SPOTIFY_CLIENT_ID` and `UYEPRESS_DEADWAX__SPOTIFY_CLIENT_SECRET`: create an app at <https://developer.spotify.com/dashboard>, then copy its client ID and client secret from the app settings. They also let the album player list Spotify tracks; the client ID, but never the secret, reaches the browser. Spotify requires the owner of the app to have Premium.
 - `UYEPRESS_DEADWAX__YOUTUBE_API_KEY`: in Google Cloud Console, create a project, enable "YouTube Data API v3", and create an API key under APIs & Services → Credentials.
 
 ## Layout
@@ -78,7 +81,7 @@ Packages are layered; a layer imports only layers below it: `main` → `api` →
 | --- | --- |
 | `api` | `/live`, `/ready`, the versioned `/api/v1` router, RFC 9457 error handlers, and dependency wiring. |
 | `container` | `AppContainer`: resources owned by one application lifespan. |
-| `infra` | SQLite engine, unit of work, ORM models, Alembic migrations, repositories, the deadwax lookup, cover files, and the background job runner. |
+| `infra` | SQLite engine, unit of work, ORM models, Alembic migrations, repositories, the deadwax lookup, the Spotify and Bandcamp clients, cover files, and the background job runner. |
 | `services` | Review use cases, the tech part rules, transport-independent types, errors, and ports. |
 | `core` | structlog logging, request-ID middleware, and problem details. |
 | `config` | Pydantic Settings. |

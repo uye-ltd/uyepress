@@ -15,6 +15,7 @@ from app.core.problems import (
     problem_response,
     render_problem,
 )
+from app.services.albums import AlbumServiceError
 from app.services.errors import (
     ConflictError,
     InvalidInputError,
@@ -70,6 +71,7 @@ ERROR_STATUS: Final[Mapping[type[ServiceError], int]] = {
     ConflictError: 409,
     InvalidInputError: 422,
     UnavailableError: 503,
+    AlbumServiceError: 502,
     TelegramError: 502,
     TelegramRateLimitError: 429,
 }

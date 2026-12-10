@@ -5,6 +5,7 @@ from datetime import timedelta
 from typing import final
 
 from app.config import Settings
+from app.infra.albums import open_album_sources
 from app.infra.clock import SystemClock
 from app.infra.cover_downloader import open_cover_downloader
 from app.infra.covers import FileCoverStore
@@ -14,6 +15,7 @@ from app.infra.jobs import JobRunner
 from app.infra.repositories import SqlReviewUnitOfWork
 from app.infra.scheduler import Scheduler
 from app.infra.telegram import open_telegram
+from app.services.albums import AlbumService
 from app.services.channels import ChannelService
 from app.services.cover_collection import CoverCollector, CoverPolicy
 from app.services.lookup import ReferenceLookup
@@ -32,6 +34,7 @@ class AppContainer:
     jobs: JobRunner
     reviews: ReviewService
     channels: ChannelService
+    albums: AlbumService
     publishing: PublishingService
     scheduler: Scheduler
 
@@ -86,6 +89,9 @@ async def open_container(
         jobs.bind(reviews.run_lookup)
         await reviews.recover_lookups()
 
+        spotify, bandcamp = await stack.enter_async_context(open_album_sources(settings.deadwax))
+        albums = AlbumService(spotify=spotify, bandcamp=bandcamp)
+
         channels = ChannelService(unit_of_work=unit_of_work, gateway=gateway, clock=clock)
         publishing = PublishingService(
             unit_of_work=unit_of_work,
@@ -105,6 +111,7 @@ async def open_container(
             jobs=jobs,
             reviews=reviews,
             channels=channels,
+            albums=albums,
             publishing=publishing,
             scheduler=scheduler,
         )

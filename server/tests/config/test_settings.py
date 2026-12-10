@@ -6,12 +6,17 @@ from typing import Annotated, Final
 import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
 
 from app.api.dependencies.config import get_config
 from app.api.dependencies.container import get_container
 from app.config import Settings, load_settings
-from app.config.settings import FRONTEND_CONFIG_KEYS, env_fields, load_frontend_config
+from app.config.settings import (
+    FRONTEND_CONFIG_KEYS,
+    DeadwaxSettings,
+    env_fields,
+    load_frontend_config,
+)
 from app.container import AppContainer
 from app.main import create_app
 
@@ -190,3 +195,12 @@ def test_frontend_config_publishes_only_schema_keys(monkeypatch: pytest.MonkeyPa
     monkeypatch.setenv("APP_ENABLE_MOCKS", "true")
 
     assert load_frontend_config() == {"ENABLE_MOCKS": "true"}
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"), [(None, None), (" ", None), ("abc ", "abc")], ids=str
+)
+def test_public_spotify_client_id(value: str | None, expected: str | None) -> None:
+    client_id = None if value is None else SecretStr(value)
+
+    assert DeadwaxSettings(spotify_client_id=client_id).public_spotify_client_id == expected

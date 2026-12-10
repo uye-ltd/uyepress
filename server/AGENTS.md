@@ -82,5 +82,6 @@ config    src/app/config/        Pydantic Settings and environment loading
 | Working in `tests/` | [Test guide](docs/agents/tests.md) |
 | Reviews, reference lookups, tech parts, covers | [Reviews feature guide](docs/agents/features/reviews.md) |
 | Rendering, channels, publishing, scheduler, Telegram | [Publishing feature guide](docs/agents/features/publishing.md) and [Telegram](../docs/agents/telegram.md) |
+| Album track lists, Spotify, Bandcamp | [Album player feature guide](docs/agents/features/albums.md) |
 | Working in `docs/` or Markdown docs | [Docs guide](docs/agents/docs.md) |
 | Dependencies, `pyproject.toml`, `uv.lock` | [Dependency guide](docs/agents/pyproject.md) |
