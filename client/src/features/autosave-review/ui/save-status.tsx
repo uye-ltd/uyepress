@@ -11,27 +11,15 @@ export interface SaveStatusProps {
   readonly status: Status;
   readonly error: unknown;
   readonly onRetry: () => void;
-  /** Uses the colors of the dark review header. */
-  readonly onSpine?: boolean;
 }
 
 /** "Saving…", "Saved", or the save error with a retry. */
-export function SaveStatus({
-  status,
-  error,
-  onRetry,
-  onSpine = false,
-}: SaveStatusProps): ReactNode {
+export function SaveStatus({ status, error, onRetry }: SaveStatusProps): ReactNode {
   if (status === 'error') {
     return (
-      <span
-        role="alert"
-        className={styles.error}
-        data-on-spine={onSpine ? '' : undefined}
-        title={getErrorMessage(error)}
-      >
+      <span role="alert" className={styles.error} title={getErrorMessage(error)}>
         Not saved
-        <Button variant={onSpine ? 'spine' : 'ghost'} size="sm" onClick={onRetry}>
+        <Button variant="ghost" size="sm" onClick={onRetry}>
           Retry
         </Button>
       </span>
@@ -39,7 +27,7 @@ export function SaveStatus({
   }
   const text = { idle: '', pending: 'Saving…', saving: 'Saving…', saved: 'Saved' }[status];
   return (
-    <span role="status" className={styles.status} data-on-spine={onSpine ? '' : undefined}>
+    <span role="status" className={styles.status}>
       {text}
     </span>
   );

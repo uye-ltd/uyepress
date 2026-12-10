@@ -22,12 +22,12 @@ The look of the client: a dense record catalogue made of sleeves, labels and ind
 | Link              | `--color-link`                                      | Links and other accents drawn in the action color without a fill |
 | Destructive fill  | `--color-danger-fill` and its `-hover`, `--color-danger-contrast` | The `danger` button                            |
 | Highlight         | `--color-highlight`, `-contrast`                    | Marks that must be noticed: status, chosen cover, disagreement  |
-| Spine             | `--color-spine`, `-text`, `-muted`, `-hover`, `-warning`, `-danger` | Black blocks: the review header and the cover viewer. Text on them uses the `-text`, `-warning` and `-danger` colors, never the themed status colors |
+| Spine             | `--color-spine`, `-text`, `-muted`, `-hover` | The black cover viewer. Text on it uses the `-text` and `-muted` colors, never the themed ones |
 | Status            | `--color-danger`, `-success`, `-warning`, `-info`   | Outcomes, always with text or an icon                           |
 | Telegram          | `--tg-*`                                            | The post preview only                                           |
 
 - Highlight and spine colors are the same in both themes. The rest switch with `light-dark()`.
-- The dark theme is the light one with the lights dimmed, not inverted: the ground is a dark mustard, darker panels lie on it, the black spine stays the deepest block, and outlines are a warm grey of at least 3:1 against the panel rather than white. Fills keep white text; pastel tints are for text only.
+- The dark theme is the light one with the lights dimmed, not inverted: the ground is a dark mustard, darker panels lie on it, and outlines are a warm grey of at least 3:1 against the panel rather than white. Fills keep white text; pastel tints are for text only.
 - At most one primary button is visible per panel or dialog. Dialog buttons run from the quietest to the main one: `secondary` actions, `Cancel`, then the primary (or `danger`) button on the right.
 - Selection uses the action color with its contrast color, never color alone: the state is also in `aria-*` or text.
 
@@ -53,7 +53,7 @@ The look of the client: a dense record catalogue made of sleeves, labels and ind
 - Controls in one row share a height: `--control-height`, `--control-height-sm` for chips, `--control-height-lg` in the cover viewer.
 - Toolbars align to the edges of their panel: tools on the left, modes on the right, free space between.
 - Pages sit on the ground: their content is inside `Panel`s, and any text placed directly on the ground (the page title) must keep 4.5:1 against it in both themes.
-- The editor column has no surface of its own: the header (black), publishing row, covers, post, and tech part are separate panels on the ground, `--space-2` apart.
+- The editor column has no surface of its own: the header, publishing row, covers, post, and tech part are separate panels on the ground, `--space-2` apart.
 
 ## States
 
@@ -72,7 +72,7 @@ Components of `client/src/shared/ui` that carry the style. Use them instead of d
 | Component                             | Use                                                               |
 | ------------------------------------- | ----------------------------------------------------------------- |
 | `Panel`                               | An outlined surface; an optional title is in small capitals       |
-| `Button`                              | Actions: `primary`, `strong` (ink fill: text colour as fill, surface as text; for a frequent action that must not compete with the primary button), `secondary`, `danger`, `ghost`, `spine` (outlined in spine text on a black block)                |
+| `Button`                              | Actions: `primary`, `secondary`, `danger`, `ghost`, `dashed`                |
 | `IconButton`                          | An action shown as an icon with an accessible name; `lg` with `spine` is the 44px target with a large thin icon on a black block |
 | `Icon`                                | Every icon; text glyphs such as `×` are not icons. `thin` is the 1.5 stroke with square caps for large icons (`lg`, `xl`) on black blocks |
 | `SegmentedControl`                    | One choice out of two to four                                     |
@@ -80,10 +80,10 @@ Components of `client/src/shared/ui` that carry the style. Use them instead of d
 | `TextField`, `SelectField`            | Labelled inputs over a shared `Field`; `compact` is the dashed, shorter input that adds an item to a row |
 | `Switch`                              | An option that is on or off                                       |
 | `Checkbox`                            | A labelled choice; the `highlight` look is a 44px block outlined in highlight that fills with highlight when checked, for black blocks |
-| `Badge`, `Chip`, `ChipButton`         | Statuses (`highlight` tone: yellow, for the review header), removable values, suggestions |
+| `Badge`, `Chip`, `ChipButton`         | Statuses (`highlight` tone: yellow, for the review status), removable values, suggestions |
 | `CellGrid`, `Cell`                    | A ruled grid of cells that share single outlines: `quad` is four cells (two, then one when narrow), `fit` packs cells of 12rem or more |
 | `SectionLabel`                        | Small uppercase caption of a row or group of fields               |
 | `Dialog`, `ConfirmDialog`, `Toast`    | Layers above the page; `Dialog` with `size="fullscreen"` is a black block over the whole viewport with a visually hidden title (the cover viewer) |
 | `ErrorState`, `Skeleton`, `Spinner`   | Failure (with an optional retry, named by `retryLabel`) and loading |
 
-Entity components worth reusing: `FactList` with `FactRow` and `SourceList` (the ruled dossier rows: a small uppercase label about `6rem` wide, a strong value, source chips below; a disagreement between sources is a `--color-highlight` strip headed "Sources disagree"), `CoverThumbnail` (square cover with placeholder) and `CoverSleeve` (the review header's cover: outlined in spine text, a record in `--color-vinyl` peeking out, a yellow position mark, or a dashed "Add cover" square).
+Entity components worth reusing: `FactList` with `FactRow` and `SourceList` (the ruled dossier rows: a small uppercase label about `6rem` wide, a strong value, source chips below; a disagreement between sources is a `--color-highlight` strip headed "Sources disagree"), `CoverThumbnail` (square cover with placeholder) and `CoverSleeve` (the review header's cover: outlined, a record in `--color-vinyl` peeking out, a yellow position mark, or a dashed "Add cover" square).

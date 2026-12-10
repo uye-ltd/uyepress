@@ -23,15 +23,19 @@
 }
 
 .thumb {
-  width: var(--space-3);
-  height: var(--space-3);
-  margin-left: var(--space-05);
+  position: relative;
+  left: var(--space-05);
+  height: calc(100% - 2 * var(--space-05));
+  aspect-ratio: 1;
   border-radius: var(--radius);
   background-color: var(--color-text);
-  transition: translate var(--duration-fast) ease;
+  transition:
+    left var(--duration-fast) ease,
+    translate var(--duration-fast) ease;
 }
 
 .thumb[data-checked] {
+  left: calc(100% - var(--space-05));
   background-color: var(--color-primary-contrast);
-  translate: var(--space-4) 0;
+  translate: -100% 0;
 }

@@ -10,16 +10,10 @@ export interface DeleteReviewButtonProps {
   readonly review: Review;
   /** Runs after the review is deleted, for example to leave its page. */
   readonly onDeleted: () => void;
-  /** Draws the button for the dark review header. */
-  readonly onSpine?: boolean;
 }
 
 /** Button that deletes a review after confirmation. */
-export function DeleteReviewButton({
-  review,
-  onDeleted,
-  onSpine = false,
-}: DeleteReviewButtonProps): ReactNode {
+export function DeleteReviewButton({ review, onDeleted }: DeleteReviewButtonProps): ReactNode {
   const deleteReview = useDeleteReview();
   const toast = useToast();
   const name = `${review.artist_query} — ${review.album_query}`;
@@ -27,7 +21,7 @@ export function DeleteReviewButton({
     <ConfirmDialog
       trigger="Delete"
       triggerLabel="Delete review"
-      triggerVariant={onSpine ? 'spine' : 'secondary'}
+      triggerVariant="secondary"
       triggerDescription={name}
       title="Delete this review?"
       description={`${name} will be deleted with its dossier and covers.`}

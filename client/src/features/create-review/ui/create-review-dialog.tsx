@@ -18,7 +18,6 @@ export function CreateReviewDialog({
       open={open}
       onOpenChange={setOpen}
       trigger="New review"
-      triggerVariant="strong"
       triggerSize="sm"
       title="New review"
       description="The dossier, tech part, and cover are looked up in the background."

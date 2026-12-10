@@ -19,7 +19,7 @@
   width: var(--cover-size);
   height: var(--cover-size);
   overflow: hidden;
-  border: var(--border-spine);
+  border: var(--border);
 }
 
 .mark {
@@ -48,10 +48,10 @@
   width: var(--cover-size);
   height: var(--cover-size);
   padding: var(--space-2);
-  border: var(--border-spine);
+  border: var(--border);
   border-style: dashed;
   background: transparent;
-  color: var(--color-spine-text);
+  color: var(--color-text);
   font: inherit;
   font-size: var(--font-size-sm);
   font-weight: var(--weight-strong);
@@ -63,5 +63,5 @@ button.placeholder {
 }
 
 button.placeholder:hover {
-  background-color: var(--color-spine-hover);
+  background-color: var(--color-hover);
 }

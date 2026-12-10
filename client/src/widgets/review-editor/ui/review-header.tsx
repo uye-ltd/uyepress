@@ -19,7 +19,7 @@ export interface ReviewHeaderProps {
   readonly children: ReactNode;
 }
 
-/** Black header block: the cover slot, the status row, and the record as the page title. */
+/** Header panel: the cover slot, the status row, and the record as the page title. */
 export function ReviewHeader({
   review,
   tech,

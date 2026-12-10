@@ -6,8 +6,7 @@
   padding: var(--space-3);
   border: var(--border);
   border-radius: var(--radius);
-  background-color: var(--color-spine);
-  color: var(--color-spine-text);
+  background-color: var(--color-surface);
 }
 
 .body {
