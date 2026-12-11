@@ -39,6 +39,10 @@ MAX_EXTRA_LINKS: Final[int] = 10
 MAX_EXTRA_NAME: Final[int] = 40
 MAX_URL: Final[int] = 2048
 
+COMPILATION_ARTISTS: Final[frozenset[str]] = frozenset(
+    {"various artists", "various artist", "various", "va", "v.a.", "v.a", "v/a"}
+)
+
 YEAR: Final[re.Pattern[str]] = re.compile(r"^(\d{4})")
 SEPARATORS: Final[re.Pattern[str]] = re.compile(r"[\s\-]+")
 UNDERSCORES: Final[re.Pattern[str]] = re.compile(r"_+")
@@ -78,6 +82,11 @@ class TechPart:
     extra_links: tuple[ExtraLink, ...] = ()
 
 
+def _display_artist(name: str) -> str:
+    """Show every compilation artist spelling as `VA`; other names stay as they are."""
+    return "VA" if name.strip().casefold() in COMPILATION_ARTISTS else name
+
+
 def initial_tech(
     artist: str,
     album: str,
@@ -85,7 +94,7 @@ def initial_tech(
     label: str | None = None,
 ) -> TechPart:
     """Build the tech part of a new review from the author's query."""
-    return TechPart(artist=artist, title=album, year=year, label=label)
+    return TechPart(artist=_display_artist(artist), title=album, year=year, label=label)
 
 
 def normalize_hashtag(name: str) -> str:
@@ -156,7 +165,7 @@ def derive_tech(
     """Build the tech part from lookup facts, falling back to the author's query."""
     found_label = result.labels[0] if result.labels else None
     return TechPart(
-        artist=result.artist or artist,
+        artist=_display_artist(result.artist or artist),
         title=result.title or album,
         year=year if year is not None else parse_year(result.date),
         label=_query_label(found_label, label),

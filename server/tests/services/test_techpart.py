@@ -309,3 +309,23 @@ def test_normalize_extra_links_allows_ten() -> None:
     extras = tuple(ExtraLink(f"n{i}", "https://a.test") for i in range(10))
 
     assert normalize_tech(TechPart(artist="A", title="B", extra_links=extras)).extra_links == extras
+
+
+_COMPILATION_NAMES = ["Various Artists", "various artist", " Various ", "VA", "v.a.", "V.A", "V/A"]
+
+
+@pytest.mark.parametrize("name", _COMPILATION_NAMES)
+def test_initial_tech_shows_compilations_as_va(name: str) -> None:
+    assert initial_tech(name, "Album").artist == "VA"
+
+
+@pytest.mark.parametrize("name", _COMPILATION_NAMES)
+def test_derive_tech_shows_compilations_as_va(name: str) -> None:
+    assert derive_tech(lookup_result(artist=name), "Query", "Album").artist == "VA"
+    assert derive_tech(lookup_result(artist=""), name, "Album").artist == "VA"
+
+
+@pytest.mark.parametrize("name", ["Various Production", "VAST", "Ava", "Daniel Crommie"])
+def test_ordinary_artists_stay_unchanged(name: str) -> None:
+    assert initial_tech(name, "Album").artist == name
+    assert derive_tech(lookup_result(artist=name), "Query", "Album").artist == name
