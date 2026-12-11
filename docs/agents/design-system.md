@@ -53,8 +53,9 @@ The look of the client: a dense record catalogue made of sleeves, labels and ind
 - The workspace has three columns: reviews, editor, side panel. The side panel is exactly as wide as its Preview tab, `--post-column-width` plus `--player-column-width`, and the editor takes the rest. The side panel is as tall as its content, up to the height of the workspace. Each scrolls by itself; below `72rem` they stack.
 - The Preview tab puts the post on the left and the album player on the right, with a `--border` line of full height between them. A long post scrolls alone, so the player stays in view. When the side panel is `36rem` or narrower, the player goes under the post and lists eight rows.
 - Panels are separated by `--space-2` of ground and have `--space-2` padding.
-- Controls in one row share a height: `--control-height`, `--control-height-sm` for chips, `--control-height-lg` in the cover viewer.
-- The cover viewer is a fullscreen grid on the ground: left column counter and upload panel, previous button, details panel; centre the square cover framed with `--border`, as tall as the viewport minus the padding and narrow enough to leave side columns of `13.75rem`; right column close, next button, zoom. Rows are auto, `1fr`, auto, so the two arrows are equally tall, and nothing overlaps. Below `60rem` it is one column: counter and close, cover, arrows around the zoom, details.
+- Controls in one row share a height: `--control-height`, `--control-height-sm` for chips, `--control-height-lg` in the header of the cover viewer.
+- The cover viewer is a fullscreen grid on the ground. On the left is the square cover framed with `--border`, as tall as the viewport minus the padding, but leaving at least `18rem` for the right column. On the right are two panels, the pager with close and the record with the choice of the cover and the zoom, and under them the grid of covers: it lies on the ground without a panel and scrolls by itself when it is taller than the space left. Below `60rem` it is one column: pager, cover, record, grid.
+- A tile in the grid of covers has the thumbnail over the source, resolution and format. The cover on display has the action fill; the cover in use has a `--color-highlight` check in the corner. The last tile is the dashed upload button.
 - Toolbars align to the edges of their panel: tools on the left, modes on the right, free space between.
 - Pages sit on the ground: their content is inside `Panel`s, and any text placed directly on the ground (the page title) must keep 4.5:1 against it in both themes.
 - The editor column has no surface of its own: the header (black), publishing row, covers, post, and tech part are separate panels on the ground, `--space-2` apart.
@@ -86,7 +87,6 @@ Components of `client/src/shared/ui` that carry the style. Use them instead of d
 | `TextField`, `SelectField`            | Labelled inputs over a shared `Field`; `compact` is the dashed, shorter input that adds an item to a row |
 | `ToggleGrid`                          | Any number of choices, as two columns of toggle buttons with optional counts |
 | `Switch`                              | An option that is on or off                                       |
-| `Checkbox`                            | A labelled choice; the `highlight` look is a 44px block outlined in `--border` on the control fill that fills with highlight when checked |
 | `Badge`, `Chip`, `ChipButton`         | Statuses (`highlight` tone: yellow, for the review status), removable values (editable by a click on the text), suggestions |
 | `CellGrid`, `Cell`                    | A ruled grid of cells that share single outlines: `quad` is four cells (two, then one when narrow), `fit` packs cells of 12rem or more |
 | `SectionLabel`                        | Small uppercase caption of a row or group of fields               |

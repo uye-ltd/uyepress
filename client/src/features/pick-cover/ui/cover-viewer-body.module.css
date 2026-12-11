@@ -5,7 +5,7 @@
     'stage header' auto
     'stage details' auto
     'stage covers' minmax(12rem, 1fr)
-    / min(calc(100dvh - 2 * var(--space-2)), calc(100% - 22rem - var(--space-2)))
+    / min(calc(100dvh - 2 * var(--space-2)), calc(100% - 18rem - var(--space-2)))
     minmax(0, 1fr);
   gap: var(--space-2);
   box-sizing: border-box;
