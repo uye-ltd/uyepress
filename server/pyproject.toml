@@ -73,7 +73,7 @@ source-exclude = ["**/.DS_Store"]
 wheel-exclude = ["**/.DS_Store"]
 
 [tool.uv.sources]
-deadwax = { git = "https://github.com/rwrotson/deadwax", rev = "v0.5.0" }
+deadwax = { git = "https://github.com/rwrotson/deadwax", rev = "v0.6.0" }
 
 
 # PYTEST -----------------------------------------------------------------------
