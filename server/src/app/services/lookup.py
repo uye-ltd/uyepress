@@ -82,7 +82,14 @@ class StoredDossier:
 class ReferenceLookup(Protocol):
     """Collect reference facts about an album."""
 
-    async def lookup(self, artist: str, album: str) -> LookupResult:
+    async def lookup(
+        self,
+        artist: str,
+        album: str,
+        *,
+        year: int | None = None,
+        label: str | None = None,
+    ) -> LookupResult:
         """Look the album up in the reference sources."""
         ...
 

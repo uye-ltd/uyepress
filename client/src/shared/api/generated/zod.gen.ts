@@ -124,11 +124,13 @@ export const zCreateChannel = z.object({
 /**
  * CreateReview
  *
- * Artist and album of a new review.
+ * Artist and album of a new review, with optional year and label that narrow the lookup.
  */
 export const zCreateReview = z.object({
   album: z.string().min(1).max(300),
   artist: z.string().min(1).max(300),
+  label: z.string().max(300).nullish(),
+  year: z.int().gte(1000).lte(9999).nullish(),
 });
 
 /**
@@ -198,27 +200,17 @@ export const zIdKind = z.enum([
 ]);
 
 /**
- * AlbumQuery
- *
- * Album named by artist and title, or the URL of its page.
- */
-export const zAlbumQuery = z.object({
-  artist: z.string().nullish(),
-  ids: z.record(z.string(), z.string()).optional(),
-  kind: z.literal('album').optional().default('album'),
-  title: z.string().nullish(),
-  url: z.string().nullish(),
-});
-
-/**
  * ArtistQuery
  *
  * Artist named by name, or the URL of their page.
+ *
+ * `release` is a hint: the title of a release of theirs, which tells namesakes apart.
  */
 export const zArtistQuery = z.object({
   ids: z.record(z.string(), z.string()).optional(),
   kind: z.literal('artist').optional().default('artist'),
   name: z.string().nullish(),
+  release: z.string().nullish(),
   url: z.string().nullish(),
 });
 
@@ -425,6 +417,37 @@ export const zRelationKind = z.enum([
   'co_played',
   'other_version',
 ]);
+
+/**
+ * ReleaseType
+ *
+ * Type of release an album query asks for.
+ */
+export const zReleaseType = z.enum(['album', 'ep', 'single', 'compilation']);
+
+/**
+ * AlbumQuery
+ *
+ * Album named by artist and title, or the URL of its page.
+ *
+ * The other fields are hints about the release meant. They only rank the records that match
+ * the artist and title, from the barcode, the most telling, to the format; a record that
+ * contradicts a hint is still found when no better one is.
+ */
+export const zAlbumQuery = z.object({
+  artist: z.string().nullish(),
+  barcode: z.string().nullish(),
+  catalog_number: z.string().nullish(),
+  country: z.string().nullish(),
+  format: z.string().nullish(),
+  ids: z.record(z.string(), z.string()).optional(),
+  kind: z.literal('album').optional().default('album'),
+  label: z.string().nullish(),
+  release_type: zReleaseType.nullish(),
+  title: z.string().nullish(),
+  url: z.string().nullish(),
+  year: z.int().gte(1000).lte(9999).nullish(),
+});
 
 /**
  * ReviewLink
@@ -779,13 +802,21 @@ export const zText = z.object({
  * TrackQuery
  *
  * Track named by artist and title, or the URL of its page.
+ *
+ * The other fields are hints about the recording meant. They only rank the records that
+ * match the artist and title, the album first and the duration last. An ISRC in `ids` is
+ * stronger than any of them.
  */
 export const zTrackQuery = z.object({
+  album: z.string().nullish(),
   artist: z.string().nullish(),
+  duration: z.number().gt(0).nullish(),
   ids: z.record(z.string(), z.string()).optional(),
   kind: z.literal('track').optional().default('track'),
+  label: z.string().nullish(),
   title: z.string().nullish(),
   url: z.string().nullish(),
+  year: z.int().gte(1000).lte(9999).nullish(),
 });
 
 /**

@@ -155,6 +155,7 @@ export type {
   RecordIdentity,
   Relation,
   RelationKind,
+  ReleaseType,
   RenderedPost,
   RenderPreviewData,
   RenderPreviewError,

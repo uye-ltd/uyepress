@@ -83,9 +83,10 @@ export function createHandlers(
       if (!body.success || body.data.artist.trim() === '' || body.data.album.trim() === '') {
         return problem(422, 'Unprocessable Content', 'Artist and album must not be blank');
       }
-      return HttpResponse.json(db.create(body.data.artist.trim(), body.data.album.trim()), {
-        status: 201,
-      });
+      const { artist, album, year, label } = body.data;
+      const trimmed = label?.trim() ?? '';
+      const hints = { year: year ?? null, label: trimmed === '' ? null : trimmed };
+      return HttpResponse.json(db.create(artist.trim(), album.trim(), hints), { status: 201 });
     }),
 
     http.get<{ id: string }>(`${reviews}/:id`, ({ params }) => {

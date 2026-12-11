@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 
+import { parseYear, sanitizeYearText, validateYear } from '@/entities/review';
 import { TextField } from '@/shared/ui';
-
-import { parseYear, sanitizeYearText, validateYear } from '../model/tech-fields';
 
 export interface YearFieldProps {
   readonly year: number | null | undefined;

@@ -38,6 +38,24 @@ test('creates a review, edits it, and keeps the text across review switches', as
   await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
 });
 
+test('creates a review with a year and label that the lookup keeps', async ({ page }) => {
+  await page.goto('/');
+  const form = page.getByRole('form', { name: 'New review' });
+  await form.getByRole('textbox', { name: 'Artist' }).fill('Thomas Köner');
+  await form.getByRole('textbox', { name: 'Album' }).fill('Permafrost');
+  await form.getByRole('textbox', { name: 'Year' }).fill('199');
+  await expect(form.getByText('Enter a year from 1000 to 9999')).toBeVisible();
+  await form.getByRole('textbox', { name: 'Year' }).fill('1993');
+  await form.getByRole('textbox', { name: 'Label' }).fill('Barooni');
+  await form.getByRole('button', { name: 'Create review' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Thomas Köner Permafrost' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Reference', exact: true }).click();
+  await expect(page.getByRole('tablist', { name: 'Dossier' })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('textbox', { name: 'Year' })).toHaveValue('1993');
+  await expect(page.getByRole('textbox', { name: 'Label' })).toHaveValue('Barooni');
+});
+
 test('has no detectable accessibility violations on a review', async ({ page }) => {
   await page.goto('/');
   await page

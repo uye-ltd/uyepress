@@ -14,6 +14,14 @@ import type {
   TagSuggestion,
 } from './review';
 
+/** What the author gives to start a review; year and label only narrow the lookup. */
+export interface NewReview {
+  readonly artist: string;
+  readonly album: string;
+  readonly year?: number;
+  readonly label?: string;
+}
+
 /**
  * Port for review storage. The HTTP adapter lives in the `api` segment; tests use the in-memory fake
  * from `@tests/support/review`. Implementations throw `ReviewNotFoundError` for missing reviews and
@@ -22,7 +30,7 @@ import type {
 export interface ReviewRepository {
   list(filter?: ReviewListFilter): Promise<ReviewSummary[]>;
   get(id: string): Promise<Review>;
-  create(input: { readonly artist: string; readonly album: string }): Promise<Review>;
+  create(input: NewReview): Promise<Review>;
   update(id: string, patch: ReviewPatch, options?: RequestOptions): Promise<Review>;
   remove(id: string): Promise<void>;
   lookup(id: string): Promise<Review>;

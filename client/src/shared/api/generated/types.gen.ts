@@ -30,12 +30,40 @@ export type AdapterError = {
  * AlbumQuery
  *
  * Album named by artist and title, or the URL of its page.
+ *
+ * The other fields are hints about the release meant. They only rank the records that match
+ * the artist and title, from the barcode, the most telling, to the format; a record that
+ * contradicts a hint is still found when no better one is.
  */
 export type AlbumQuery = {
   /**
    * Artist
    */
   artist?: string | null;
+  /**
+   * Barcode
+   *
+   * UPC or EAN of the release
+   */
+  barcode?: string | null;
+  /**
+   * Catalog Number
+   *
+   * Catalog number of the release
+   */
+  catalog_number?: string | null;
+  /**
+   * Country
+   *
+   * Country of release, a name or ISO code
+   */
+  country?: string | null;
+  /**
+   * Format
+   *
+   * Medium of the release, such as 'Vinyl'
+   */
+  format?: string | null;
   /**
    * Ids
    *
@@ -49,6 +77,16 @@ export type AlbumQuery = {
    */
   kind?: 'album';
   /**
+   * Label
+   *
+   * Name of the label
+   */
+  label?: string | null;
+  /**
+   * Album, EP, single, or compilation
+   */
+  release_type?: ReleaseType | null;
+  /**
    * Title
    */
   title?: string | null;
@@ -56,6 +94,12 @@ export type AlbumQuery = {
    * Url
    */
   url?: string | null;
+  /**
+   * Year
+   *
+   * Year of release
+   */
+  year?: number | null;
 };
 
 export type AlbumSource = 'spotify' | 'bandcamp';
@@ -173,6 +217,8 @@ export type ArtistIdentity = {
  * ArtistQuery
  *
  * Artist named by name, or the URL of their page.
+ *
+ * `release` is a hint: the title of a release of theirs, which tells namesakes apart.
  */
 export type ArtistQuery = {
   /**
@@ -191,6 +237,12 @@ export type ArtistQuery = {
    * Name
    */
   name?: string | null;
+  /**
+   * Release
+   *
+   * Title of a release by the artist
+   */
+  release?: string | null;
   /**
    * Url
    */
@@ -419,7 +471,7 @@ export type CreateChannel = {
 /**
  * CreateReview
  *
- * Artist and album of a new review.
+ * Artist and album of a new review, with optional year and label that narrow the lookup.
  */
 export type CreateReview = {
   /**
@@ -430,6 +482,14 @@ export type CreateReview = {
    * Artist
    */
   artist: string;
+  /**
+   * Label
+   */
+  label?: string | null;
+  /**
+   * Year
+   */
+  year?: number | null;
 };
 
 /**
@@ -1146,6 +1206,13 @@ export type RelationKind =
   | 'other_version';
 
 /**
+ * ReleaseType
+ *
+ * Type of release an album query asks for.
+ */
+export type ReleaseType = 'album' | 'ep' | 'single' | 'compilation';
+
+/**
  * RenderRequest
  *
  * An unsaved body and tech part to render.
@@ -1629,12 +1696,28 @@ export type TextKind =
  * TrackQuery
  *
  * Track named by artist and title, or the URL of its page.
+ *
+ * The other fields are hints about the recording meant. They only rank the records that
+ * match the artist and title, the album first and the duration last. An ISRC in `ids` is
+ * stronger than any of them.
  */
 export type TrackQuery = {
+  /**
+   * Album
+   *
+   * Title of a release with the track
+   */
+  album?: string | null;
   /**
    * Artist
    */
   artist?: string | null;
+  /**
+   * Duration
+   *
+   * Length of the track in seconds
+   */
+  duration?: number | null;
   /**
    * Ids
    *
@@ -1648,6 +1731,12 @@ export type TrackQuery = {
    */
   kind?: 'track';
   /**
+   * Label
+   *
+   * Name of the label
+   */
+  label?: string | null;
+  /**
    * Title
    */
   title?: string | null;
@@ -1655,6 +1744,12 @@ export type TrackQuery = {
    * Url
    */
   url?: string | null;
+  /**
+   * Year
+   *
+   * Year of release
+   */
+  year?: number | null;
 };
 
 /**

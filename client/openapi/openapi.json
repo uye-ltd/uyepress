@@ -48,7 +48,7 @@
       },
       "AlbumQuery": {
         "additionalProperties": false,
-        "description": "Album named by artist and title, or the URL of its page.",
+        "description": "Album named by artist and title, or the URL of its page.\n\nThe other fields are hints about the release meant. They only rank the records that match\nthe artist and title, from the barcode, the most telling, to the format; a record that\ncontradicts a hint is still found when no better one is.",
         "properties": {
           "artist": {
             "anyOf": [
@@ -60,6 +60,54 @@
               }
             ],
             "title": "Artist"
+          },
+          "barcode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "UPC or EAN of the release",
+            "title": "Barcode"
+          },
+          "catalog_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Catalog number of the release",
+            "title": "Catalog Number"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Country of release, a name or ISO code",
+            "title": "Country"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Medium of the release, such as 'Vinyl'",
+            "title": "Format"
           },
           "ids": {
             "additionalProperties": {
@@ -77,6 +125,29 @@
             "default": "album",
             "title": "Kind",
             "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Name of the label",
+            "title": "Label"
+          },
+          "release_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReleaseType"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Album, EP, single, or compilation"
           },
           "title": {
             "anyOf": [
@@ -99,6 +170,20 @@
               }
             ],
             "title": "Url"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 9999.0,
+                "minimum": 1000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Year of release",
+            "title": "Year"
           }
         },
         "title": "AlbumQuery",
@@ -309,7 +394,7 @@
       },
       "ArtistQuery": {
         "additionalProperties": false,
-        "description": "Artist named by name, or the URL of their page.",
+        "description": "Artist named by name, or the URL of their page.\n\n`release` is a hint: the title of a release of theirs, which tells namesakes apart.",
         "properties": {
           "ids": {
             "additionalProperties": {
@@ -338,6 +423,18 @@
               }
             ],
             "title": "Name"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Title of a release by the artist",
+            "title": "Release"
           },
           "url": {
             "anyOf": [
@@ -722,7 +819,7 @@
         "type": "object"
       },
       "CreateReview": {
-        "description": "Artist and album of a new review.",
+        "description": "Artist and album of a new review, with optional year and label that narrow the lookup.",
         "properties": {
           "album": {
             "maxLength": 300,
@@ -735,6 +832,31 @@
             "minLength": 1,
             "title": "Artist",
             "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 9999.0,
+                "minimum": 1000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
           }
         },
         "required": [
@@ -2055,6 +2177,17 @@
         "title": "RelationKind",
         "type": "string"
       },
+      "ReleaseType": {
+        "description": "Type of release an album query asks for.",
+        "enum": [
+          "album",
+          "ep",
+          "single",
+          "compilation"
+        ],
+        "title": "ReleaseType",
+        "type": "string"
+      },
       "RenderRequest": {
         "description": "An unsaved body and tech part to render.",
         "properties": {
@@ -2912,8 +3045,20 @@
       },
       "TrackQuery": {
         "additionalProperties": false,
-        "description": "Track named by artist and title, or the URL of its page.",
+        "description": "Track named by artist and title, or the URL of its page.\n\nThe other fields are hints about the recording meant. They only rank the records that\nmatch the artist and title, the album first and the duration last. An ISRC in `ids` is\nstronger than any of them.",
         "properties": {
+          "album": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Title of a release with the track",
+            "title": "Album"
+          },
           "artist": {
             "anyOf": [
               {
@@ -2924,6 +3069,19 @@
               }
             ],
             "title": "Artist"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Length of the track in seconds",
+            "title": "Duration"
           },
           "ids": {
             "additionalProperties": {
@@ -2941,6 +3099,18 @@
             "default": "track",
             "title": "Kind",
             "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Name of the label",
+            "title": "Label"
           },
           "title": {
             "anyOf": [
@@ -2963,6 +3133,20 @@
               }
             ],
             "title": "Url"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 9999.0,
+                "minimum": 1000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Year of release",
+            "title": "Year"
           }
         },
         "title": "TrackQuery",

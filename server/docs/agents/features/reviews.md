@@ -21,13 +21,14 @@ Read alongside the layer guides when changing reviews, reference lookups, the te
 ## Lookup lifecycle
 
 - `create` stores a draft with `lookup_status="pending"` and a tech part built from the query, then submits the job. `refresh_lookup` does the same for an existing review and answers 409 while a lookup is pending or running.
+- `create` also takes an optional `year` and `label`, stored as `year_query` and `label_query` and not exposed in responses. Every lookup of the review passes them to `ReferenceLookup`.
 - `run_lookup` marks the review `running` and commits, calls `ReferenceLookup` outside any transaction, then in a new transaction stores the dossier with its tag suggestions, merges the tech part, and marks it `done`. A failure marks it `failed` with the message and re-raises so the job runner logs it. A review deleted meanwhile is skipped.
 - On startup, `recover_lookups` marks reviews left `running` by a stopped process as `failed` ("Interrupted by a restart; run the lookup again"), because the run may have been cut off anywhere, and re-submits `pending` ones, which never started.
 - `run_lookup` calls the `CoverCollection` port outside the dossier transaction. The review stays `running` until collection finishes, then the service rereads the review and commits the dossier and merged tech part as `done`. A cover collection failure is logged and the dossier is still saved.
 
 ## Tech part rules
 
-- `artist`, `title`: dossier identity, falling back to the query. `year`: the first four digits of the identity date. `label`: the first identity label.
+- `artist`, `title`: dossier identity, falling back to the query. `year`: the first four digits of the identity date. `label`: the first identity label. The `year_query` and `label_query` hints override both; a found label equal to the hint ignoring case supplies the spelling.
 - Tags: deadwax tags of kind `genre`, `secondary_genre`, or `style` (tags with a `context_url` describe an episode, not the album, and are dropped in infra). Rank by weight (none counts as 0), then distinct sources, then kind in that order, then name; keep the first tag per hashtag. The top 4 are selected; all ranked tags are stored as suggestions.
 - Hashtag normalization: lowercase, runs of whitespace and hyphens become `_`, characters other than letters, digits, and `_` are dropped, repeated `_` collapse, and edge `_` are stripped (`Dungeon Synth` → `dungeon_synth`, `Drum & Bass` → `drum_bass`). Empty results are dropped.
 - Links: always five slots in the order `apple, spotify, yandex, youtube, bandcamp`. Only `target="album"` links fill a slot; the slot's deadwax services in preference order are `apple_music`, `itunes_store`; `spotify`; `yandex`, `yandex_music`; `youtube_music`, `youtube`; `bandcamp`; ties go to the link with more sources. Slots start `enabled`; an empty slot stays empty and rendering skips it.

@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
 
 import type { TechField, TechPart } from '@/entities/review';
+import { MAX_TEXT_LENGTH } from '@/entities/review';
 import { Cell, CellGrid, TextField } from '@/shared/ui';
-
-import { MAX_TEXT_LENGTH } from '../model/limits';
 
 import { YearField } from './year-field';
 

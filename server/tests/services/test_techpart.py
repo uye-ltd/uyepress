@@ -131,6 +131,39 @@ def test_derive_tech_selects_top_four_tags_and_falls_back_to_query() -> None:
     assert tech.links == initial_tech("a", "b").links
 
 
+def test_initial_tech_prefills_year_and_label() -> None:
+    tech = initial_tech("Artist", "Album", 2019, "Label")
+
+    assert (tech.year, tech.label) == (2019, "Label")
+
+
+def test_derive_tech_prefers_the_authors_year_and_label() -> None:
+    tech = derive_tech(lookup_result(), "a", "b", 1999, "Other Label")
+
+    assert (tech.year, tech.label) == (1999, "Other Label")
+
+
+def test_derive_tech_spells_the_label_as_found_when_it_matches_ignoring_case() -> None:
+    tech = derive_tech(lookup_result(), "a", "b", None, "mental EXPERIENCE")
+
+    assert (tech.year, tech.label) == (2019, "Mental Experience")
+
+
+def test_derive_tech_keeps_the_authors_label_without_a_found_one() -> None:
+    tech = derive_tech(lookup_result(labels=()), "a", "b", None, "Mine")
+
+    assert tech.label == "Mine"
+
+
+def test_merge_keeps_prefilled_values_untouched_by_the_author_in_step_with_the_dossier() -> None:
+    previous = initial_tech("a", "b", 2019, "mental experience")
+    new = derive_tech(lookup_result(), "a", "b", 2019, "mental experience")
+
+    merged = merge_tech(previous, previous, new)
+
+    assert (merged.year, merged.label) == (2019, "Mental Experience")
+
+
 def test_initial_tech_has_every_slot_in_order() -> None:
     tech = initial_tech("Artist", "Album")
 

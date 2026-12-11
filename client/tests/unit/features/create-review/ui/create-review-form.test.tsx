@@ -35,6 +35,59 @@ describe('CreateReviewForm', () => {
     expect(screen.getByRole('textbox', { name: 'Artist' })).toHaveValue('');
   });
 
+  it('marks year and label as optional and omits them when empty', async () => {
+    const repository = createFakeReviewRepository();
+    const create = vi.spyOn(repository, 'create');
+    renderWithProviders(<CreateReviewForm onCreated={vi.fn()} />, { reviewRepository: repository });
+
+    expect(screen.getByRole('textbox', { name: 'Year' })).toHaveAccessibleDescription('Optional');
+    expect(screen.getByRole('textbox', { name: 'Label' })).toHaveAccessibleDescription('Optional');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Artist' }), 'A');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Album' }), 'B');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Label' }), '   ');
+    await userEvent.click(screen.getByRole('button', { name: 'Create review' }));
+
+    await waitFor(() => {
+      expect(create).toHaveBeenCalledWith({ artist: 'A', album: 'B' });
+    });
+  });
+
+  it('sends a year and a trimmed label', async () => {
+    const repository = createFakeReviewRepository();
+    const create = vi.spyOn(repository, 'create');
+    renderWithProviders(<CreateReviewForm onCreated={vi.fn()} />, { reviewRepository: repository });
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Artist' }), 'A');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Album' }), 'B');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Year' }), '20x19');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Label' }), ' Cold Spring ');
+    await userEvent.click(screen.getByRole('button', { name: 'Create review' }));
+
+    await waitFor(() => {
+      expect(create).toHaveBeenCalledWith({
+        artist: 'A',
+        album: 'B',
+        year: 2019,
+        label: 'Cold Spring',
+      });
+    });
+    expect(screen.getByRole('textbox', { name: 'Year' })).toHaveValue('');
+  });
+
+  it('refuses an incomplete year', async () => {
+    const repository = createFakeReviewRepository();
+    const create = vi.spyOn(repository, 'create');
+    renderWithProviders(<CreateReviewForm onCreated={vi.fn()} />, { reviewRepository: repository });
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Artist' }), 'A');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Album' }), 'B');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Year' }), '199');
+
+    expect(screen.getByText('Enter a year from 1000 to 9999')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Create review' }));
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('shows a failure inline', async () => {
     const repository = createFakeReviewRepository();
     vi.spyOn(repository, 'create').mockRejectedValueOnce(new Error('offline'));

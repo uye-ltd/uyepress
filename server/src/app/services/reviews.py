@@ -79,6 +79,10 @@ class Review:
     # Channel publication, read along with the review; saving a review leaves it unchanged.
     publication: Publication | None = None
 
+    # Hints of the author's query; every lookup of the review ranks matches by them.
+    year_query: int | None = None
+    label_query: str | None = None
+
 
 @final
 @dataclass(frozen=True, slots=True)
@@ -226,9 +230,17 @@ class ReviewService:
         self._clock = clock
         self._collector = collector
 
-    async def create(self, artist: str, album: str) -> Review:
+    async def create(
+        self,
+        artist: str,
+        album: str,
+        *,
+        year: int | None = None,
+        label: str | None = None,
+    ) -> Review:
         """Create a draft and queue its reference lookup."""
         artist, album = artist.strip(), album.strip()
+        label = (label or "").strip() or None
         if not artist or not album:
             raise InvalidInputError("Artist and album must not be blank")
         now = self._clock.now()
@@ -239,13 +251,15 @@ class ReviewService:
             status="draft",
             post_mode="caption",
             body=None,
-            tech=initial_tech(artist, album),
+            tech=initial_tech(artist, album, year, label),
             tech_auto=None,
             cover_id=None,
             lookup_status="pending",
             lookup_error=None,
             created_at=now,
             updated_at=now,
+            year_query=year,
+            label_query=label,
         )
         async with self._unit_of_work() as uow:
             await uow.reviews.add(review)
@@ -321,7 +335,12 @@ class ReviewService:
             await uow.commit()
 
         try:
-            result = await self._lookup.lookup(review.artist_query, review.album_query)
+            result = await self._lookup.lookup(
+                review.artist_query,
+                review.album_query,
+                year=review.year_query,
+                label=review.label_query,
+            )
         except Exception as exc:
             await self._record_failure(review_id, str(exc) or type(exc).__name__)
             raise
@@ -330,7 +349,13 @@ class ReviewService:
             await self._collect_covers(review_id, result.cover_candidates)
         except Exception:  # noqa: BLE001 - artwork is optional and the dossier is still usable
             structlog.get_logger().exception("lookup_cover_collection_failed", review_id=review_id)
-        auto = derive_tech(result, review.artist_query, review.album_query)
+        auto = derive_tech(
+            result,
+            review.artist_query,
+            review.album_query,
+            review.year_query,
+            review.label_query,
+        )
         dossier = StoredDossier(
             payload=result.dossier_json,
             deadwax_version=result.deadwax_version,
@@ -341,7 +366,12 @@ class ReviewService:
             current = await uow.reviews.get(review_id)
             if current is None:
                 return
-            previous = current.tech_auto or initial_tech(current.artist_query, current.album_query)
+            previous = current.tech_auto or initial_tech(
+                current.artist_query,
+                current.album_query,
+                current.year_query,
+                current.label_query,
+            )
             await uow.dossiers.put(review_id, dossier)
             await uow.reviews.save(
                 replace(

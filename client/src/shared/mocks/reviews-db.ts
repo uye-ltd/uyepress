@@ -17,8 +17,14 @@ import { createDossierFixture } from './dossier-fixture';
 const SERVICES: readonly LinkService[] = ['apple', 'spotify', 'yandex', 'youtube', 'bandcamp'];
 const TAG_KINDS = ['genre', 'secondary_genre', 'style'];
 
+interface Hints {
+  readonly year: number | null;
+  readonly label: string | null;
+}
+
 interface StoredReview {
   review: Review;
+  hints: Hints;
   queuedAt: number;
   dossier: Dossier | null;
   covers: Cover[];
@@ -28,7 +34,7 @@ interface StoredReview {
 export interface ReviewsDb {
   list(filter?: { status?: ReviewStatus | null; q?: string | null }): ReviewSummary[];
   find(id: string): Review | undefined;
-  create(artist: string, album: string): Review;
+  create(artist: string, album: string, hints?: Partial<Hints>): Review;
   update(id: string, changes: UpdateReview): Review | undefined | 'unknown-cover';
   remove(id: string): boolean;
   lookup(id: string): Review | undefined | 'conflict';
@@ -60,12 +66,12 @@ function hashtag(name: string): string {
     .replaceAll(/[^\p{L}\p{N}_]/gu, '');
 }
 
-function emptyTech(artist: string, title: string): TechPart {
+function emptyTech(artist: string, title: string, hints: Hints): TechPart {
   return {
     artist,
     title,
-    year: null,
-    label: null,
+    year: hints.year,
+    label: hints.label,
     tags: [],
     links: SERVICES.map((service) => ({ service, url: null, enabled: true })),
     extra_links: [],
@@ -94,11 +100,20 @@ function albumLink(dossier: Dossier, service: LinkService): string | null {
   );
 }
 
-function techFrom(dossier: Dossier, artist: string, title: string): TechPart {
+/** The author's year and label beat the found ones; a label matching ignoring case takes the found spelling. */
+function withHints(found: { year: number | null; label: string | null }, hints: Hints) {
+  const sameLabel = found.label?.toLowerCase() === hints.label?.toLowerCase();
+  return {
+    year: hints.year ?? found.year,
+    label: hints.label === null || sameLabel ? found.label : hints.label,
+  };
+}
+
+function techFrom(dossier: Dossier, artist: string, title: string, hints: Hints): TechPart {
   return {
     artist,
     title,
-    ...recordFacts(dossier),
+    ...withHints(recordFacts(dossier), hints),
     tags: rank(dossier)
       .slice(0, 4)
       .map((tag) => tag.hashtag),
@@ -193,8 +208,9 @@ export function createReviewsDb({
       return;
     }
     const dossier = createDossierFixture(review.artist_query, review.album_query, iso());
-    const auto = techFrom(dossier, review.artist_query, review.album_query);
-    const previous = review.tech_auto ?? emptyTech(review.artist_query, review.album_query);
+    const auto = techFrom(dossier, review.artist_query, review.album_query, stored.hints);
+    const previous =
+      review.tech_auto ?? emptyTech(review.artist_query, review.album_query, stored.hints);
     const tech = Object.fromEntries(
       Object.entries(review.tech).map(([key, value]) => [
         key,
@@ -267,8 +283,9 @@ export function createReviewsDb({
     label: review.tech.label ?? null,
   });
 
-  const create = (artist: string, album: string): Review => {
+  const create = (artist: string, album: string, given: Partial<Hints> = {}): Review => {
     const at = iso();
+    const hints: Hints = { year: given.year ?? null, label: given.label ?? null };
     const review: Review = {
       id: crypto.randomUUID(),
       artist_query: artist,
@@ -276,7 +293,7 @@ export function createReviewsDb({
       status: 'draft',
       post_mode: 'caption',
       body: null,
-      tech: emptyTech(artist, album),
+      tech: emptyTech(artist, album, hints),
       tech_auto: null,
       publication: null,
       cover_id: null,
@@ -285,7 +302,7 @@ export function createReviewsDb({
       created_at: at,
       updated_at: at,
     };
-    reviews.set(review.id, { review, queuedAt: now(), dossier: null, covers: [] });
+    reviews.set(review.id, { review, hints, queuedAt: now(), dossier: null, covers: [] });
     return review;
   };
 

@@ -2,6 +2,7 @@ import { useForm } from '@tanstack/react-form';
 import type { ReactNode } from 'react';
 
 import type { Review } from '@/entities/review';
+import { MAX_TEXT_LENGTH, parseYear, sanitizeYearText, validateYear } from '@/entities/review';
 import { getErrorMessage } from '@/shared/api';
 import { Button, TextField } from '@/shared/ui';
 
@@ -21,12 +22,16 @@ export interface CreateReviewFormProps {
 export function CreateReviewForm({ onCreated, onCancel }: CreateReviewFormProps): ReactNode {
   const createReview = useCreateReview();
   const form = useForm({
-    defaultValues: { artist: '', album: '' },
+    defaultValues: { artist: '', album: '', year: '', label: '' },
     validators: { onSubmit: createReviewSchema },
     onSubmit: async ({ value, formApi }) => {
+      const year = parseYear(value.year);
+      const label = value.label.trim();
       const review = await createReview.mutateAsync({
         artist: value.artist.trim(),
         album: value.album.trim(),
+        ...(year === null ? {} : { year }),
+        ...(label === '' ? {} : { label }),
       });
       formApi.reset();
       onCreated(review);
@@ -69,6 +74,40 @@ export function CreateReviewForm({ onCreated, onCancel }: CreateReviewFormProps)
           />
         )}
       </form.Field>
+      <div className={styles.hints}>
+        <form.Field name="year">
+          {(field) => (
+            <TextField
+              label="Year"
+              description="Optional"
+              name={field.name}
+              inputMode="numeric"
+              value={field.state.value}
+              onChange={(next) => {
+                field.handleChange(sanitizeYearText(next));
+              }}
+              onBlur={field.handleBlur}
+              error={validateYear(field.state.value)}
+              placeholder="2019"
+            />
+          )}
+        </form.Field>
+        <form.Field name="label">
+          {(field) => (
+            <TextField
+              label="Label"
+              description="Optional"
+              name={field.name}
+              value={field.state.value}
+              onChange={field.handleChange}
+              onBlur={field.handleBlur}
+              error={field.state.meta.errors[0]?.message}
+              maxLength={MAX_TEXT_LENGTH}
+              placeholder="Mental Experience"
+            />
+          )}
+        </form.Field>
+      </div>
       {createReview.isError && (
         <p role="alert" className={styles.error} data-selectable>
           {getErrorMessage(createReview.error)}

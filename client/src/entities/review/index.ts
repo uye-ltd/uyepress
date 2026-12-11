@@ -16,7 +16,7 @@ export {
 export { cacheReview } from './model/cache-review';
 export { describeProblem } from './model/problems';
 export { reviewKeys, reviewQueries } from './model/queries';
-export type { ReviewRepository } from './model/repository';
+export type { NewReview, ReviewRepository } from './model/repository';
 export { ReviewRepositoryProvider, useReviewRepository } from './model/repository-context';
 export {
   type BodyMark,
@@ -42,6 +42,7 @@ export {
   type TechField,
   type TechPart,
 } from './model/review';
+export { MAX_TEXT_LENGTH, parseYear, sanitizeYearText, validateYear } from './model/year';
 export { STATUS_LABELS } from './model/status-labels';
 export { useRenderedPost } from './model/use-rendered-post';
 export { useStatusSync } from './model/use-status-sync';

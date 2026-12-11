@@ -23,7 +23,9 @@ Reviews = Annotated[ReviewService, Depends(get_review_service)]
 @router.post("", status_code=201)
 async def create(payload: CreateReview, reviews: Reviews) -> Review:
     """Create a draft review and queue its reference lookup."""
-    return Review.of(await reviews.create(payload.artist, payload.album))
+    return Review.of(
+        await reviews.create(payload.artist, payload.album, year=payload.year, label=payload.label)
+    )
 
 
 @router.get("", name="list")

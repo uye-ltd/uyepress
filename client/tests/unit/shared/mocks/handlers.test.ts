@@ -41,6 +41,34 @@ describe('mock handlers', () => {
     expect(response.status).toBe(404);
   });
 
+  it('lets the year and label of a new review win over the found ones', async () => {
+    const { advance } = setup({ lookupDelayMs: 1000 });
+    const post = async (body: unknown) =>
+      (await (await fetch('/api/v1/reviews', json(body))).json()) as { id: string };
+    const read = async (id: string) =>
+      (await (await fetch(`/api/v1/reviews/${id}`)).json()) as {
+        tech: { year: number | null; label: string | null };
+      };
+    const mine = await post({ artist: 'A', album: 'B', year: 1999, label: 'Other' });
+    const spelled = await post({ artist: 'A', album: 'B', label: ' cold SPRING ' });
+    const blank = await post({ artist: 'A', album: 'B', label: '  ' });
+
+    expect((await read(mine.id)).tech).toMatchObject({ year: 1999, label: 'Other' });
+    advance(1000);
+
+    expect((await read(mine.id)).tech).toMatchObject({ year: 1999, label: 'Other' });
+    expect((await read(spelled.id)).tech).toMatchObject({ year: 2023, label: 'Cold Spring' });
+    expect((await read(blank.id)).tech).toMatchObject({ year: 2023, label: 'Cold Spring' });
+  });
+
+  it('rejects a year outside the server range', async () => {
+    setup();
+
+    const response = await fetch('/api/v1/reviews', json({ artist: 'A', album: 'B', year: 999 }));
+
+    expect(response.status).toBe(422);
+  });
+
   it('runs a lookup through pending, running, and done', async () => {
     const { advance } = setup({ lookupDelayMs: 1000 });
     const created = (await (

@@ -78,9 +78,14 @@ class TechPart:
     extra_links: tuple[ExtraLink, ...] = ()
 
 
-def initial_tech(artist: str, album: str) -> TechPart:
+def initial_tech(
+    artist: str,
+    album: str,
+    year: int | None = None,
+    label: str | None = None,
+) -> TechPart:
     """Build the tech part of a new review from the author's query."""
-    return TechPart(artist=artist, title=album)
+    return TechPart(artist=artist, title=album, year=year, label=label)
 
 
 def normalize_hashtag(name: str) -> str:
@@ -132,13 +137,29 @@ def parse_year(date: str | None) -> int | None:
     return int(match.group(1)) if match else None
 
 
-def derive_tech(result: LookupResult, artist: str, album: str) -> TechPart:
+def _query_label(found: str | None, wanted: str | None) -> str | None:
+    """Keep the author's label, spelled as the dossier spells it when they match ignoring case."""
+    if wanted is None:
+        return found
+    if found is not None and found.casefold() == wanted.casefold():
+        return found
+    return wanted
+
+
+def derive_tech(
+    result: LookupResult,
+    artist: str,
+    album: str,
+    year: int | None = None,
+    label: str | None = None,
+) -> TechPart:
     """Build the tech part from lookup facts, falling back to the author's query."""
+    found_label = result.labels[0] if result.labels else None
     return TechPart(
         artist=result.artist or artist,
         title=result.title or album,
-        year=parse_year(result.date),
-        label=result.labels[0] if result.labels else None,
+        year=year if year is not None else parse_year(result.date),
+        label=_query_label(found_label, label),
         tags=tuple(tag.hashtag for tag in rank_tags(result.tags)[:DEFAULT_TAG_COUNT]),
         links=map_links(result.links),
     )

@@ -92,6 +92,8 @@ def review_from_row(row: models.Review, publication: Publication | None = None) 
         id=row.id,
         artist_query=row.artist_query,
         album_query=row.album_query,
+        year_query=row.year_query,
+        label_query=row.label_query,
         status=cast("ReviewStatus", row.status),
         post_mode=cast("PostMode", row.post_mode),
         body=row.body,
@@ -110,6 +112,8 @@ def write_review(row: models.Review, review: Review) -> None:
     """Copy service review values onto a row."""
     row.artist_query = review.artist_query
     row.album_query = review.album_query
+    row.year_query = review.year_query
+    row.label_query = review.label_query
     row.status = review.status
     row.post_mode = review.post_mode
     row.body = review.body

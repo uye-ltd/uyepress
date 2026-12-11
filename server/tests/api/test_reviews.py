@@ -79,6 +79,50 @@ def test_create_validates_input(client: TestClient, payload: dict[str, str]) -> 
     assert_problem(client.post("/api/v1/reviews", json=payload), 422)
 
 
+def test_create_passes_year_and_label_to_every_lookup(
+    client: TestClient, lookup: FakeLookup
+) -> None:
+    response = client.post(
+        "/api/v1/reviews",
+        json={"artist": "A", "album": "B", "year": 2020, "label": " Mental Experience "},
+    )
+    review_id = response.json()["id"]
+    settle(client)
+    client.post(f"/api/v1/reviews/{review_id}/lookup")
+    settle(client)
+    review = client.get(f"/api/v1/reviews/{review_id}").json()
+
+    assert response.status_code == 201
+    assert lookup.hints == [(2020, "Mental Experience")] * 2
+    assert (review["tech"]["year"], review["tech"]["label"]) == (2020, "Mental Experience")
+    assert "year_query" not in review
+    assert "label_query" not in review
+
+
+def test_create_without_hints_looks_up_without_them(client: TestClient, lookup: FakeLookup) -> None:
+    response = client.post("/api/v1/reviews", json={"artist": "A", "album": "B", "label": "  "})
+    settle(client)
+
+    assert response.status_code == 201
+    assert lookup.hints == [(None, None)]
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [{"year": 999}, {"year": 10000}, {"year": "x"}, {"label": "x" * 301}],
+)
+def test_create_rejects_invalid_hints(client: TestClient, extra: dict[str, object]) -> None:
+    payload = {"artist": "A", "album": "B", **extra}
+
+    assert_problem(client.post("/api/v1/reviews", json=payload), 422)
+
+
+def test_create_accepts_hint_limits(client: TestClient) -> None:
+    payload = {"artist": "A", "album": "B", "year": 1000, "label": "x" * 300}
+
+    assert client.post("/api/v1/reviews", json=payload).status_code == 201
+
+
 def test_failed_lookup_is_recorded(client: TestClient, lookup: FakeLookup) -> None:
     lookup.error = RuntimeError("sources down")
     review_id = create(client)

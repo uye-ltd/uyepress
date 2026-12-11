@@ -52,9 +52,18 @@ class FakeLookup:
     error: Exception | None = None
     gate: asyncio.Event | None = None
     calls: list[tuple[str, str]] = field(default_factory=list)
+    hints: list[tuple[int | None, str | None]] = field(default_factory=list)
 
-    async def lookup(self, artist: str, album: str) -> LookupResult:
+    async def lookup(
+        self,
+        artist: str,
+        album: str,
+        *,
+        year: int | None = None,
+        label: str | None = None,
+    ) -> LookupResult:
         self.calls.append((artist, album))
+        self.hints.append((year, label))
         if self.gate is not None:
             await self.gate.wait()
         if self.error is not None:

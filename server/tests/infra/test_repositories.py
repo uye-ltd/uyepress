@@ -77,7 +77,14 @@ async def test_review_round_trip_and_update(database: Database) -> None:
         tags=("ambient",),
         links=tuple(LinkSlot(s, f"https://{s}", enabled=s != "yandex") for s in LINK_SERVICES),
     )
-    review = make_review("r1", body={"type": "doc", "content": []}, tech=tech, tech_auto=tech)
+    review = make_review(
+        "r1",
+        body={"type": "doc", "content": []},
+        tech=tech,
+        tech_auto=tech,
+        year_query=1999,
+        label_query="Label",
+    )
 
     async with unit(database) as uow:
         await uow.reviews.add(review)
@@ -91,6 +98,7 @@ async def test_review_round_trip_and_update(database: Database) -> None:
         reloaded = await uow.reviews.get("r1")
 
     assert loaded == review
+    assert (loaded.year_query, loaded.label_query) == (1999, "Label")
     assert reloaded == changed
     with pytest.raises(LookupError):
         async with unit(database) as uow:

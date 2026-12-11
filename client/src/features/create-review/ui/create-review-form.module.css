@@ -3,6 +3,13 @@
   gap: var(--space-3);
 }
 
+.hints {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-2);
+}
+
 .error {
   color: var(--color-danger);
   font-size: var(--font-size-sm);
@@ -12,4 +19,10 @@
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
+}
+
+@media (width < 24rem) {
+  .hints {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

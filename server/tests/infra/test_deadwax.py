@@ -2,6 +2,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
+from unittest.mock import AsyncMock
 
 import httpx
 from deadwax import (
@@ -25,7 +26,7 @@ from pydantic import SecretStr
 
 from app.config import Settings
 from app.config.settings import DeadwaxSettings
-from app.infra.deadwax import lookup_config, open_deadwax_lookup, to_lookup_result
+from app.infra.deadwax import DeadwaxLookup, lookup_config, open_deadwax_lookup, to_lookup_result
 from app.services.lookup import CoverCandidate, LinkCandidate, TagCandidate
 
 ALBUM_URL: Final[str] = "https://music.apple.com/us/album/animosity/123"
@@ -157,6 +158,13 @@ async def test_lookup_through_mock_transport(tmp_path: Path) -> None:
         "ids": {},
         "artist": "Daniel Crommie",
         "title": "Animosity",
+        "year": None,
+        "label": None,
+        "catalog_number": None,
+        "barcode": None,
+        "release_type": None,
+        "country": None,
+        "format": None,
     }
     assert (tmp_path / "deadwax-cache.sqlite").exists()
 
@@ -194,6 +202,22 @@ def test_front_covers_of_the_album_map_to_candidates_in_order() -> None:
         CoverCandidate("https://x/big", 1400, 1400, "deezer, spotify", "https://x/big?t"),
         CoverCandidate("https://x/caa", None, None, "musicbrainz", None),
     )
+
+
+async def test_lookup_passes_hints_to_the_query(tmp_path: Path) -> None:
+    client = AsyncMock()
+    client.lookup.return_value = Dossier(
+        query=AlbumQuery(artist="A", title="B"),
+        identity=RecordIdentity(),
+        generated_at=datetime(2026, 12, 1, tzinfo=UTC),
+    )
+
+    await DeadwaxLookup(client).lookup("A", "B", year=2019, label="Label")
+    await DeadwaxLookup(client).lookup("A", "B")
+
+    first, second = (call.args[0].query for call in client.lookup.await_args_list)
+    assert (first.year, first.label) == (2019, "Label")
+    assert (second.year, second.label) == (None, None)
 
 
 async def test_lookup_requests_artwork_with_the_minimum_size(tmp_path: Path) -> None:

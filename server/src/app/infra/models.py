@@ -98,6 +98,8 @@ class Review(Base):
         String(36),
         ForeignKey("covers.id", ondelete="SET NULL", use_alter=True),
     )
+    year_query: Mapped[int | None] = mapped_column()
+    label_query: Mapped[str | None] = mapped_column(String(300))
     lookup_status: Mapped[str] = mapped_column(
         status_enum("lookup_status", LOOKUP_STATUSES),
         default="pending",

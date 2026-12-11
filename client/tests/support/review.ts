@@ -96,13 +96,13 @@ export function createFakeReviewRepository(seed: readonly Review[] = []): Review
           .map(toSummary),
       ),
     get: (id) => Promise.resolve().then(() => find(id)),
-    create: ({ artist, album }) => {
+    create: ({ artist, album, year, label }) => {
       const at = tick();
       const review = makeReview({
         id: `00000000-0000-4000-9000-${String(nextId++).padStart(12, '0')}`,
         artist_query: artist,
         album_query: album,
-        tech: makeTech({ artist, title: album }),
+        tech: makeTech({ artist, title: album, year: year ?? null, label: label ?? null }),
         lookup_status: 'pending',
         created_at: at,
         updated_at: at,
@@ -252,6 +252,21 @@ export function describeReviewRepositoryContract(
       await expect(repository.list()).resolves.toMatchObject([
         { id: review.id, artist: 'Lustmord', album: 'Heresy' },
       ]);
+    });
+
+    it('prefills the tech part with the year and label it was created with', async () => {
+      const repository = create();
+      const review = await repository.create({
+        artist: 'Lustmord',
+        album: 'Heresy',
+        year: 1990,
+        label: 'Soleilmoon',
+      });
+
+      expect(review.tech).toMatchObject({ year: 1990, label: 'Soleilmoon' });
+      await expect(repository.get(review.id)).resolves.toMatchObject({
+        tech: { year: 1990, label: 'Soleilmoon' },
+      });
     });
 
     it('filters the list by search words', async () => {

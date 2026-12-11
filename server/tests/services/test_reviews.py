@@ -1,6 +1,6 @@
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import override
+from typing import Any, override
 
 import pytest
 
@@ -68,6 +68,39 @@ async def test_create_stores_a_draft_and_queues_a_lookup(world: World) -> None:
     assert review.tech_auto is None
     assert review.created_at == review.updated_at == START
     assert world.jobs.submitted == [review.id]
+
+
+async def test_create_stores_hints_and_every_lookup_uses_them(world: World) -> None:
+    review = await world.service.create("Artist", "Album", year=2019, label=" mental experience ")
+
+    assert (review.year_query, review.label_query) == (2019, "mental experience")
+    assert review.tech == initial_tech("Artist", "Album", 2019, "mental experience")
+
+    await world.service.run_lookup(review.id)
+    await world.service.refresh_lookup(review.id)
+    await world.service.run_lookup(review.id)
+
+    assert world.lookup.hints == [(2019, "mental experience")] * 2
+    stored = world.stored(review.id)
+    assert (stored.year_query, stored.label_query) == (2019, "mental experience")
+    assert (stored.tech.year, stored.tech.label) == (2019, "Mental Experience")
+
+
+async def test_create_treats_a_blank_label_as_absent(world: World) -> None:
+    review = await world.service.create("Artist", "Album", label="  ")
+    await world.service.run_lookup(review.id)
+
+    assert review.label_query is None
+    assert world.lookup.hints == [(None, None)]
+
+
+async def test_hints_survive_edits_to_the_tech_part(world: World) -> None:
+    review = await world.service.create("Artist", "Album", year=1999)
+    await world.service.update(review.id, ReviewChanges(tech=replace(review.tech, year=2000)))
+    await world.service.run_lookup(review.id)
+
+    assert world.stored(review.id).tech.year == 2000
+    assert world.lookup.hints == [(1999, None)]
 
 
 @pytest.mark.parametrize(("artist", "album"), [(" ", "Album"), ("Artist", "")])
@@ -257,9 +290,9 @@ async def test_run_lookup_ignores_review_deleted_meanwhile(world: World) -> None
 
     class DeletingLookup(FakeLookup):
         @override
-        async def lookup(self, artist: str, album: str) -> LookupResult:
+        async def lookup(self, artist: str, album: str, **hints: Any) -> LookupResult:
             await service.delete(review.id)
-            return await super().lookup(artist, album)
+            return await super().lookup(artist, album, **hints)
 
     world.service = ReviewService(
         unit_of_work=world.database.unit_of_work,
@@ -280,7 +313,7 @@ async def test_failure_of_deleted_review_is_not_recorded(world: World) -> None:
 
     class FailingLookup(FakeLookup):
         @override
-        async def lookup(self, artist: str, album: str) -> LookupResult:
+        async def lookup(self, artist: str, album: str, **hints: Any) -> LookupResult:
             await service.delete(review.id)
             raise RuntimeError("gone")
 

@@ -143,10 +143,12 @@ class ReviewSummary(Schema):
 
 
 class CreateReview(BaseModel):
-    """Artist and album of a new review."""
+    """Artist and album of a new review, with optional year and label that narrow the lookup."""
 
     artist: str = Field(min_length=1, max_length=300)
     album: str = Field(min_length=1, max_length=300)
+    year: int | None = Field(default=None, ge=1000, le=9999)
+    label: str | None = Field(default=None, max_length=300)
 
 
 class UpdateReview(BaseModel):
