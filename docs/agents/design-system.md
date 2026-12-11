@@ -87,7 +87,7 @@ Components of `client/src/shared/ui` that carry the style. Use them instead of d
 | `ToggleGrid`                          | Any number of choices, as two columns of toggle buttons with optional counts |
 | `Switch`                              | An option that is on or off                                       |
 | `Checkbox`                            | A labelled choice; the `highlight` look is a 44px block outlined in `--border` on the control fill that fills with highlight when checked |
-| `Badge`, `Chip`, `ChipButton`         | Statuses (`highlight` tone: yellow, for the review status), removable values, suggestions |
+| `Badge`, `Chip`, `ChipButton`         | Statuses (`highlight` tone: yellow, for the review status), removable values (editable by a click on the text), suggestions |
 | `CellGrid`, `Cell`                    | A ruled grid of cells that share single outlines: `quad` is four cells (two, then one when narrow), `fit` packs cells of 12rem or more |
 | `SectionLabel`                        | Small uppercase caption of a row or group of fields               |
 | `Dialog`, `ConfirmDialog`, `Toast`    | Layers above the page; `Dialog` with `size="fullscreen"` is the ground over the whole viewport with a visually hidden title (the cover viewer) |

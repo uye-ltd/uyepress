@@ -10,14 +10,38 @@ export interface ChipProps {
   /** Shows a remove button with this accessible name. */
   readonly removeLabel?: string;
   readonly onRemove?: () => void;
+  /** Makes the text a button that starts editing. */
+  readonly onEdit?: () => void;
+  /** Accessible name of the text button. */
+  readonly editLabel?: string;
   readonly disabled?: boolean;
 }
 
-/** Compact label, optionally removable. */
-export function Chip({ children, removeLabel, onRemove, disabled = false }: ChipProps): ReactNode {
+/** Compact label, optionally editable and removable. */
+export function Chip({
+  children,
+  removeLabel,
+  onRemove,
+  onEdit,
+  editLabel,
+  disabled = false,
+}: ChipProps): ReactNode {
   return (
     <span className={styles.chip}>
-      <span className={styles.text}>{children}</span>
+      {onEdit === undefined ? (
+        <span className={styles.text}>{children}</span>
+      ) : (
+        <button
+          type="button"
+          className={styles.edit}
+          aria-label={editLabel}
+          title={editLabel}
+          disabled={disabled}
+          onClick={onEdit}
+        >
+          {children}
+        </button>
+      )}
       {onRemove !== undefined && (
         <IconButton
           label={removeLabel ?? 'Remove'}

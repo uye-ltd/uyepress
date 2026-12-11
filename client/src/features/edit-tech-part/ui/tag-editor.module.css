@@ -1,0 +1,21 @@
+.root {
+  display: inline-grid;
+  min-width: 4rem;
+  max-width: 100%;
+}
+
+.sizer,
+.field {
+  grid-area: 1 / 1;
+}
+
+.sizer {
+  min-width: 0;
+  visibility: hidden;
+}
+
+/* Takes the width of the sizer instead of the input's own. */
+.field {
+  width: 0;
+  min-width: 100%;
+}

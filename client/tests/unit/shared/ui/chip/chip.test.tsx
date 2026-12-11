@@ -14,6 +14,19 @@ describe('Chip', () => {
     expect(onRemove).toHaveBeenCalledTimes(1);
   });
 
+  it('starts editing through its text', async () => {
+    const onEdit = vi.fn();
+    render(
+      <Chip editLabel="Edit #drone" onEdit={onEdit}>
+        #drone
+      </Chip>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit #drone' }));
+
+    expect(onEdit).toHaveBeenCalledTimes(1);
+  });
+
   it('renders a clickable chip', async () => {
     const onClick = vi.fn();
     render(<ChipButton onClick={onClick}>+ #drone</ChipButton>);

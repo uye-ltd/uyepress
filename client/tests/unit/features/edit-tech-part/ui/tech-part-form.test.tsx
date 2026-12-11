@@ -89,6 +89,53 @@ describe('TechPartForm', () => {
     );
   });
 
+  it('renames a hashtag in place with Enter and returns the focus', async () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit #dark_ambient' }));
+    const field = screen.getByRole('textbox', { name: 'Edit #dark_ambient' });
+    expect(field).toHaveFocus();
+    await userEvent.keyboard('Post-Rock{Enter}');
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ tags: ['post_rock', 'drone'] }),
+    );
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Edit #post_rock' })).toHaveFocus();
+    });
+  });
+
+  it('saves an edited hashtag when another one is clicked', async () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit #dark_ambient' }));
+    await userEvent.keyboard('noise');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit #drone' }));
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ tags: ['noise', 'drone'] }),
+    );
+    expect(screen.getByRole('textbox', { name: 'Edit #drone' })).toHaveFocus();
+  });
+
+  it.each(['noise{Escape}', 'drone{Enter}', '{Backspace}{Enter}'])(
+    'keeps the hashtag after %j',
+    async (keys) => {
+      const onChange = vi.fn();
+      render(<Harness onChange={onChange} />);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Edit #dark_ambient' }));
+      await userEvent.keyboard(keys);
+
+      expect(onChange).not.toHaveBeenCalled();
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Edit #dark_ambient' })).toHaveFocus();
+      });
+    },
+  );
+
   it('edits link slots and hides a service', async () => {
     const onChange = vi.fn();
     render(<Harness onChange={onChange} />);
@@ -168,6 +215,7 @@ describe('TechPartForm', () => {
     );
 
     expect(screen.getByRole('textbox', { name: 'Add hashtag' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Edit #tag0' })).toBeEnabled();
     expect(screen.getByText('Up to 30 hashtags')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Add #space_ambient' })).toBeDisabled();
   });
@@ -176,6 +224,7 @@ describe('TechPartForm', () => {
     render(<Harness onChange={vi.fn()} disabled />);
 
     expect(screen.getByRole('textbox', { name: 'Artist' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Edit #drone' })).toBeDisabled();
     expect(screen.getByRole('group', { name: 'Tech part' })).toBeDisabled();
   });
 

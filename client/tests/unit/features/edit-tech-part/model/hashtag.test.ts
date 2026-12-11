@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { addHashtag, normalizeHashtag } from '@/features/edit-tech-part';
+import { renameHashtag } from '@/features/edit-tech-part/model/hashtag';
 import { MAX_TAGS } from '@/features/edit-tech-part/model/limits';
 import { differsFromAuto, resetField } from '@/features/edit-tech-part/model/tech-fields';
 import { makeTech } from '@tests/support/review';
@@ -21,6 +22,16 @@ describe('normalizeHashtag', () => {
     expect(addHashtag(['drone'], 'Drone')).toEqual(['drone']);
     expect(addHashtag(['drone'], '!!')).toEqual(['drone']);
     expect(addHashtag([], 'Space Ambient')).toEqual(['space_ambient']);
+  });
+});
+
+describe('renameHashtag', () => {
+  it('normalizes the name and keeps the position', () => {
+    expect(renameHashtag(['a', 'b', 'c'], 'b', '#Post-Rock')).toEqual(['a', 'post_rock', 'c']);
+  });
+
+  it.each(['', '!!', 'c', 'b'])('keeps the tags for %j', (name) => {
+    expect(renameHashtag(['a', 'b', 'c'], 'b', name)).toEqual(['a', 'b', 'c']);
   });
 });
 

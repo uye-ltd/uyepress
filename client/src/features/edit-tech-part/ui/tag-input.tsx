@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import type { TagSuggestion } from '@/entities/review';
 import { Chip, ChipButton, SectionLabel, TextField } from '@/shared/ui';
 
-import { addHashtag } from '../model/hashtag';
+import { addHashtag, renameHashtag } from '../model/hashtag';
 import { MAX_TAGS } from '../model/limits';
+
+import { TagEditor } from './tag-editor';
 
 import styles from './tag-input.module.css';
 
@@ -17,7 +19,7 @@ export interface TagInputProps {
   readonly labelAction?: ReactNode;
 }
 
-/** Hashtag chips with removal, a field for custom tags, and suggestions from the dossier. */
+/** Editable and removable hashtag chips, a field for custom tags, and suggestions from the dossier. */
 export function TagInput({
   tags,
   suggestions,
@@ -26,11 +28,28 @@ export function TagInput({
   labelAction,
 }: TagInputProps): ReactNode {
   const [text, setText] = useState('');
+  const [editing, setEditing] = useState<string | null>(null);
+  const list = useRef<HTMLUListElement>(null);
   const full = tags.length >= MAX_TAGS;
   const available = suggestions.filter((suggestion) => !tags.includes(suggestion.hashtag));
   const commit = (): void => {
     onChange(addHashtag(tags, text));
     setText('');
+  };
+  const closeEditor = (index: number, refocus: boolean): void => {
+    setEditing(null);
+    if (refocus) {
+      // The chip replaces the field after this handler, so focus it on the next frame.
+      requestAnimationFrame(() =>
+        list.current?.children.item(index)?.querySelector('button')?.focus(),
+      );
+    }
+  };
+  const rename = (tag: string, name: string): void => {
+    const next = renameHashtag(tags, tag, name);
+    if (next.some((other, index) => other !== tags[index])) {
+      onChange(next);
+    }
   };
   return (
     <div className={styles.root}>
@@ -39,18 +58,35 @@ export function TagInput({
         {labelAction}
       </div>
       {tags.length > 0 && (
-        <ul className={styles.chips} aria-label="Hashtags">
-          {tags.map((tag) => (
+        <ul ref={list} className={styles.chips} aria-label="Hashtags">
+          {tags.map((tag, index) => (
             <li key={tag}>
-              <Chip
-                removeLabel={`Remove #${tag}`}
-                disabled={disabled}
-                onRemove={() => {
-                  onChange(tags.filter((other) => other !== tag));
-                }}
-              >
-                #{tag}
-              </Chip>
+              {editing === tag && !disabled ? (
+                <TagEditor
+                  tag={tag}
+                  onCommit={(name, refocus) => {
+                    rename(tag, name);
+                    closeEditor(index, refocus);
+                  }}
+                  onCancel={() => {
+                    closeEditor(index, true);
+                  }}
+                />
+              ) : (
+                <Chip
+                  editLabel={`Edit #${tag}`}
+                  removeLabel={`Remove #${tag}`}
+                  disabled={disabled}
+                  onEdit={() => {
+                    setEditing(tag);
+                  }}
+                  onRemove={() => {
+                    onChange(tags.filter((other) => other !== tag));
+                  }}
+                >
+                  #{tag}
+                </Chip>
+              )}
             </li>
           ))}
         </ul>

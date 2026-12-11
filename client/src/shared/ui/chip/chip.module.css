@@ -17,8 +17,28 @@
   padding-right: var(--space-1);
 }
 
-.text {
+.text,
+.edit {
   overflow-wrap: anywhere;
+}
+
+.edit {
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: text;
+}
+
+.edit:hover {
+  text-decoration: underline;
+}
+
+.edit:disabled {
+  text-decoration: none;
+  cursor: not-allowed;
 }
 
 .chipButton {

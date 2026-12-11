@@ -18,3 +18,11 @@ export function addHashtag(tags: readonly string[], name: string): string[] {
   const tag = normalizeHashtag(name);
   return tag === '' || tags.includes(tag) || tags.length >= MAX_TAGS ? [...tags] : [...tags, tag];
 }
+
+/** Renames a hashtag in place unless the new name is empty or already present. */
+export function renameHashtag(tags: readonly string[], tag: string, name: string): string[] {
+  const renamed = normalizeHashtag(name);
+  return renamed === '' || tags.includes(renamed)
+    ? [...tags]
+    : tags.map((other) => (other === tag ? renamed : other));
+}
