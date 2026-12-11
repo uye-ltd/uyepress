@@ -69,6 +69,35 @@ def test_rank_tags_breaks_ties_by_kind_then_name() -> None:
     assert [s.hashtag for s in rank_tags(tags)] == ["rock", "ambient", "zeuhl"]
 
 
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        (
+            "Chill Out/Trip-Hop/Lounge",
+            [("Chill Out", "chill_out"), ("Lounge", "lounge"), ("Trip-Hop", "trip_hop")],
+        ),
+        ("Funk / Soul", [("Funk", "funk"), ("Soul", "soul")]),
+        ("Rock//", [("Rock", "rock")]),
+        ("Drum & Bass", [("Drum & Bass", "drum_bass")]),
+    ],
+)
+def test_rank_tags_splits_names_on_slashes(name: str, expected: list[tuple[str, str]]) -> None:
+    suggestions = rank_tags([TagCandidate(name, "genre", None, 1)])
+
+    assert [(s.name, s.hashtag) for s in suggestions] == expected
+
+
+def test_rank_tags_merges_a_split_part_with_the_same_tag() -> None:
+    tags = [
+        TagCandidate("Lounge", "style", None, 2),
+        TagCandidate("Trip-Hop/Lounge", "genre", None, 1),
+    ]
+
+    suggestions = rank_tags(tags)
+
+    assert [(s.hashtag, s.source_count) for s in suggestions] == [("lounge", 2), ("trip_hop", 1)]
+
+
 def test_map_links_fills_slots_with_preferred_album_pages() -> None:
     links = [
         LinkCandidate("youtube", "https://youtube.com/playlist?list=a", "album", 3),

@@ -108,9 +108,15 @@ def _tag_rank(tag: TagCandidate) -> tuple[float, int, int, str]:
     return (-(tag.weight or 0.0), -tag.source_count, TAG_KINDS[tag.kind], tag.name.lower())
 
 
+def _split_tag(tag: TagCandidate) -> list[TagCandidate]:
+    """Split genres a source joins with slashes: `Funk / Soul` becomes `Funk` and `Soul`."""
+    return [replace(tag, name=name.strip()) for name in tag.name.split("/")]
+
+
 def rank_tags(tags: Iterable[TagCandidate]) -> tuple[TagSuggestion, ...]:
     """Rank genre and style tags by weight, then by the number of sources; one per hashtag."""
-    ranked = sorted((tag for tag in tags if tag.kind in TAG_KINDS), key=_tag_rank)
+    parts = (part for tag in tags if tag.kind in TAG_KINDS for part in _split_tag(tag))
+    ranked = sorted(parts, key=_tag_rank)
     suggestions: dict[str, TagSuggestion] = {}
     for tag in ranked:
         hashtag = normalize_hashtag(tag.name)
