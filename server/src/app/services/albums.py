@@ -46,8 +46,8 @@ class SpotifyNotConfiguredError(UnavailableError):
 
     def __init__(self) -> None:
         super().__init__(
-            "Spotify is not configured: set UYEPRESS_DEADWAX__SPOTIFY_CLIENT_ID"
-            " and UYEPRESS_DEADWAX__SPOTIFY_CLIENT_SECRET"
+            "Spotify is not configured: set UYEPRESS_SPOTIFY__CLIENT_ID"
+            " and UYEPRESS_SPOTIFY__CLIENT_SECRET"
         )
 
 

@@ -39,13 +39,6 @@ class DeadwaxSettings(BaseModel):
         default=None,
         description="Discogs personal access token",
     )
-    spotify_client_id: SecretStr | None = Field(
-        default=None, description="Spotify client ID; sent to the browser for sign-in"
-    )
-    spotify_client_secret: SecretStr | None = Field(
-        default=None,
-        description="Spotify client secret",
-    )
     youtube_api_key: SecretStr | None = Field(
         default=None,
         description="YouTube Data API key",
@@ -61,10 +54,22 @@ class DeadwaxSettings(BaseModel):
         description="Deadwax sources queried at the same time",
     )
 
+
+class SpotifySettings(BaseModel):
+    """Spotify app credentials, shared by deadwax lookups and the album player."""
+
+    client_id: SecretStr | None = Field(
+        default=None, description="Spotify client ID; sent to the browser for sign-in"
+    )
+    client_secret: SecretStr | None = Field(
+        default=None,
+        description="Spotify client secret",
+    )
+
     @property
-    def public_spotify_client_id(self) -> str | None:
+    def public_client_id(self) -> str | None:
         """Client ID for browser sign-in (PKCE); an app identifier that is not secret."""
-        value = self.spotify_client_id
+        value = self.client_id
         return (value.get_secret_value().strip() or None) if value is not None else None
 
 
@@ -163,6 +168,10 @@ class Settings(BaseSettings):
     deadwax: DeadwaxSettings = Field(
         default_factory=DeadwaxSettings,
         description="Deadwax reference lookups",
+    )
+    spotify: SpotifySettings = Field(
+        default_factory=SpotifySettings,
+        description="Spotify app credentials",
     )
     covers: CoverSettings = Field(default_factory=CoverSettings, description="Cover candidates")
     scheduler: SchedulerSettings = Field(

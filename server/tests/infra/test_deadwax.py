@@ -25,7 +25,7 @@ from deadwax import (
 from pydantic import SecretStr
 
 from app.config import Settings
-from app.config.settings import DeadwaxSettings
+from app.config.settings import DeadwaxSettings, SpotifySettings
 from app.infra.deadwax import DeadwaxLookup, lookup_config, open_deadwax_lookup, to_lookup_result
 from app.services.lookup import CoverCandidate, LinkCandidate, TagCandidate
 
@@ -51,10 +51,10 @@ def test_lookup_config_uses_settings(tmp_path: Path) -> None:
         data_dir=tmp_path,
         deadwax=DeadwaxSettings(
             lastfm_api_key=SecretStr("lastfm"),
-            spotify_client_id=SecretStr("id"),
             adapter_timeout=5,
             concurrency=3,
         ),
+        spotify=SpotifySettings(client_id=SecretStr("id")),
     )
 
     config = lookup_config(settings)

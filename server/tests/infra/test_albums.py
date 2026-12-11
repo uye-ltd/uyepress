@@ -8,7 +8,7 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
-from app.config.settings import DeadwaxSettings
+from app.config.settings import SpotifySettings
 from app.infra import albums
 from app.infra.albums import BandcampClient, SpotifyClient, open_album_sources
 from app.services.albums import (
@@ -337,9 +337,9 @@ async def test_spotify_reports_bad_token_answers(response: httpx.Response, messa
     ("secret", "configured"), [(None, False), (SecretStr(" "), False), (SecretStr("s"), True)]
 )
 async def test_spotify_needs_both_credentials(secret: SecretStr | None, configured: bool) -> None:
-    settings = DeadwaxSettings(
-        spotify_client_id=SecretStr("id"),
-        spotify_client_secret=secret,
+    settings = SpotifySettings(
+        client_id=SecretStr("id"),
+        client_secret=secret,
     )
     transport = httpx.MockTransport(lambda _: page(KEY))
 

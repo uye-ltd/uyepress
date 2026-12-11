@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 import httpx
 from pydantic import BaseModel, ValidationError
 
-from app.config.settings import DeadwaxSettings
+from app.config.settings import SpotifySettings
 from app.infra.http import BodyTooLargeError, read_body
 from app.services.albums import (
     AlbumNotFoundError,
@@ -361,13 +361,13 @@ class BandcampClient:
 
 @asynccontextmanager
 async def open_album_sources(
-    settings: DeadwaxSettings,
+    settings: SpotifySettings,
     *,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> AsyncIterator[tuple[SpotifyClient | None, BandcampClient]]:
     """Open the shared HTTP client; Spotify is None without a client ID and secret."""
-    client_id = settings.public_spotify_client_id
-    secret = settings.spotify_client_secret
+    client_id = settings.public_client_id
+    secret = settings.client_secret
     secret_value = secret.get_secret_value().strip() if secret is not None else ""
     async with httpx.AsyncClient(
         timeout=TIMEOUT,

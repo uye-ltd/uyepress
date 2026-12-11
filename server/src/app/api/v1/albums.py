@@ -38,4 +38,4 @@ async def stream(
 @router.get("/spotify-client", name="spotify-client")
 async def spotify_client(config: Annotated[Settings, Depends(get_config)]) -> SpotifyClient:
     """Return the public client ID for Spotify sign-in with PKCE."""
-    return SpotifyClient(client_id=config.deadwax.public_spotify_client_id)
+    return SpotifyClient(client_id=config.spotify.public_client_id)

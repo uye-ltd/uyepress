@@ -7,7 +7,7 @@ from pydantic import SecretStr
 
 from app.api.dependencies.albums import get_album_service
 from app.config import Settings
-from app.config.settings import DeadwaxSettings
+from app.config.settings import SpotifySettings
 from app.main import create_app
 from app.services.albums import (
     AlbumNotFoundError,
@@ -170,9 +170,9 @@ def test_works_without_spotify_credentials(client: TestClient) -> None:
 def test_gives_the_client_id_without_the_secret(settings: Settings) -> None:
     configured = settings.model_copy(
         update={
-            "deadwax": DeadwaxSettings(
-                spotify_client_id=SecretStr("public-id"),
-                spotify_client_secret=SecretStr("hidden"),
+            "spotify": SpotifySettings(
+                client_id=SecretStr("public-id"),
+                client_secret=SecretStr("hidden"),
             ),
         },
     )

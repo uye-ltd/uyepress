@@ -90,7 +90,7 @@ async def open_container(
         jobs.bind(reviews.run_lookup)
         await reviews.recover_lookups()
 
-        spotify, bandcamp = await stack.enter_async_context(open_album_sources(settings.deadwax))
+        spotify, bandcamp = await stack.enter_async_context(open_album_sources(settings.spotify))
         albums = AlbumService(
             spotify=spotify,
             bandcamp=bandcamp,

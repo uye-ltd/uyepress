@@ -13,7 +13,7 @@ from app.api.dependencies.container import get_container
 from app.config import Settings, load_settings
 from app.config.settings import (
     FRONTEND_CONFIG_KEYS,
-    DeadwaxSettings,
+    SpotifySettings,
     env_fields,
     load_frontend_config,
 )
@@ -154,7 +154,7 @@ def test_nested_sections_and_secrets_load_from_environment(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("UYEPRESS_TELEGRAM__BOT_TOKEN", "123:secret")
-    monkeypatch.setenv("UYEPRESS_DEADWAX__SPOTIFY_CLIENT_SECRET", "spotify-secret")
+    monkeypatch.setenv("UYEPRESS_SPOTIFY__CLIENT_SECRET", "spotify-secret")
     monkeypatch.setenv("UYEPRESS_SCHEDULER__INTERVAL_SECONDS", "5")
     monkeypatch.setenv("UYEPRESS_COVERS__MIN_SIZE", "600")
 
@@ -162,7 +162,7 @@ def test_nested_sections_and_secrets_load_from_environment(
 
     assert settings.telegram.bot_token is not None
     assert settings.telegram.bot_token.get_secret_value() == "123:secret"
-    assert settings.deadwax.spotify_client_secret is not None
+    assert settings.spotify.client_secret is not None
     assert settings.scheduler.interval_seconds == 5
     assert settings.covers.min_size == 600
     assert settings.covers.max_candidates == 6
@@ -200,7 +200,7 @@ def test_frontend_config_publishes_only_schema_keys(monkeypatch: pytest.MonkeyPa
 @pytest.mark.parametrize(
     ("value", "expected"), [(None, None), (" ", None), ("abc ", "abc")], ids=str
 )
-def test_public_spotify_client_id(value: str | None, expected: str | None) -> None:
+def test_public_client_id(value: str | None, expected: str | None) -> None:
     client_id = None if value is None else SecretStr(value)
 
-    assert DeadwaxSettings(spotify_client_id=client_id).public_spotify_client_id == expected
+    assert SpotifySettings(client_id=client_id).public_client_id == expected

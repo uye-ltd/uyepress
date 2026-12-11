@@ -38,8 +38,8 @@ def lookup_config(settings: Settings) -> LookupConfig:
             "lastfm": {"api_key": credentials.lastfm_api_key},
             "discogs": {"token": credentials.discogs_token},
             "spotify": {
-                "client_id": credentials.spotify_client_id,
-                "client_secret": credentials.spotify_client_secret,
+                "client_id": settings.spotify.client_id,
+                "client_secret": settings.spotify.client_secret,
             },
             "youtube": {"api_key": credentials.youtube_api_key},
         },

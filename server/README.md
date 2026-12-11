@@ -70,7 +70,7 @@ Reference lookups work without keys; each key enables one more source.
 
 - `UYEPRESS_DEADWAX__LASTFM_API_KEY`: create an API account at <https://www.last.fm/api/account/create> and copy the API key.
 - `UYEPRESS_DEADWAX__DISCOGS_TOKEN`: in Discogs, open Settings → Developers (<https://www.discogs.com/settings/developers>) and generate a personal access token.
-- `UYEPRESS_DEADWAX__SPOTIFY_CLIENT_ID` and `UYEPRESS_DEADWAX__SPOTIFY_CLIENT_SECRET`: create an app at <https://developer.spotify.com/dashboard>, then copy its client ID and client secret from the app settings. They also let the album player list Spotify tracks; the client ID, but never the secret, reaches the browser. See [Listening to albums](#listening-to-albums).
+- `UYEPRESS_SPOTIFY__CLIENT_ID` and `UYEPRESS_SPOTIFY__CLIENT_SECRET`: create an app at <https://developer.spotify.com/dashboard>, then copy its client ID and client secret from the app settings. They also let the album player list Spotify tracks; the client ID, but never the secret, reaches the browser. See [Listening to albums](#listening-to-albums).
 - `UYEPRESS_DEADWAX__YOUTUBE_API_KEY`: in Google Cloud Console, create a project, enable "YouTube Data API v3", and create an API key under APIs & Services → Credentials.
 
 ### Listening to albums
