@@ -22,7 +22,7 @@ export interface CoverViewerBodyProps {
   readonly onClose: () => void;
 }
 
-/** State of an open viewer: a square cover between two columns of panels, or the empty state. */
+/** State of an open viewer: a square cover beside a column of panels, or the empty state. */
 export function CoverViewerBody({
   reviewId,
   covers,
@@ -32,9 +32,12 @@ export function CoverViewerBody({
 }: CoverViewerBodyProps): ReactNode {
   const viewer = useCoverViewer(covers, selectedId ?? covers[0]?.id ?? null);
   const zoom = useZoom();
-  const upload = useCoverUpload(reviewId, (cover) => {
-    viewer.show(cover.id);
+  const show = (id: string): void => {
+    viewer.show(id);
     zoom.reset();
+  };
+  const upload = useCoverUpload(reviewId, (cover) => {
+    show(cover.id);
   });
   const { setZone, dragging } = useImageDrop(upload.send);
   const page = (step: 1 | -1): void => {
@@ -61,14 +64,15 @@ export function CoverViewerBody({
       ) : (
         <FilledViewer
           reviewId={reviewId}
+          covers={covers}
           cover={viewer.cover}
           index={viewer.index}
-          count={viewer.count}
           selectedId={selectedId}
           record={record}
           zoom={zoom}
           upload={upload}
           onPage={page}
+          onShow={show}
           onClose={onClose}
         />
       )}

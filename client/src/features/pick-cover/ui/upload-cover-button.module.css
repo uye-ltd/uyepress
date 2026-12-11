@@ -2,7 +2,7 @@
   display: none;
 }
 
-.dashed {
+.button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -18,11 +18,20 @@
   cursor: pointer;
 }
 
-.dashed:disabled {
+.button[data-look='tile'] {
+  flex-direction: column;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  padding: var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.button:disabled {
   cursor: not-allowed;
   opacity: var(--opacity-dim);
 }
 
-.dashed:hover:not(:disabled) {
+.button:hover:not(:disabled) {
   background-color: var(--color-hover);
 }

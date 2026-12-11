@@ -51,30 +51,64 @@ function setup(covers = threeCovers(), coverId: string | null = 'c1') {
 
 const dialog = () => screen.findByRole('dialog', { name: 'Covers' });
 
+const tile = (viewer: HTMLElement, position: number) =>
+  within(within(viewer).getByRole('list', { name: 'All covers' })).getByRole('button', {
+    name: new RegExp(`^Cover ${String(position)}\\b`),
+  });
+
 describe('CoverViewer', () => {
+  it('shows a cover picked from the tiles at 1.0x', async () => {
+    setup();
+    const viewer = await dialog();
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Zoom in' }));
+
+    await userEvent.click(tile(viewer, 3));
+
+    expect(within(viewer).getByText('3 / 3')).toBeVisible();
+    expect(within(viewer).getByText('1.0x')).toBeVisible();
+    expect(tile(viewer, 3)).toHaveAttribute('aria-current', 'true');
+    expect(tile(viewer, 1)).toHaveAccessibleName(/^Cover 1, current:/);
+  });
+
+  it('scrolls the tiles to the cover on display', async () => {
+    setup();
+    const viewer = await dialog();
+    const list = within(viewer).getByRole('list', { name: 'All covers' });
+    vi.spyOn(list, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 100, 100, 100));
+
+    vi.spyOn(tile(viewer, 2), 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 250, 100, 50),
+    );
+    await userEvent.keyboard('{ArrowRight}');
+    expect(list.scrollTop).toBe(100);
+
+    vi.spyOn(tile(viewer, 3), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 60, 100, 50));
+    await userEvent.keyboard('{ArrowRight}');
+    expect(list.scrollTop).toBe(60);
+  });
+
   it('opens on the selected cover with its details and the counter', async () => {
     setup(threeCovers(), 'c2');
 
     const viewer = await dialog();
 
     expect(within(viewer).getByText('2 / 3')).toBeVisible();
-    expect(within(viewer).getByText('Discogs')).toBeVisible();
-    expect(within(viewer).getByText('600 × 600')).toBeVisible();
-    expect(within(viewer).getByText('PNG')).toBeVisible();
-    expect(within(viewer).getByRole('checkbox', { name: 'Use this cover' })).toBeChecked();
+    expect(tile(viewer, 2)).toHaveAccessibleName(/current: Discogs 600 × 600 PNG$/);
+    expect(within(viewer).getByRole('button', { name: 'Current cover' })).toBeVisible();
     expect(within(viewer).getByRole('img', { name: 'Cover 2 of 3' })).toBeVisible();
     expect(within(viewer).getByText('Animosity, 1988')).toBeVisible();
   });
 
-  it('pages cyclically with the arrows, hides an unknown format, and resets the zoom', async () => {
+  it('pages cyclically with the arrows, marks the tile on display, and resets the zoom', async () => {
     setup();
     const viewer = await dialog();
     const zoom = within(viewer).getByRole('group', { name: 'Zoom' });
 
     await userEvent.click(within(viewer).getByRole('button', { name: 'Previous cover' }));
     expect(within(viewer).getByText('3 / 3')).toBeVisible();
-    expect(within(viewer).getByText('Upload')).toBeVisible();
-    expect(within(viewer).queryByText('Format')).not.toBeInTheDocument();
+    expect(tile(viewer, 3)).toHaveAttribute('aria-current', 'true');
+    expect(tile(viewer, 3)).toHaveAccessibleName(/^Cover 3: Upload \d+ × \d+$/);
+    expect(tile(viewer, 1)).not.toHaveAttribute('aria-current');
 
     await userEvent.click(within(zoom).getByRole('button', { name: 'Zoom in' }));
     expect(within(zoom).getByText('1.1x')).toBeVisible();
@@ -82,7 +116,8 @@ describe('CoverViewer', () => {
 
     expect(within(viewer).getByText('1 / 3')).toBeVisible();
     expect(within(zoom).getByText('1.0x')).toBeVisible();
-    expect(within(viewer).getByText('JPEG')).toBeVisible();
+    expect(tile(viewer, 1)).toHaveAttribute('aria-current', 'true');
+    expect(tile(viewer, 1)).toHaveAccessibleName(/JPEG$/);
   });
 
   it('is driven from the keyboard', async () => {
@@ -154,21 +189,20 @@ describe('CoverViewer', () => {
     const { reviewRepository } = setup();
     const update = vi.spyOn(reviewRepository, 'update');
     const viewer = await dialog();
-    const choice = within(viewer).getByRole('checkbox', { name: 'Use this cover' });
-    expect(choice).toBeChecked();
+    const choice = within(viewer).getByRole('button', { name: 'Current cover' });
 
     await userEvent.click(choice);
     expect(update).not.toHaveBeenCalled();
-    expect(choice).toBeChecked();
 
     await userEvent.keyboard('{ArrowRight}');
-    expect(choice).not.toBeChecked();
+    expect(choice).toHaveAccessibleName('Use this cover');
     await userEvent.click(choice);
 
     expect(update).toHaveBeenCalledWith('r1', { cover_id: 'c2' });
     await waitFor(() => {
-      expect(choice).toBeChecked();
+      expect(choice).toHaveAccessibleName('Current cover');
     });
+    expect(choice).toHaveFocus();
   });
 
   it('reports a failure to select', async () => {
@@ -177,7 +211,7 @@ describe('CoverViewer', () => {
     const viewer = await dialog();
 
     await userEvent.keyboard('{ArrowRight}');
-    await userEvent.click(within(viewer).getByRole('checkbox', { name: 'Use this cover' }));
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Use this cover' }));
 
     expect((await screen.findAllByText('Could not select the cover'))[0]).toBeVisible();
   });
@@ -196,7 +230,7 @@ describe('CoverViewer', () => {
     expect(upload).toHaveBeenCalledTimes(1);
   });
 
-  it('opens the file picker from the plus button', async () => {
+  it('opens the file picker from the last tile', async () => {
     setup();
     const viewer = await dialog();
     const click = vi.spyOn(HTMLInputElement.prototype, 'click');
@@ -249,7 +283,7 @@ describe('CoverViewer', () => {
     const viewer = await dialog();
 
     expect(within(viewer).queryByText(/ \/ /)).not.toBeInTheDocument();
-    expect(within(viewer).queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(within(viewer).queryByRole('list', { name: 'All covers' })).not.toBeInTheDocument();
     expect(within(viewer).getByText('Animosity, 1988')).toBeVisible();
     expect(within(viewer).getByRole('button', { name: 'Upload cover' })).toBeVisible();
 
@@ -259,7 +293,7 @@ describe('CoverViewer', () => {
     );
 
     expect(await within(viewer).findByText('1 / 1')).toBeVisible();
-    expect(within(viewer).getByRole('checkbox', { name: 'Use this cover' })).toBeVisible();
+    expect(within(viewer).getByRole('button', { name: 'Use this cover' })).toBeVisible();
   });
 
   it('closes with the close button and with Escape', async () => {

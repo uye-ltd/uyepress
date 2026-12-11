@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { getErrorMessage } from '@/shared/api';
-import { Checkbox, useToast } from '@/shared/ui';
+import { Button, Icon, useToast } from '@/shared/ui';
 
 import { useSelectCover } from '../model/use-select-cover';
 
@@ -11,20 +11,16 @@ export interface CoverSelectProps {
   readonly selected: boolean;
 }
 
-/** "Use this cover" checkbox: choosing selects the cover, and the choice cannot be undone here. */
+/** "Use this cover" button; on the cover in use it is disabled and says so. */
 export function CoverSelect({ reviewId, coverId, selected }: CoverSelectProps): ReactNode {
   const select = useSelectCover(reviewId);
   const toast = useToast();
   return (
-    <Checkbox
-      look="highlight"
-      label="Use this cover"
-      checked={selected}
-      disabled={select.isPending}
-      onCheckedChange={(next) => {
-        if (!next) {
-          return;
-        }
+    <Button
+      variant={selected ? 'secondary' : 'primary'}
+      disabled={selected || select.isPending}
+      focusableWhenDisabled
+      onClick={() => {
         select.mutate(coverId, {
           onError: (error) => {
             toast.show({
@@ -35,6 +31,15 @@ export function CoverSelect({ reviewId, coverId, selected }: CoverSelectProps): 
           },
         });
       }}
-    />
+    >
+      {selected ? (
+        <>
+          <Icon name="check" size="sm" />
+          Current cover
+        </>
+      ) : (
+        'Use this cover'
+      )}
+    </Button>
   );
 }

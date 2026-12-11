@@ -1,0 +1,27 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(9.5rem, 30%), 1fr));
+  align-content: start;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  max-height: 100%;
+  margin: 0;
+  padding: var(--space-2);
+  overflow-y: auto;
+  border: var(--border);
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  align-items: start;
+  min-width: 0;
+}
+
+@media (width < 60rem) {
+  .grid {
+    max-height: none;
+  }
+}

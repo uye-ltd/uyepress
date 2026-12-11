@@ -18,14 +18,14 @@ export interface EmptyViewerProps {
 export function EmptyViewer({ record, upload, onClose }: EmptyViewerProps): ReactNode {
   return (
     <>
-      <div className={styles.empty}>
-        <UploadCoverButton look="dashed" pending={upload.pending} onFile={upload.send} />
-      </div>
-      <div className={styles.topRight}>
+      <div className={styles.header} data-align="end">
         <IconButton label="Close" icon="close" size="lg" onClick={onClose} />
       </div>
-      <div className={styles.bottomLeft}>
-        <CoverDetails record={record} cover={null} />
+      <div className={styles.empty}>
+        <UploadCoverButton look="wide" pending={upload.pending} onFile={upload.send} />
+      </div>
+      <div className={styles.details}>
+        <CoverDetails record={record} />
       </div>
     </>
   );

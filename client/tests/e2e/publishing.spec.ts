@@ -21,8 +21,8 @@ test('sets up a channel, previews a review, and publishes and updates it', async
   const viewer = page.getByRole('dialog', { name: 'Covers' });
   await viewer.getByRole('button', { name: 'Next cover' }).click();
   await expect(viewer.getByText('Discogs')).toBeVisible();
-  await viewer.getByRole('checkbox', { name: 'Use this cover' }).click();
-  await expect(viewer.getByRole('checkbox', { name: 'Use this cover' })).toBeChecked();
+  await viewer.getByRole('button', { name: 'Use this cover' }).click();
+  await expect(viewer.getByRole('button', { name: 'Current cover' })).toBeVisible();
   await viewer.getByRole('button', { name: 'Close' }).click();
   await expect(viewer).toBeHidden();
   const editor = page.getByRole('textbox', { name: 'Review text' });

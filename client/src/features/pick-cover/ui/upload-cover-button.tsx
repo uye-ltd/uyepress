@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import type { ReactNode } from 'react';
 
-import { IconButton, Spinner } from '@/shared/ui';
+import { Icon, Spinner } from '@/shared/ui';
 
 import { COVER_TYPES } from '../model/use-upload-cover';
 
@@ -10,8 +10,8 @@ import styles from './upload-cover-button.module.css';
 export interface UploadCoverButtonProps {
   readonly onFile: (file: File | undefined) => void;
   readonly pending: boolean;
-  /** `icon` is the "+" of the viewer header; `dashed` is the empty state. */
-  readonly look: 'icon' | 'dashed';
+  /** `tile` is the last square of the grid of covers; `wide` is the empty state. */
+  readonly look: 'tile' | 'wide';
 }
 
 /** "Upload cover" button that opens the file picker for an image. */
@@ -22,14 +22,20 @@ export function UploadCoverButton({ onFile, pending, look }: UploadCoverButtonPr
   };
   return (
     <>
-      {look === 'icon' ? (
-        <IconButton label="Upload cover" icon="plus" size="lg" disabled={pending} onClick={open} />
-      ) : (
-        <button type="button" className={styles.dashed} disabled={pending} onClick={open}>
-          {pending && <Spinner label="Uploading cover" size="sm" />}
-          Upload cover
-        </button>
-      )}
+      <button
+        type="button"
+        className={styles.button}
+        data-look={look}
+        disabled={pending}
+        onClick={open}
+      >
+        {pending ? (
+          <Spinner label="Uploading cover" size="sm" />
+        ) : (
+          look === 'tile' && <Icon name="plus" size="lg" thin />
+        )}
+        Upload cover
+      </button>
       <input
         ref={input}
         type="file"

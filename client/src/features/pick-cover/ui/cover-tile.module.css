@@ -1,0 +1,63 @@
+.tile {
+  display: grid;
+  min-width: 0;
+  padding: 0;
+  border: var(--border);
+  border-radius: var(--radius);
+  background-color: var(--color-control);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tile:hover {
+  background-color: var(--color-hover);
+}
+
+.tile[aria-current] {
+  background-color: var(--color-primary);
+  color: var(--color-primary-contrast);
+}
+
+/* Without pointer events the image cannot be dragged, which would count as dropping a file. */
+.picture {
+  position: relative;
+  display: block;
+  aspect-ratio: 1 / 1;
+  min-width: 0;
+  border-bottom: var(--border);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  place-items: center;
+  border-right: var(--border);
+  border-bottom: var(--border);
+  background-color: var(--color-highlight);
+  color: var(--color-highlight-contrast);
+}
+
+.caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.source {
+  flex: 1 0 100%;
+  font-size: var(--font-size-sm);
+  font-weight: var(--weight-strong);
+}

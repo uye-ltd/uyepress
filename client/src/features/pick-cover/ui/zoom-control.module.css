@@ -1,8 +1,8 @@
 .strip {
   display: flex;
   box-sizing: border-box;
-  width: 11rem;
-  height: var(--control-height-lg);
+  width: 10rem;
+  height: var(--control-height);
   overflow: hidden;
   border: var(--border);
   border-radius: var(--radius);
@@ -14,7 +14,7 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 3rem;
+  width: 2.75rem;
   height: 100%;
   padding: 0;
   border: 0;

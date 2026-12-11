@@ -48,7 +48,7 @@ for (const scheme of ['light', 'dark'] as const) {
   }) => {
     await page.emulateMedia({ colorScheme: scheme });
     const viewer = await openViewer(page);
-    await expect(viewer.getByRole('checkbox', { name: 'Use this cover' })).toBeVisible();
+    await expect(viewer.getByRole('button', { name: 'Current cover' })).toBeVisible();
 
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
