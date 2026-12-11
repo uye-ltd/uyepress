@@ -135,3 +135,18 @@ test('the review page does not scroll sideways on a phone', async ({ page }) => 
 
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test('wraps a word longer than the line in the review text', async ({ page }) => {
+  await openDanielCrommie(page);
+  const editor = page.getByRole('textbox', { name: 'Review text' });
+  const width = () => editor.evaluate((element) => element.getBoundingClientRect().width);
+  const initialWidth = await width();
+  const word = 'w'.repeat(300);
+
+  await editor.fill(word);
+
+  await expect(editor).toHaveText(word);
+  expect(await width()).toBe(initialWidth);
+  const overflow = await editor.evaluate((element) => element.scrollWidth - element.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
