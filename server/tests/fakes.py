@@ -498,7 +498,7 @@ class FakeSpotifyAlbums:
     """Spotify albums answered from memory."""
 
     found: tuple[Track, ...] = (
-        Track("t1", 1, "One", 61.5, playable=True, uri="spotify:track:t1"),
+        Track("t1", 1, "One", 61.5, playable=True, uri="spotify:track:t1", artist="Vessel"),
         Track("t2", 2, "Two", 30.0, playable=False, uri="spotify:track:t2"),
     )
     error: Exception | None = None

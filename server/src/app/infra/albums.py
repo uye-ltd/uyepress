@@ -81,11 +81,16 @@ class _Token(BaseModel):
     expires_in: float
 
 
+class _SpotifyArtist(BaseModel):
+    name: str
+
+
 class _SpotifyTrack(BaseModel):
     id: str
     uri: str
     name: str
     duration_ms: int
+    artists: tuple[_SpotifyArtist, ...] = ()
     is_playable: bool | None = None
     restrictions: object = None
 
@@ -146,6 +151,7 @@ class SpotifyClient:
                 duration_seconds=track.duration_ms / 1000,
                 playable=track.is_playable is not False and not track.restrictions,
                 uri=track.uri,
+                artist=", ".join(artist.name for artist in track.artists) or None,
             )
             for position, track in enumerate(found, start=1)
         )
@@ -203,6 +209,7 @@ class SpotifyClient:
 class _BandcampTrack(BaseModel):
     id: int | str | None = None
     title: str | None = None
+    artist: str | None = None
     duration: float | None = None
     file: object = None
 
@@ -247,6 +254,7 @@ def parse_bandcamp(page: bytes) -> list[tuple[Track, str | None]]:
                 title=track.title or "Untitled",
                 duration_seconds=track.duration or 0.0,
                 playable=track.stream is not None,
+                artist=track.artist or None,
             ),
             track.stream,
         )

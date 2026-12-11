@@ -199,6 +199,18 @@
       "AlbumTrack": {
         "description": "One track of an album.",
         "properties": {
+          "artist": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Artists joined by commas; null when the service names none for the track",
+            "title": "Artist"
+          },
           "duration_seconds": {
             "description": "0 when unknown",
             "title": "Duration Seconds",
@@ -242,7 +254,8 @@
           "title",
           "duration_seconds",
           "playable",
-          "uri"
+          "uri",
+          "artist"
         ],
         "title": "AlbumTrack",
         "type": "object"

@@ -22,6 +22,7 @@ export function makeAlbum(
       duration_seconds: 100 + index,
       playable: title !== 'Two',
       uri: null,
+      artist: null,
     })),
     ...overrides,
   };

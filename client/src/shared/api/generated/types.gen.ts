@@ -111,6 +111,12 @@ export type AlbumSource = 'spotify' | 'bandcamp';
  */
 export type AlbumTrack = {
   /**
+   * Artist
+   *
+   * Artists joined by commas; null when the service names none for the track
+   */
+  artist: string | null;
+  /**
    * Duration Seconds
    *
    * 0 when unknown

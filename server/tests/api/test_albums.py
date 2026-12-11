@@ -74,6 +74,7 @@ def test_lists_spotify_tracks(player: TestClient) -> None:
                 "duration_seconds": 61.5,
                 "playable": True,
                 "uri": "spotify:track:t1",
+                "artist": "Vessel",
             },
             {
                 "id": "t2",
@@ -82,6 +83,7 @@ def test_lists_spotify_tracks(player: TestClient) -> None:
                 "duration_seconds": 30.0,
                 "playable": False,
                 "uri": "spotify:track:t2",
+                "artist": None,
             },
         ],
     }

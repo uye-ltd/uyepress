@@ -377,6 +377,9 @@ class AlbumTrack(Schema):
         description="False when the track has no Bandcamp stream or Spotify restricts it",
     )
     uri: str | None = Field(description="Spotify URI; null on Bandcamp")
+    artist: str | None = Field(
+        description="Artists joined by commas; null when the service names none for the track",
+    )
 
 
 class AlbumTracks(Schema):

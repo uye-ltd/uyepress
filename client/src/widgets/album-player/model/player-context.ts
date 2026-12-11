@@ -10,6 +10,8 @@ export interface AlbumPlayerValue {
   readonly links: AlbumLinks | null;
   /** The service on view, or null without any link. */
   readonly service: AlbumService | null;
+  /** Whether the album is a compilation, whose tracks have different artists. */
+  readonly compilation: boolean;
   /** Shows another service and stops what plays. */
   readonly selectService: (service: AlbumService) => void;
 }

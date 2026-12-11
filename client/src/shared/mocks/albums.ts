@@ -17,6 +17,7 @@ const TRACKS: readonly (readonly [string, number])[] = [
   ['Return Course', 274],
   ['Last Signal', 460],
 ];
+const ARTISTS = ['Time Cow', 'Guest', 'Jonnine', 'Hermeneia & Zaumne'];
 const UNPLAYABLE = 2;
 
 /** Returns the sample album behind any Spotify or Bandcamp album URL. */
@@ -38,6 +39,7 @@ export function findAlbum(url: string): AlbumTracks | undefined {
       duration_seconds: duration,
       playable: index !== UNPLAYABLE,
       uri: uri('track', String(index + 1)),
+      artist: ARTISTS[index % ARTISTS.length] ?? null,
     })),
   };
 }

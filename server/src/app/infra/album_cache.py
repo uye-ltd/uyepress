@@ -18,15 +18,19 @@ def track_to_json(track: Track) -> dict[str, object]:
         "duration_seconds": track.duration_seconds,
         "playable": track.playable,
         "uri": track.uri,
+        "artist": track.artist,
     }
 
 
 def track_from_json(data: object) -> Track | None:
     """Read a stored track; None when a field is missing or has the wrong type."""
-    if not isinstance(data, Mapping):
+    # Entries stored before artists were read have no such key and are fetched again.
+    if not isinstance(data, Mapping) or "artist" not in data:
         return None
+
     track_id, position, title = data.get("id"), data.get("position"), data.get("title")
     duration, playable, uri = data.get("duration_seconds"), data.get("playable"), data.get("uri")
+    artist = data["artist"]
     if (
         not isinstance(track_id, str)
         or not isinstance(position, int)
@@ -36,9 +40,10 @@ def track_from_json(data: object) -> Track | None:
         or isinstance(duration, bool)
         or not isinstance(playable, bool)
         or not (uri is None or isinstance(uri, str))
+        or not (artist is None or isinstance(artist, str))
     ):
         return None
-    return Track(track_id, position, title, float(duration), playable, uri)
+    return Track(track_id, position, title, float(duration), playable, uri, artist)
 
 
 def entry_from_row(row: models.AlbumCache) -> CachedTracks | None:

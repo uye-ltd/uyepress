@@ -1,12 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
-import { reviewQueries, useReviewRepository } from '@/entities/review';
-import { useDraftTech } from '@/features/autosave-review';
 import { useDebouncedValue } from '@/shared/lib/react';
 
 import { findAlbumLinks } from './album-links';
 import type { AlbumLinks } from './album-links';
+import { useCurrentTech } from './use-current-tech';
 
 /** Wait after the last edit of a link, so a half-typed URL is not requested. */
 const LINK_DELAY_MS = 700;
@@ -19,8 +17,7 @@ interface ReviewLinks {
 
 /** Album links of a review as it is being edited; null until the review loads. */
 export function useAlbumLinks(reviewId: string): AlbumLinks | null {
-  const review = useQuery(reviewQueries.detail(useReviewRepository(), reviewId));
-  const tech = useDraftTech(reviewId) ?? review.data?.tech;
+  const tech = useCurrentTech(reviewId);
   const draft: ReviewLinks = {
     reviewId,
     links: tech === undefined ? null : findAlbumLinks(tech),

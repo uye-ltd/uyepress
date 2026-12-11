@@ -10,6 +10,7 @@ export const zAlbumSource = z.enum(['spotify', 'bandcamp']);
  * One track of an album.
  */
 export const zAlbumTrack = z.object({
+  artist: z.string().nullable(),
   duration_seconds: z.number(),
   id: z.string(),
   playable: z.boolean(),

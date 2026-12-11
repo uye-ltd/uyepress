@@ -64,6 +64,18 @@ async def test_bandcamp_lists_tracks() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("artist", "expected"),
+    [("Time Cow", "Time Cow"), ("", None), (None, None)],
+)
+async def test_bandcamp_reads_track_artists(artist: str | None, expected: str | None) -> None:
+    client = bandcamp(lambda _: page({**KEY, "artist": artist, "title": "Time Cow - Key"}))
+
+    (track,) = await client.tracks(URL)
+
+    assert (track.artist, track.title) == (expected, "Time Cow - Key")
+
+
 async def test_bandcamp_resolves_playable_streams_only() -> None:
     client = bandcamp(lambda _: page(KEY, {"id": 12, "file": {"mp3-128": "http://t4.bcbits.com/"}}))
 
@@ -242,6 +254,17 @@ async def test_spotify_reads_playability(item: dict[str, object], playable: bool
     api.item = item
 
     assert [track.playable for track in await spotify(api).tracks(ID)] == [playable]
+
+
+@pytest.mark.parametrize(
+    ("names", "expected"),
+    [(["Vessel"], "Vessel"), (["Vessel", "Rakhi Singh"], "Vessel, Rakhi Singh"), ([], None)],
+)
+async def test_spotify_reads_track_artists(names: list[str], expected: str | None) -> None:
+    api = SpotifyApi(total=1)
+    api.item = {"artists": [{"name": name} for name in names]}
+
+    assert [track.artist for track in await spotify(api).tracks(ID)] == [expected]
 
 
 async def test_spotify_caches_the_token_until_it_expires() -> None:

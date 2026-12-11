@@ -36,7 +36,22 @@ function reviewWith(
   });
 }
 
-/** Stands in for the tech part form. */
+/** Stands in for the artist field of the tech part form. */
+function ArtistButton({ review }: { readonly review: Review }) {
+  const draft = useReviewDraft(review);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        draft.setTech({ ...review.tech, artist: 'VA' });
+      }}
+    >
+      Edit the artist to VA
+    </button>
+  );
+}
+
+/** Stands in for the links of the tech part form. */
 function LinkField({ review }: { readonly review: Review }) {
   const draft = useReviewDraft(review);
   return (
@@ -68,6 +83,7 @@ function renderPlayer(
     <AlbumPlayerProvider reviewId={id}>
       {shown && <AlbumPlayer />}
       {reviews[0] !== undefined && <LinkField review={reviews[0]} />}
+      {reviews[0] !== undefined && <ArtistButton review={reviews[0]} />}
     </AlbumPlayerProvider>
   );
   const view = renderWithProviders(tree('r1'), {
@@ -109,7 +125,47 @@ function makeSignIn(
   return { state, obstacle: vi.fn(obstacle), start };
 }
 
+/** Album of "Artist - One" and so on, as Bandcamp names compilation tracks; the last has no artist. */
+function makeCompilation(): Album {
+  const { tracks, ...album } = makeAlbum('bandcamp');
+  return {
+    ...album,
+    tracks: tracks.map((track) =>
+      track.title === 'Four'
+        ? track
+        : { ...track, title: `Time Cow - ${track.title}`, artist: 'Time Cow' },
+    ),
+  };
+}
+
+function compilationReview(artist: string): Review {
+  const review = reviewWith({ bandcamp: BANDCAMP_URL });
+  return { ...review, tech: { ...review.tech, artist } };
+}
+
 describe('AlbumPlayer', () => {
+  it.each(['VA', ' va '])('names the artist of each track when the artist is "%s"', async (va) => {
+    renderPlayer([compilationReview(va)], { albums: [makeCompilation()] });
+
+    const one = await row('One');
+    expect(within(one).getByText('One')).toBeVisible();
+    expect(within(one).getByText('Time Cow')).toBeVisible();
+    expect(one).toHaveAttribute('title', 'Time Cow – One');
+    expect(await row('Two')).toHaveAttribute('title', 'Time Cow – Two: not available to stream');
+    expect(await row('Four')).toHaveAttribute('title', 'Four');
+  });
+
+  it('keeps the titles of other albums, until the artist is edited to VA', async () => {
+    renderPlayer([compilationReview('Vast')], { albums: [makeCompilation()] });
+
+    expect(within(await row('One')).getByText('Time Cow - One')).toBeVisible();
+    expect(screen.queryByText('Time Cow')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit the artist to VA' }));
+
+    expect(within(await row('One')).getByText('Time Cow')).toBeVisible();
+  });
+
   it('prefers Spotify', async () => {
     const { spotify, tracks } = renderPlayer([reviewWith(both)]);
 

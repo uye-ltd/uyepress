@@ -95,6 +95,9 @@ class Track:
     # Spotify URI; Bandcamp tracks have none.
     uri: str | None = None
 
+    # Names joined by commas; Bandcamp gives them only where they differ from the album artist.
+    artist: str | None = None
+
 
 @final
 @dataclass(frozen=True, slots=True)

@@ -13,7 +13,7 @@ from tests.fakes import START
 URL = "https://c418.bandcamp.com/album/minecraft"
 TRACKS = (
     Track("a", 1, "A", 61.5, playable=True, uri="spotify:track:a"),
-    Track("b", 2, "B", 30.0, playable=True),
+    Track("b", 2, "B", 30.0, playable=True, artist="Vessel"),
 )
 
 
@@ -62,7 +62,8 @@ async def test_entries_survive_a_restart(tmp_path: Path) -> None:
         "{}",
         '[{"id": 1}]',
         '["x"]',
-        '[{"id": "a", "position": "1", "title": "A", "duration_seconds": 1, "playable": true}]',
+        '[{"id": "a", "position": "1", "title": "A", "duration_seconds": 1, "playable": true,'
+        ' "artist": null}]',
     ],
 )
 async def test_an_unreadable_row_is_a_miss(database: Database, stored: str) -> None:
@@ -93,4 +94,9 @@ def test_maps_tracks_to_json_and_back() -> None:
     assert track_from_json({**track_to_json(TRACKS[0]), "duration_seconds": True}) is None
     assert track_from_json({**track_to_json(TRACKS[0]), "position": True}) is None
     assert track_from_json({**track_to_json(TRACKS[0]), "uri": 5}) is None
+    assert track_from_json({**track_to_json(TRACKS[0]), "artist": 5}) is None
+
+    before_artists = track_to_json(TRACKS[0])
+    del before_artists["artist"]
+    assert track_from_json(before_artists) is None
     assert models.AlbumCache.__tablename__ == "album_cache"

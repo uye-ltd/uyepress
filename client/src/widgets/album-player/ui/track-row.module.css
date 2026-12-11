@@ -15,6 +15,10 @@
   cursor: pointer;
 }
 
+.track[data-lines='2'] {
+  height: calc(1.5 * var(--control-height-sm) - var(--border-width));
+}
+
 .track:hover {
   background-color: var(--color-hover);
 }
@@ -39,17 +43,32 @@
   opacity: var(--opacity-dim);
 }
 
-.title {
+.name {
+  display: grid;
+  min-width: 0;
+}
+
+.title,
+.artist {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.artist,
 .detail {
   color: var(--color-text-muted);
+}
+
+.artist {
+  font-size: var(--font-size-xs);
+}
+
+.detail {
   font-variant-numeric: tabular-nums;
 }
 
+.track[aria-current] .artist,
 .track[aria-current] .detail {
   color: inherit;
 }
