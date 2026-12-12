@@ -1,6 +1,7 @@
 pnpm-lock.yaml
 coverage/
 dist/
+dist-meta/
 playwright-report/
 test-results/
 *.d.css.ts

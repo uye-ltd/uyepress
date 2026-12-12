@@ -29,6 +29,7 @@
     "api:export": "uv run --project ../server python -m app.openapi openapi/openapi.json",
     "api:generate": "pnpm api:export && openapi-ts && prettier --write src/shared/api/generated",
     "api:check": "tsx scripts/check-api-client.ts",
+    "config:keys": "tsx scripts/config-keys.ts",
     "gen": "plop --plopfile plopfile.ts",
     "deps:audit": "pnpm audit --prod --audit-level high",
     "check": "pnpm fmt:check && pnpm typecheck && pnpm lint && pnpm lint:css && pnpm lint:arch && pnpm lint:dead && pnpm api:check && pnpm test"
