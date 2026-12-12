@@ -6,7 +6,7 @@ import pytest
 from app.services.body import parse_body
 from app.services.covers import Cover
 from app.services.errors import InvalidInputError
-from app.services.render import Entity, render_post, utf16_length
+from app.services.render import Entity, render_body, render_post, utf16_length
 from app.services.techpart import LINK_SERVICES, ExtraLink, LinkSlot, TechPart
 
 P1: Final[tuple[str, str, str, str, str]] = (
@@ -279,3 +279,21 @@ def test_extra_links_alone_make_the_links_section() -> None:
     )
 
     assert render(None, tech) == ("#x\n\nA", [Entity("text_link", 4, 1, "https://a.test")])
+
+
+def test_site_link_ends_the_links() -> None:
+    tech = TechPart(artist="A", title="B", links=(LinkSlot("apple", "https://a"),))
+
+    post = render_post(None, tech, "caption", COVER, "https://press.uye.rocks/reviews/a-b")
+    alone = render_post(None, BARE, "caption", COVER, "https://press.uye.rocks/reviews/x")
+
+    assert post.text == "A\nB\n\napple // uyepress"
+    assert post.entities[-1] == Entity("text_link", 14, 8, "https://press.uye.rocks/reviews/a-b")
+    assert alone.text == "uyepress"
+
+
+def test_render_body_leaves_out_the_tech_part() -> None:
+    body = parse_body(doc(paragraph(text("Hi", "bold")), paragraph(), paragraph(text("there"))))
+
+    assert render_body(body) == ("Hi\n\nthere", (Entity("bold", 0, 2),))
+    assert render_body(None) == ("", ())

@@ -179,3 +179,22 @@ def test_public_client_id(value: str | None, expected: str | None) -> None:
     client_id = None if value is None else SecretStr(value)
 
     assert SpotifySettings(client_id=client_id).public_client_id == expected
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("http://localhost:8011", None),
+        ("http://127.0.0.1:8011/", None),
+        ("http://press.localhost", None),
+        ("https://press.uye.rocks/", "https://press.uye.rocks"),
+    ],
+)
+def test_site_link_skips_loopback_hosts(url: str, expected: str | None) -> None:
+    assert Settings(public_base_url=url).site_link_base_url == expected
+
+
+def test_cookie_is_secure_in_production_by_default() -> None:
+    assert Settings(environment="production").resolved_cookie_secure
+    assert not Settings(environment="development").resolved_cookie_secure
+    assert Settings(auth={"cookie_secure": True}).resolved_cookie_secure  # type: ignore[arg-type]

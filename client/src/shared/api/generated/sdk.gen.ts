@@ -21,6 +21,15 @@ import type {
   AlbumsTracksData,
   AlbumsTracksErrors,
   AlbumsTracksResponses,
+  AuthLoginData,
+  AuthLoginErrors,
+  AuthLoginResponses,
+  AuthLogoutData,
+  AuthLogoutErrors,
+  AuthLogoutResponses,
+  AuthMeData,
+  AuthMeErrors,
+  AuthMeResponses,
   ChannelsCheckData,
   ChannelsCheckErrors,
   ChannelsCheckResponses,
@@ -52,6 +61,36 @@ import type {
   HealthLiveResponses,
   HealthReadyData,
   HealthReadyResponses,
+  PublicCoverImageData,
+  PublicCoverImageErrors,
+  PublicCoverImageResponses,
+  PublicCoverThumbnailData,
+  PublicCoverThumbnailErrors,
+  PublicCoverThumbnailResponses,
+  PublicDossierData,
+  PublicDossierErrors,
+  PublicDossierResponses,
+  PublicListData,
+  PublicListErrors,
+  PublicListResponses,
+  PublicMetaData,
+  PublicMetaErrors,
+  PublicMetaResponses,
+  PublicReadData,
+  PublicReadErrors,
+  PublicReadResponses,
+  PublicRelatedData,
+  PublicRelatedErrors,
+  PublicRelatedResponses,
+  PublicSpotifyClientData,
+  PublicSpotifyClientErrors,
+  PublicSpotifyClientResponses,
+  PublicStreamData,
+  PublicStreamErrors,
+  PublicStreamResponses,
+  PublicTracksData,
+  PublicTracksErrors,
+  PublicTracksResponses,
   RenderPreviewData,
   RenderPreviewErrors,
   RenderPreviewResponses,
@@ -108,6 +147,10 @@ import {
   zAlbumsStreamResponse,
   zAlbumsTracksQuery,
   zAlbumsTracksResponse,
+  zAuthLoginBody,
+  zAuthLoginResponse,
+  zAuthLogoutResponse,
+  zAuthMeResponse,
   zChannelsCheckPath,
   zChannelsCheckResponse,
   zChannelsCreateBody,
@@ -127,6 +170,23 @@ import {
   zCoversUploadResponse,
   zHealthLiveResponse,
   zHealthReadyResponse,
+  zPublicCoverImagePath,
+  zPublicCoverThumbnailPath,
+  zPublicDossierPath,
+  zPublicDossierResponse,
+  zPublicListQuery,
+  zPublicListResponse,
+  zPublicMetaQuery,
+  zPublicMetaResponse,
+  zPublicReadPath,
+  zPublicReadResponse,
+  zPublicRelatedPath,
+  zPublicRelatedResponse,
+  zPublicSpotifyClientResponse,
+  zPublicStreamPath,
+  zPublicStreamResponse,
+  zPublicTracksPath,
+  zPublicTracksResponse,
   zRenderPreviewBody,
   zRenderPreviewResponse,
   zReviewsCreateBody,
@@ -251,6 +311,76 @@ export const albumsStream = <ThrowOnError extends boolean = false>(
         .parseAsync(data),
     responseValidator: async (data) => await zAlbumsStreamResponse.parseAsync(data),
     url: '/api/v1/albums/tracks/{track_id}/stream',
+    ...options,
+  });
+
+/**
+ * Login
+ *
+ * Sign in with the admin password; sets the httpOnly session cookie.
+ */
+export const authLogin = <ThrowOnError extends boolean = false>(
+  options: Options<AuthLoginData, ThrowOnError>,
+): RequestResult<AuthLoginResponses, AuthLoginErrors, ThrowOnError> =>
+  (options.client ?? client).post<AuthLoginResponses, AuthLoginErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: zAuthLoginBody,
+          path: z.never().optional(),
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zAuthLoginResponse.parseAsync(data),
+    url: '/api/v1/auth/login',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Logout
+ *
+ * Sign out: the session cookie is removed.
+ */
+export const authLogout = <ThrowOnError extends boolean = false>(
+  options?: Options<AuthLogoutData, ThrowOnError>,
+): RequestResult<AuthLogoutResponses, AuthLogoutErrors, ThrowOnError> =>
+  (options?.client ?? client).post<AuthLogoutResponses, AuthLogoutErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: z.never().optional(),
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zAuthLogoutResponse.parseAsync(data),
+    url: '/api/v1/auth/logout',
+    ...options,
+  });
+
+/**
+ * Me
+ *
+ * Report whether the request carries a valid admin session; never 401.
+ */
+export const authMe = <ThrowOnError extends boolean = false>(
+  options?: Options<AuthMeData, ThrowOnError>,
+): RequestResult<AuthMeResponses, AuthMeErrors, ThrowOnError> =>
+  (options?.client ?? client).get<AuthMeResponses, AuthMeErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: z.never().optional(),
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zAuthMeResponse.parseAsync(data),
+    url: '/api/v1/auth/me',
     ...options,
   });
 
@@ -411,6 +541,235 @@ export const coversThumbnail = <ThrowOnError extends boolean = false>(
         })
         .parseAsync(data),
     url: '/api/v1/covers/{cover_id}/thumbnail',
+    ...options,
+  });
+
+/**
+ * Cover-Image
+ *
+ * Return the JPEG of a cover that a published review shows.
+ */
+export const publicCoverImage = <ThrowOnError extends boolean = false>(
+  options: Options<PublicCoverImageData, ThrowOnError>,
+): RequestResult<PublicCoverImageResponses, PublicCoverImageErrors, ThrowOnError> =>
+  (options.client ?? client).get<PublicCoverImageResponses, PublicCoverImageErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: zPublicCoverImagePath,
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    url: '/api/v1/public/covers/{cover_id}/image',
+    ...options,
+  });
+
+/**
+ * Cover-Thumbnail
+ *
+ * Return the thumbnail of a cover that a published review shows.
+ */
+export const publicCoverThumbnail = <ThrowOnError extends boolean = false>(
+  options: Options<PublicCoverThumbnailData, ThrowOnError>,
+): RequestResult<PublicCoverThumbnailResponses, PublicCoverThumbnailErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    PublicCoverThumbnailResponses,
+    PublicCoverThumbnailErrors,
+    ThrowOnError
+  >({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: zPublicCoverThumbnailPath,
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    url: '/api/v1/public/covers/{cover_id}/thumbnail',
+    ...options,
+  });
+
+/**
+ * Meta
+ *
+ * Render title, description, canonical, Open Graph, and Twitter tags for a site path.
+ *
+ * Server-side includes call it with the raw request URI; unknown paths, extra parameters,
+ * and failures give the default tags, never an error.
+ */
+export const publicMeta = <ThrowOnError extends boolean = false>(
+  options?: Options<PublicMetaData, ThrowOnError>,
+): RequestResult<PublicMetaResponses, PublicMetaErrors, ThrowOnError> =>
+  (options?.client ?? client).get<PublicMetaResponses, PublicMetaErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: z.never().optional(),
+          query: zPublicMetaQuery.optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zPublicMetaResponse.parseAsync(data),
+    url: '/api/v1/public/meta',
+    ...options,
+  });
+
+/**
+ * List
+ *
+ * List published reviews with filters, facets for them, and a cursor for the next page.
+ */
+export const publicList = <ThrowOnError extends boolean = false>(
+  options?: Options<PublicListData, ThrowOnError>,
+): RequestResult<PublicListResponses, PublicListErrors, ThrowOnError> =>
+  (options?.client ?? client).get<PublicListResponses, PublicListErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: z.never().optional(),
+          query: zPublicListQuery.optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zPublicListResponse.parseAsync(data),
+    url: '/api/v1/public/reviews',
+    ...options,
+  });
+
+/**
+ * Read
+ *
+ * Return a published review; an old ID link answers 308 to its slug path.
+ */
+export const publicRead = <ThrowOnError extends boolean = false>(
+  options: Options<PublicReadData, ThrowOnError>,
+): RequestResult<PublicReadResponses, PublicReadErrors, ThrowOnError> =>
+  (options.client ?? client).get<PublicReadResponses, PublicReadErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: zPublicReadPath,
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zPublicReadResponse.parseAsync(data),
+    url: '/api/v1/public/reviews/{slug}',
+    ...options,
+  });
+
+/**
+ * Tracks
+ *
+ * List the tracks of the review's album on Spotify or Bandcamp.
+ */
+export const publicTracks = <ThrowOnError extends boolean = false>(
+  options: Options<PublicTracksData, ThrowOnError>,
+): RequestResult<PublicTracksResponses, PublicTracksErrors, ThrowOnError> =>
+  (options.client ?? client).get<PublicTracksResponses, PublicTracksErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: zPublicTracksPath,
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zPublicTracksResponse.parseAsync(data),
+    url: '/api/v1/public/reviews/{slug}/albums/{service}/tracks',
+    ...options,
+  });
+
+/**
+ * Stream
+ *
+ * Return a short-lived audio URL of a Bandcamp track of the review's album.
+ */
+export const publicStream = <ThrowOnError extends boolean = false>(
+  options: Options<PublicStreamData, ThrowOnError>,
+): RequestResult<PublicStreamResponses, PublicStreamErrors, ThrowOnError> =>
+  (options.client ?? client).get<PublicStreamResponses, PublicStreamErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: zPublicStreamPath,
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zPublicStreamResponse.parseAsync(data),
+    url: '/api/v1/public/reviews/{slug}/albums/{service}/tracks/{track_id}/stream',
+    ...options,
+  });
+
+/**
+ * Dossier
+ *
+ * Return the reference data without errors, metrics, discrepancies, and external IDs.
+ */
+export const publicDossier = <ThrowOnError extends boolean = false>(
+  options: Options<PublicDossierData, ThrowOnError>,
+): RequestResult<PublicDossierResponses, PublicDossierErrors, ThrowOnError> =>
+  (options.client ?? client).get<PublicDossierResponses, PublicDossierErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: zPublicDossierPath,
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zPublicDossierResponse.parseAsync(data),
+    url: '/api/v1/public/reviews/{slug}/dossier',
+    ...options,
+  });
+
+/**
+ * Related
+ *
+ * Return published reviews of the same artist, label, or hashtags; no empty groups.
+ */
+export const publicRelated = <ThrowOnError extends boolean = false>(
+  options: Options<PublicRelatedData, ThrowOnError>,
+): RequestResult<PublicRelatedResponses, PublicRelatedErrors, ThrowOnError> =>
+  (options.client ?? client).get<PublicRelatedResponses, PublicRelatedErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: zPublicRelatedPath,
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zPublicRelatedResponse.parseAsync(data),
+    url: '/api/v1/public/reviews/{slug}/related',
+    ...options,
+  });
+
+/**
+ * Spotify-Client
+ *
+ * Return the public client ID for Spotify sign-in with PKCE.
+ */
+export const publicSpotifyClient = <ThrowOnError extends boolean = false>(
+  options?: Options<PublicSpotifyClientData, ThrowOnError>,
+): RequestResult<PublicSpotifyClientResponses, PublicSpotifyClientErrors, ThrowOnError> =>
+  (options?.client ?? client).get<
+    PublicSpotifyClientResponses,
+    PublicSpotifyClientErrors,
+    ThrowOnError
+  >({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: z.never().optional(),
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zPublicSpotifyClientResponse.parseAsync(data),
+    url: '/api/v1/public/spotify-client',
     ...options,
   });
 

@@ -13,6 +13,7 @@ from app.services.lookup import LinkCandidate, LookupResult, StoredDossier, TagC
 from app.services.publications import Channel, Publication
 from app.services.render import Entity
 from app.services.reviews import LookupStatus, Review, ReviewStatus, ReviewSummary
+from app.services.slugs import belongs_to
 from app.services.telegram import ChatAccess
 
 START: Final[datetime] = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
@@ -199,6 +200,9 @@ class MemoryReviews:
 
     async def ids_with_lookup_status(self, status: LookupStatus) -> list[str]:
         return [r.id for r in self.tables.reviews.values() if r.lookup_status == status]
+
+    async def taken_slugs(self, base: str) -> set[str]:
+        return {r.slug for r in self.tables.reviews.values() if belongs_to(r.slug, base)}
 
 
 class MemoryDossiers:

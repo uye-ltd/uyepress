@@ -46,6 +46,9 @@ ENTITY_ORDER: Final[tuple[EntityType, ...]] = (
 PARAGRAPH_SEPARATOR: Final[str] = "\n\n"
 LINK_SEPARATOR: Final[str] = " // "
 
+# Label of the link to the review on the public site, the last of the links.
+SITE_LINK_LABEL: Final[str] = "uyepress"
+
 
 @final
 @dataclass(frozen=True, slots=True)
@@ -162,13 +165,22 @@ def render_block(builder: TextBuilder, block: Paragraph | Blockquote) -> None:
     builder.add_entity("blockquote", start)
 
 
+def append_body(builder: TextBuilder, body: Doc | None) -> None:
+    """Append the non-blank blocks of the body, separated by blank lines."""
+    blocks = [block for block in (body.content if body else ()) if not block.is_blank]
+    for index, block in enumerate(blocks):
+        if index:
+            builder.append(PARAGRAPH_SEPARATOR)
+        render_block(builder, block)
+
+
 def append_separator(builder: TextBuilder) -> None:
     """Separate a section from the text before it, if there is any."""
     if builder.position:
         builder.append(PARAGRAPH_SEPARATOR)
 
 
-def append_tech(builder: TextBuilder, tech: TechPart) -> None:
+def append_tech(builder: TextBuilder, tech: TechPart, site_url: str | None = None) -> None:
     """Append the reference lines, hashtags, and links, skipping empty sections."""
     album = ", ".join(part for part in (tech.title.strip(), str(tech.year or "")) if part)
     label = f"({tech.label.strip()})" if tech.label and tech.label.strip() else ""
@@ -186,6 +198,8 @@ def append_tech(builder: TextBuilder, tech: TechPart) -> None:
         (slot.service, slot.url) for slot in tech.links if slot.enabled and slot.url
     ]
     links += [(link.name, link.url) for link in tech.extra_links if link.enabled and link.url]
+    if site_url:
+        links.append((SITE_LINK_LABEL, site_url))
     if links:
         append_separator(builder)
         for index, (name, url) in enumerate(links):
@@ -248,15 +262,12 @@ def render_post(
     tech: TechPart,
     mode: PostMode,
     cover: Cover | None,
+    site_url: str | None = None,
 ) -> RenderedPost:
-    """Render the body and tech part as Telegram text and entities; problems never raise."""
+    """Render the body, tech part, and site link as Telegram text and entities; never raise."""
     builder = TextBuilder()
-    blocks = [block for block in (body.content if body else ()) if not block.is_blank]
-    for index, block in enumerate(blocks):
-        if index:
-            builder.append(PARAGRAPH_SEPARATOR)
-        render_block(builder, block)
-    append_tech(builder, tech)
+    append_body(builder, body)
+    append_tech(builder, tech, site_url)
     builder.close_all()
 
     text, entities = trim(builder.text, builder.entities)
@@ -269,3 +280,12 @@ def render_post(
         mode=mode,
         problems=check(mode, cover, length),
     )
+
+
+def render_body(body: Doc | None) -> tuple[str, tuple[Entity, ...]]:
+    """Render only the author's text, without the tech part, as text and entities."""
+    builder = TextBuilder()
+    append_body(builder, body)
+    builder.close_all()
+    text, entities = trim(builder.text, builder.entities)
+    return text, tuple(sorted(entities, key=entity_sort_key))

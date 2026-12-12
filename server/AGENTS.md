@@ -50,7 +50,7 @@ If the default uv cache is not writable (for example, in an agent sandbox) and d
 ```
 api       src/app/api/           HTTP routers, wire schemas, error handlers, dependency wiring
 infra     src/app/infra/         database and external clients, readiness checks, adapters for service ports
-tools     src/app/tools/         one-off command-line tools (SQLite to Postgres copy)
+tools     src/app/tools/         one-off command-line tools (SQLite to Postgres copy, password hash)
 services  src/app/services/      use cases, transport-independent types, errors, ports
 core      src/app/core/          logging, middleware, problem details
 config    src/app/config/        Pydantic Settings and environment loading
@@ -86,5 +86,6 @@ config    src/app/config/        Pydantic Settings and environment loading
 | Reviews, reference lookups, tech parts, covers | [Reviews feature guide](docs/agents/features/reviews.md) |
 | Rendering, channels, publishing, scheduler, Telegram | [Publishing feature guide](docs/agents/features/publishing.md) and [Telegram](../docs/agents/telegram.md) |
 | Album track lists, Spotify, Bandcamp | [Album player feature guide](docs/agents/features/albums.md) |
+| Public read API, link previews, slugs, admin sign-in | [Public reader feature guide](docs/agents/features/reader.md) |
 | Working in `docs/` or Markdown docs | [Docs guide](docs/agents/docs.md) |
 | Dependencies, `pyproject.toml`, `uv.lock` | [Dependency guide](docs/agents/pyproject.md) |

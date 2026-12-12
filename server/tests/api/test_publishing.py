@@ -8,6 +8,7 @@ from app.config import Settings
 from app.main import create_app
 from app.services.telegram import TelegramRateLimitError
 from tests.api.test_reviews import assert_problem, create, png, settle
+from tests.conftest import admin_token
 from tests.fakes import FakeLookup, FakeTelegramGateway
 
 BODY: Final[dict[str, object]] = {
@@ -243,6 +244,7 @@ def unconfigured(settings: Settings, lookup: FakeLookup) -> TestClient:
     return TestClient(
         create_app(settings, reference_lookup=lookup),
         base_url="http://localhost",
+        cookies={settings.auth.cookie_name: admin_token()},
     )
 
 

@@ -21,5 +21,6 @@ async def preview(payload: RenderRequest, publishing: Publishing) -> RenderedPos
         payload.tech.to_service(),
         payload.post_mode,
         payload.cover_id,
+        payload.review_id,
     )
     return RenderedPost.of(post)

@@ -21,6 +21,7 @@ from app.services.lookup import (
 )
 from app.services.publications import ChannelRepository, Publication, PublicationRepository
 from app.services.render import PostMode
+from app.services.slugs import belongs_to, slug_base, unique_slug
 from app.services.techpart import (
     TechField,
     TechPart,
@@ -57,6 +58,10 @@ class Review:
     """A review: the author's text, its tech part, cover, and reference lookup state."""
 
     id: str
+
+    # Readable URL name from artist and title; fixed once the review is published.
+    slug: str
+
     artist_query: str
     album_query: str
     status: ReviewStatus
@@ -138,6 +143,10 @@ class ReviewRepository(Protocol):
         """List the IDs of reviews whose lookup is in a state."""
         ...
 
+    async def taken_slugs(self, base: str) -> set[str]:
+        """Return the stored slugs equal to a base or to the base with a numeric suffix."""
+        ...
+
 
 class ReviewUnitOfWork(UnitOfWork, Protocol):
     """One transaction over reviews, dossiers, and covers."""
@@ -208,7 +217,26 @@ def matches(summary: ReviewSummary, query: str) -> bool:
     return all(word in haystack for word in query.casefold().split())
 
 
-@final
+def review_slug_base(review: Review) -> str:
+    """Slug base of a review from its tech artist and title, else from its query."""
+    return slug_base(
+        review.tech.artist.strip() or review.artist_query,
+        review.tech.title.strip() or review.album_query,
+    )
+
+
+async def assign_slug(repository: ReviewRepository, review: Review) -> Review:
+    """Give an unpublished review the slug of its current artist and title, unique among all."""
+    if review.status == "published":
+        return review
+    base = review_slug_base(review)
+    if review.slug and belongs_to(review.slug, base):
+        return review
+    taken = await repository.taken_slugs(base)
+    taken.discard(review.slug)
+    return replace(review, slug=unique_slug(base, taken))
+
+
 @final
 class ReviewService:
     """Use cases of reviews, their reference lookup, and their covers."""
@@ -244,14 +272,16 @@ class ReviewService:
         if not artist or not album:
             raise InvalidInputError("Artist and album must not be blank")
         now = self._clock.now()
+        tech = initial_tech(artist, album, year, label)
         review = Review(
             id=str(uuid.uuid4()),
+            slug="",
             artist_query=artist,
             album_query=album,
             status="draft",
             post_mode="caption",
             body=None,
-            tech=initial_tech(artist, album, year, label),
+            tech=tech,
             tech_auto=None,
             cover_id=None,
             lookup_status="pending",
@@ -262,6 +292,7 @@ class ReviewService:
             label_query=label,
         )
         async with self._unit_of_work() as uow:
+            review = await assign_slug(uow.reviews, review)
             await uow.reviews.add(review)
             await uow.commit()
         self._jobs.submit(review.id)
@@ -301,6 +332,7 @@ class ReviewService:
                     await self._require_own_cover(uow, review_id, changes.cover_id)
                 updates["cover_id"] = changes.cover_id
             review = replace(review, updated_at=self._clock.now(), **updates)  # type: ignore[arg-type]  # keys are Review fields
+            review = await assign_slug(uow.reviews, review)
             await uow.reviews.save(review)
             await uow.commit()
         return review
@@ -373,16 +405,15 @@ class ReviewService:
                 current.label_query,
             )
             await uow.dossiers.put(review_id, dossier)
-            await uow.reviews.save(
-                replace(
-                    current,
-                    tech=merge_tech(current.tech, previous, auto),
-                    tech_auto=auto,
-                    lookup_status="done",
-                    lookup_error=None,
-                    updated_at=self._clock.now(),
-                ),
+            merged = replace(
+                current,
+                tech=merge_tech(current.tech, previous, auto),
+                tech_auto=auto,
+                lookup_status="done",
+                lookup_error=None,
+                updated_at=self._clock.now(),
             )
+            await uow.reviews.save(await assign_slug(uow.reviews, merged))
             await uow.commit()
 
     async def _collect_covers(self, review_id: str, candidates: Sequence[CoverCandidate]) -> None:
@@ -438,6 +469,7 @@ class ReviewService:
                 tech=reset_field(review.tech, review.tech_auto, field),
                 updated_at=self._clock.now(),
             )
+            review = await assign_slug(uow.reviews, review)
             await uow.reviews.save(review)
             await uow.commit()
         return review

@@ -64,7 +64,7 @@ class Sendable:
 class PublishingService:
     """Render posts and publish, schedule, test, and update them in Telegram."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 - one injected port or setting per concern
         self,
         *,
         unit_of_work: Callable[[], ReviewUnitOfWork],
@@ -72,8 +72,10 @@ class PublishingService:
         covers: CoverStore,
         clock: Clock,
         missed_grace: timedelta,
+        site_url: str | None = None,
     ) -> None:
         self._unit_of_work = unit_of_work
+        self._site_url = site_url
         self._gateway = gateway
         self._covers = covers
         self._clock = clock
@@ -89,23 +91,35 @@ class PublishingService:
         tech: TechPart,
         mode: PostMode,
         cover_id: str | None,
+        review_id: str | None = None,
     ) -> RenderedPost:
-        """Render an unsaved body and tech part."""
+        """Render an unsaved body and tech part; with a review, include its site link."""
         document = parse_body(body)
-        cover = None
-        if cover_id is not None:
-            async with self._unit_of_work() as uow:
-                cover = await uow.covers.get(cover_id)
-            if cover is None:
+        cover = review = None
+        async with self._unit_of_work() as uow:
+            if cover_id is not None and (cover := await uow.covers.get(cover_id)) is None:
                 raise CoverNotFoundError(cover_id)
-        return render_post(document, normalize_tech(tech), mode, cover)
+            if review_id is not None:
+                review = await self._require(uow, review_id)
+        site_url = self.review_url(review) if review is not None else None
+        return render_post(document, normalize_tech(tech), mode, cover, site_url)
+
+    def review_url(self, review: Review) -> str | None:
+        """Public page of a review that posts link to; None when no public site is set."""
+        return f"{self._site_url}/reviews/{review.slug}" if self._site_url else None
 
     async def render(self, review_id: str) -> RenderedPost:
         """Render a stored review."""
         async with self._unit_of_work() as uow:
             review = await self._require(uow, review_id)
             cover = await uow.covers.get(review.cover_id) if review.cover_id else None
-        return render_post(parse_body(review.body), review.tech, review.post_mode, cover)
+        return render_post(
+            parse_body(review.body),
+            review.tech,
+            review.post_mode,
+            cover,
+            self.review_url(review),
+        )
 
     async def publish(self, review_id: str, channel_id: str, *, silent: bool) -> Review:
         """Send a review to a channel now; a scheduled or missed one is sent in place."""
@@ -297,7 +311,13 @@ class PublishingService:
         if channel is None:
             raise ChannelNotFoundError(channel_id)
         cover = await uow.covers.get(review.cover_id) if review.cover_id else None
-        post = render_post(parse_body(review.body), review.tech, review.post_mode, cover)
+        post = render_post(
+            parse_body(review.body),
+            review.tech,
+            review.post_mode,
+            cover,
+            self.review_url(review),
+        )
         if post.problems:
             raise PublishBlockedError(post.problems)
         if cover is None:  # pragma: no cover  # render reports a missing cover as a problem

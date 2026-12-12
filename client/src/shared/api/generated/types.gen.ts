@@ -308,6 +308,18 @@ export type Artwork = {
 export type ArtworkKind = 'front' | 'back' | 'artist' | 'other';
 
 /**
+ * AuthState
+ *
+ * Whether the request carries a valid admin session.
+ */
+export type AuthState = {
+  /**
+   * Admin
+   */
+  admin: boolean;
+};
+
+/**
  * Body_covers-upload
  */
 export type BodyCoversUpload = {
@@ -856,6 +868,18 @@ export type LinkSlot = {
  */
 export type LinkTarget = 'track' | 'album' | 'artist' | 'label' | 'other';
 
+/**
+ * LoginRequest
+ *
+ * The admin password.
+ */
+export type LoginRequest = {
+  /**
+   * Password
+   */
+  password: string;
+};
+
 export type LookupStatus = 'pending' | 'running' | 'done' | 'failed';
 
 /**
@@ -980,6 +1004,318 @@ export type Provenance = {
    * Url
    */
   url?: string | null;
+};
+
+/**
+ * PublicAlbum
+ *
+ * An album page the player lists tracks of.
+ */
+export type PublicAlbum = {
+  service: AlbumSource;
+  /**
+   * Url
+   */
+  url: string;
+};
+
+/**
+ * PublicBody
+ *
+ * The author's text without the tech part, as Telegram text and entities.
+ */
+export type PublicBody = {
+  /**
+   * Entities
+   */
+  entities: Array<PostEntity>;
+  /**
+   * Text
+   */
+  text: string;
+};
+
+/**
+ * PublicCover
+ *
+ * The selected cover of a published review.
+ */
+export type PublicCover = {
+  /**
+   * Has Thumbnail
+   */
+  has_thumbnail: boolean;
+  /**
+   * Height
+   */
+  height: number;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Image Url
+   *
+   * URL of the JPEG image.
+   */
+  readonly image_url: string;
+  /**
+   * Thumbnail Url
+   *
+   * URL of the thumbnail, if there is one.
+   */
+  readonly thumbnail_url: string | null;
+  /**
+   * Width
+   */
+  width: number;
+};
+
+/**
+ * PublicDossier
+ *
+ * Reference data of a published review, without errors, metrics, and identity IDs.
+ */
+export type PublicDossier = {
+  /**
+   * Artwork
+   */
+  artwork?: Array<Artwork>;
+  /**
+   * Credits
+   */
+  credits?: Array<Credit>;
+  /**
+   * Generated At
+   */
+  generated_at: string;
+  identity: Identity;
+  /**
+   * Links
+   */
+  links?: Array<Link>;
+  /**
+   * Relations
+   */
+  relations?: Array<Relation>;
+  /**
+   * Review Links
+   */
+  review_links?: Array<ReviewLink>;
+  /**
+   * Tags
+   */
+  tags?: Array<Tag>;
+  /**
+   * Texts
+   */
+  texts?: Array<Text>;
+};
+
+/**
+ * PublicFacets
+ *
+ * Counts for the filters; decades ignore the decade and year filters, years the year.
+ */
+export type PublicFacets = {
+  /**
+   * Decades
+   */
+  decades: Array<YearFacet>;
+  /**
+   * Tags
+   */
+  tags: Array<TagFacet>;
+  /**
+   * Years
+   */
+  years: Array<YearFacet>;
+};
+
+/**
+ * PublicLink
+ *
+ * A link of the post: a streaming service or a source the author added.
+ */
+export type PublicLink = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Url
+   */
+  url: string;
+};
+
+/**
+ * PublicRelated
+ *
+ * Related groups; empty groups are left out.
+ */
+export type PublicRelated = {
+  /**
+   * Groups
+   */
+  groups: Array<RelatedGroup>;
+};
+
+/**
+ * PublicReview
+ *
+ * A published review with its text, links, and playable albums.
+ */
+export type PublicReview = {
+  /**
+   * Albums
+   *
+   * Use with the public album routes
+   */
+  albums: Array<PublicAlbum>;
+  /**
+   * Artist
+   */
+  artist: string;
+  body: PublicBody;
+  /**
+   * Channel Title
+   *
+   * Telegram channel of the post
+   */
+  channel_title: string | null;
+  cover: PublicCover | null;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Label
+   */
+  label: string | null;
+  /**
+   * Links
+   */
+  links: Array<PublicLink>;
+  /**
+   * Path
+   *
+   * Path of the review on the public site.
+   */
+  readonly path: string;
+  /**
+   * Published At
+   */
+  published_at: string;
+  /**
+   * Slug
+   */
+  slug: string;
+  /**
+   * Tags
+   *
+   * Hashtags without `#`
+   */
+  tags: Array<string>;
+  /**
+   * Telegram Url
+   *
+   * t.me link of the post, when the channel allows one
+   */
+  telegram_url: string | null;
+  /**
+   * Title
+   */
+  title: string;
+  /**
+   * Year
+   */
+  year: number | null;
+};
+
+/**
+ * PublicReviewCard
+ *
+ * A published review in the public list.
+ */
+export type PublicReviewCard = {
+  /**
+   * Artist
+   */
+  artist: string;
+  /**
+   * Channel Title
+   *
+   * Telegram channel of the post
+   */
+  channel_title: string | null;
+  cover: PublicCover | null;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Label
+   */
+  label: string | null;
+  /**
+   * Path
+   *
+   * Path of the review on the public site.
+   */
+  readonly path: string;
+  /**
+   * Published At
+   */
+  published_at: string;
+  /**
+   * Slug
+   */
+  slug: string;
+  /**
+   * Tags
+   *
+   * Hashtags without `#`
+   */
+  tags: Array<string>;
+  /**
+   * Telegram Url
+   *
+   * t.me link of the post, when the channel allows one
+   */
+  telegram_url: string | null;
+  /**
+   * Title
+   */
+  title: string;
+  /**
+   * Year
+   */
+  year: number | null;
+};
+
+/**
+ * PublicReviewPage
+ *
+ * A page of published reviews.
+ */
+export type PublicReviewPage = {
+  facets: PublicFacets;
+  /**
+   * Items
+   */
+  items: Array<PublicReviewCard>;
+  /**
+   * Next Cursor
+   *
+   * Pass as `cursor` for the next page
+   */
+  next_cursor: string | null;
+  /**
+   * Total
+   *
+   * Reviews matching the filters, on every page
+   */
+  total: number;
 };
 
 /**
@@ -1136,6 +1472,21 @@ export type RecordIdentity = {
 };
 
 /**
+ * RelatedGroup
+ *
+ * Other published reviews of the same artist, the same label, or with shared hashtags.
+ */
+export type RelatedGroup = {
+  kind: RelatedKind;
+  /**
+   * Reviews
+   */
+  reviews: Array<PublicReviewCard>;
+};
+
+export type RelatedKind = 'artist' | 'label' | 'tags';
+
+/**
  * Relation
  *
  * Connection between the record and another entity.
@@ -1237,6 +1588,12 @@ export type RenderRequest = {
    */
   cover_id?: string | null;
   post_mode: PostMode;
+  /**
+   * Review Id
+   *
+   * Review being edited; its public page link is added as in the sent post
+   */
+  review_id?: string | null;
   tech: TechPart;
 };
 
@@ -1326,6 +1683,12 @@ export type Review = {
    * Channel post of the review: scheduled, published, or missed
    */
   publication: Publication | null;
+  /**
+   * Slug
+   *
+   * Readable URL name of the public page; fixed once the review is published
+   */
+  slug?: string | null;
   status: ReviewStatus;
   tech: TechPart;
   /**
@@ -1559,6 +1922,22 @@ export type Tag = {
    * Relative weight in the source, scaled to 0-1
    */
   weight?: number | null;
+};
+
+/**
+ * TagFacet
+ *
+ * A hashtag with the number of listed reviews that carry it.
+ */
+export type TagFacet = {
+  /**
+   * Count
+   */
+  count: number;
+  /**
+   * Tag
+   */
+  tag: string;
 };
 
 /**
@@ -1875,6 +2254,22 @@ export type VersionKind =
   | 'reissue'
   | 'remaster';
 
+/**
+ * YearFacet
+ *
+ * A decade (such as 1990) or a year with its number of listed reviews.
+ */
+export type YearFacet = {
+  /**
+   * Count
+   */
+  count: number;
+  /**
+   * Value
+   */
+  value: number;
+};
+
 export type AppServicesRenderEntityType =
   | 'bold'
   | 'italic'
@@ -1934,6 +2329,201 @@ export type CoverWritable = {
   width: number;
 };
 
+/**
+ * PublicCover
+ *
+ * The selected cover of a published review.
+ */
+export type PublicCoverWritable = {
+  /**
+   * Has Thumbnail
+   */
+  has_thumbnail: boolean;
+  /**
+   * Height
+   */
+  height: number;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Width
+   */
+  width: number;
+};
+
+/**
+ * PublicRelated
+ *
+ * Related groups; empty groups are left out.
+ */
+export type PublicRelatedWritable = {
+  /**
+   * Groups
+   */
+  groups: Array<RelatedGroupWritable>;
+};
+
+/**
+ * PublicReview
+ *
+ * A published review with its text, links, and playable albums.
+ */
+export type PublicReviewWritable = {
+  /**
+   * Albums
+   *
+   * Use with the public album routes
+   */
+  albums: Array<PublicAlbum>;
+  /**
+   * Artist
+   */
+  artist: string;
+  body: PublicBody;
+  /**
+   * Channel Title
+   *
+   * Telegram channel of the post
+   */
+  channel_title: string | null;
+  cover: PublicCoverWritable | null;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Label
+   */
+  label: string | null;
+  /**
+   * Links
+   */
+  links: Array<PublicLink>;
+  /**
+   * Published At
+   */
+  published_at: string;
+  /**
+   * Slug
+   */
+  slug: string;
+  /**
+   * Tags
+   *
+   * Hashtags without `#`
+   */
+  tags: Array<string>;
+  /**
+   * Telegram Url
+   *
+   * t.me link of the post, when the channel allows one
+   */
+  telegram_url: string | null;
+  /**
+   * Title
+   */
+  title: string;
+  /**
+   * Year
+   */
+  year: number | null;
+};
+
+/**
+ * PublicReviewCard
+ *
+ * A published review in the public list.
+ */
+export type PublicReviewCardWritable = {
+  /**
+   * Artist
+   */
+  artist: string;
+  /**
+   * Channel Title
+   *
+   * Telegram channel of the post
+   */
+  channel_title: string | null;
+  cover: PublicCoverWritable | null;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Label
+   */
+  label: string | null;
+  /**
+   * Published At
+   */
+  published_at: string;
+  /**
+   * Slug
+   */
+  slug: string;
+  /**
+   * Tags
+   *
+   * Hashtags without `#`
+   */
+  tags: Array<string>;
+  /**
+   * Telegram Url
+   *
+   * t.me link of the post, when the channel allows one
+   */
+  telegram_url: string | null;
+  /**
+   * Title
+   */
+  title: string;
+  /**
+   * Year
+   */
+  year: number | null;
+};
+
+/**
+ * PublicReviewPage
+ *
+ * A page of published reviews.
+ */
+export type PublicReviewPageWritable = {
+  facets: PublicFacets;
+  /**
+   * Items
+   */
+  items: Array<PublicReviewCardWritable>;
+  /**
+   * Next Cursor
+   *
+   * Pass as `cursor` for the next page
+   */
+  next_cursor: string | null;
+  /**
+   * Total
+   *
+   * Reviews matching the filters, on every page
+   */
+  total: number;
+};
+
+/**
+ * RelatedGroup
+ *
+ * Other published reviews of the same artist, the same label, or with shared hashtags.
+ */
+export type RelatedGroupWritable = {
+  kind: RelatedKind;
+  /**
+   * Reviews
+   */
+  reviews: Array<PublicReviewCardWritable>;
+};
+
 export type AlbumsSpotifyClientData = {
   body?: never;
   path?: never;
@@ -1942,6 +2532,14 @@ export type AlbumsSpotifyClientData = {
 };
 
 export type AlbumsSpotifyClientErrors = {
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
   /**
    * Unprocessable Content
    */
@@ -1989,6 +2587,14 @@ export type AlbumsTracksData = {
 };
 
 export type AlbumsTracksErrors = {
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
   /**
    * Not Found
    */
@@ -2049,6 +2655,14 @@ export type AlbumsStreamData = {
 
 export type AlbumsStreamErrors = {
   /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
    * Not Found
    */
   404: Problem;
@@ -2081,6 +2695,121 @@ export type AlbumsStreamResponses = {
 
 export type AlbumsStreamResponse = AlbumsStreamResponses[keyof AlbumsStreamResponses];
 
+export type AuthLoginData = {
+  body: LoginRequest;
+  path?: never;
+  query?: never;
+  url: '/api/v1/auth/login';
+};
+
+export type AuthLoginErrors = {
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type AuthLoginError = AuthLoginErrors[keyof AuthLoginErrors];
+
+export type AuthLoginResponses = {
+  /**
+   * Successful Response
+   */
+  200: AuthState;
+};
+
+export type AuthLoginResponse = AuthLoginResponses[keyof AuthLoginResponses];
+
+export type AuthLogoutData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/auth/logout';
+};
+
+export type AuthLogoutErrors = {
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type AuthLogoutError = AuthLogoutErrors[keyof AuthLogoutErrors];
+
+export type AuthLogoutResponses = {
+  /**
+   * Successful Response
+   */
+  200: AuthState;
+};
+
+export type AuthLogoutResponse = AuthLogoutResponses[keyof AuthLogoutResponses];
+
+export type AuthMeData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/auth/me';
+};
+
+export type AuthMeErrors = {
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type AuthMeError = AuthMeErrors[keyof AuthMeErrors];
+
+export type AuthMeResponses = {
+  /**
+   * Successful Response
+   */
+  200: AuthState;
+};
+
+export type AuthMeResponse = AuthMeResponses[keyof AuthMeResponses];
+
 export type ChannelsListData = {
   body?: never;
   path?: never;
@@ -2089,6 +2818,14 @@ export type ChannelsListData = {
 };
 
 export type ChannelsListErrors = {
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
   /**
    * Unprocessable Content
    */
@@ -2124,6 +2861,14 @@ export type ChannelsCreateData = {
 };
 
 export type ChannelsCreateErrors = {
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
   /**
    * Unprocessable Content
    */
@@ -2162,6 +2907,14 @@ export type ChannelsDeleteData = {
 };
 
 export type ChannelsDeleteErrors = {
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
   /**
    * Not Found
    */
@@ -2205,6 +2958,14 @@ export type ChannelsUpdateData = {
 
 export type ChannelsUpdateErrors = {
   /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
    * Not Found
    */
   404: Problem;
@@ -2246,6 +3007,14 @@ export type ChannelsCheckData = {
 };
 
 export type ChannelsCheckErrors = {
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
   /**
    * Not Found
    */
@@ -2297,6 +3066,14 @@ export type CoversImageData = {
 
 export type CoversImageErrors = {
   /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
    * Not Found
    */
   404: Problem;
@@ -2337,6 +3114,14 @@ export type CoversThumbnailData = {
 
 export type CoversThumbnailErrors = {
   /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
    * Not Found
    */
   404: Problem;
@@ -2363,6 +3148,455 @@ export type CoversThumbnailResponses = {
   200: unknown;
 };
 
+export type PublicCoverImageData = {
+  body?: never;
+  path: {
+    /**
+     * Cover Id
+     */
+    cover_id: string;
+  };
+  query?: never;
+  url: '/api/v1/public/covers/{cover_id}/image';
+};
+
+export type PublicCoverImageErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type PublicCoverImageError = PublicCoverImageErrors[keyof PublicCoverImageErrors];
+
+export type PublicCoverImageResponses = {
+  /**
+   * JPEG image
+   */
+  200: unknown;
+};
+
+export type PublicCoverThumbnailData = {
+  body?: never;
+  path: {
+    /**
+     * Cover Id
+     */
+    cover_id: string;
+  };
+  query?: never;
+  url: '/api/v1/public/covers/{cover_id}/thumbnail';
+};
+
+export type PublicCoverThumbnailErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type PublicCoverThumbnailError =
+  PublicCoverThumbnailErrors[keyof PublicCoverThumbnailErrors];
+
+export type PublicCoverThumbnailResponses = {
+  /**
+   * JPEG image
+   */
+  200: unknown;
+};
+
+export type PublicMetaData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Path
+     */
+    path?: string | null;
+  };
+  url: '/api/v1/public/meta';
+};
+
+export type PublicMetaErrors = {
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type PublicMetaError = PublicMetaErrors[keyof PublicMetaErrors];
+
+export type PublicMetaResponses = {
+  /**
+   * Tags for `<head>`
+   */
+  200: string;
+};
+
+export type PublicMetaResponse = PublicMetaResponses[keyof PublicMetaResponses];
+
+export type PublicListData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Q
+     *
+     * Words of artist, title, label
+     */
+    q?: string | null;
+    /**
+     * Tags
+     *
+     * Every hashtag must match
+     */
+    tags?: Array<string> | null;
+    /**
+     * Decade
+     */
+    decade?: number | null;
+    /**
+     * Year
+     */
+    year?: number | null;
+    /**
+     * Sort
+     */
+    sort?: 'newest' | 'year' | 'az';
+    /**
+     * Cursor
+     */
+    cursor?: string | null;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: '/api/v1/public/reviews';
+};
+
+export type PublicListErrors = {
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type PublicListError = PublicListErrors[keyof PublicListErrors];
+
+export type PublicListResponses = {
+  /**
+   * Successful Response
+   */
+  200: PublicReviewPage;
+};
+
+export type PublicListResponse = PublicListResponses[keyof PublicListResponses];
+
+export type PublicReadData = {
+  body?: never;
+  path: {
+    /**
+     * Slug
+     */
+    slug: string;
+  };
+  query?: never;
+  url: '/api/v1/public/reviews/{slug}';
+};
+
+export type PublicReadErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type PublicReadError = PublicReadErrors[keyof PublicReadErrors];
+
+export type PublicReadResponses = {
+  /**
+   * Successful Response
+   */
+  200: PublicReview;
+};
+
+export type PublicReadResponse = PublicReadResponses[keyof PublicReadResponses];
+
+export type PublicTracksData = {
+  body?: never;
+  path: {
+    /**
+     * Slug
+     */
+    slug: string;
+    /**
+     * Service
+     */
+    service: 'spotify' | 'bandcamp';
+  };
+  query?: never;
+  url: '/api/v1/public/reviews/{slug}/albums/{service}/tracks';
+};
+
+export type PublicTracksErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Bad Gateway
+   */
+  502: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type PublicTracksError = PublicTracksErrors[keyof PublicTracksErrors];
+
+export type PublicTracksResponses = {
+  /**
+   * Successful Response
+   */
+  200: AlbumTracks;
+};
+
+export type PublicTracksResponse = PublicTracksResponses[keyof PublicTracksResponses];
+
+export type PublicStreamData = {
+  body?: never;
+  path: {
+    /**
+     * Slug
+     */
+    slug: string;
+    /**
+     * Service
+     */
+    service: 'spotify' | 'bandcamp';
+    /**
+     * Track Id
+     */
+    track_id: string;
+  };
+  query?: never;
+  url: '/api/v1/public/reviews/{slug}/albums/{service}/tracks/{track_id}/stream';
+};
+
+export type PublicStreamErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Bad Gateway
+   */
+  502: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type PublicStreamError = PublicStreamErrors[keyof PublicStreamErrors];
+
+export type PublicStreamResponses = {
+  /**
+   * Successful Response
+   */
+  200: TrackStream;
+};
+
+export type PublicStreamResponse = PublicStreamResponses[keyof PublicStreamResponses];
+
+export type PublicDossierData = {
+  body?: never;
+  path: {
+    /**
+     * Slug
+     */
+    slug: string;
+  };
+  query?: never;
+  url: '/api/v1/public/reviews/{slug}/dossier';
+};
+
+export type PublicDossierErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type PublicDossierError = PublicDossierErrors[keyof PublicDossierErrors];
+
+export type PublicDossierResponses = {
+  /**
+   * Successful Response
+   */
+  200: PublicDossier;
+};
+
+export type PublicDossierResponse = PublicDossierResponses[keyof PublicDossierResponses];
+
+export type PublicRelatedData = {
+  body?: never;
+  path: {
+    /**
+     * Slug
+     */
+    slug: string;
+  };
+  query?: never;
+  url: '/api/v1/public/reviews/{slug}/related';
+};
+
+export type PublicRelatedErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type PublicRelatedError = PublicRelatedErrors[keyof PublicRelatedErrors];
+
+export type PublicRelatedResponses = {
+  /**
+   * Successful Response
+   */
+  200: PublicRelated;
+};
+
+export type PublicRelatedResponse = PublicRelatedResponses[keyof PublicRelatedResponses];
+
+export type PublicSpotifyClientData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/public/spotify-client';
+};
+
+export type PublicSpotifyClientErrors = {
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type PublicSpotifyClientError = PublicSpotifyClientErrors[keyof PublicSpotifyClientErrors];
+
+export type PublicSpotifyClientResponses = {
+  /**
+   * Successful Response
+   */
+  200: SpotifyClient;
+};
+
+export type PublicSpotifyClientResponse =
+  PublicSpotifyClientResponses[keyof PublicSpotifyClientResponses];
+
 export type RenderPreviewData = {
   body: RenderRequest;
   path?: never;
@@ -2371,6 +3605,14 @@ export type RenderPreviewData = {
 };
 
 export type RenderPreviewErrors = {
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
   /**
    * Not Found
    */
@@ -2420,6 +3662,14 @@ export type ReviewsListData = {
 
 export type ReviewsListErrors = {
   /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
    * Unprocessable Content
    */
   422: Problem;
@@ -2454,6 +3704,14 @@ export type ReviewsCreateData = {
 };
 
 export type ReviewsCreateErrors = {
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
   /**
    * Unprocessable Content
    */
@@ -2492,6 +3750,14 @@ export type ReviewsDeleteData = {
 };
 
 export type ReviewsDeleteErrors = {
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
   /**
    * Not Found
    */
@@ -2535,6 +3801,14 @@ export type ReviewsReadData = {
 
 export type ReviewsReadErrors = {
   /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
    * Not Found
    */
   404: Problem;
@@ -2577,6 +3851,14 @@ export type ReviewsUpdateData = {
 
 export type ReviewsUpdateErrors = {
   /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
    * Not Found
    */
   404: Problem;
@@ -2618,6 +3900,14 @@ export type CoversListData = {
 };
 
 export type CoversListErrors = {
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
   /**
    * Not Found
    */
@@ -2663,6 +3953,14 @@ export type CoversUploadData = {
 
 export type CoversUploadErrors = {
   /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
    * Not Found
    */
   404: Problem;
@@ -2705,6 +4003,14 @@ export type ReviewsDossierData = {
 
 export type ReviewsDossierErrors = {
   /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
    * Not Found
    */
   404: Problem;
@@ -2746,6 +4052,14 @@ export type ReviewsLookupData = {
 };
 
 export type ReviewsLookupErrors = {
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
   /**
    * Not Found
    */
@@ -2792,6 +4106,14 @@ export type ReviewsPublishData = {
 };
 
 export type ReviewsPublishErrors = {
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
   /**
    * Not Found
    */
@@ -2847,6 +4169,14 @@ export type ReviewsRenderData = {
 
 export type ReviewsRenderErrors = {
   /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
    * Not Found
    */
   404: Problem;
@@ -2888,6 +4218,14 @@ export type ReviewsUnscheduleData = {
 };
 
 export type ReviewsUnscheduleErrors = {
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
   /**
    * Not Found
    */
@@ -2936,6 +4274,14 @@ export type ReviewsScheduleData = {
 
 export type ReviewsScheduleErrors = {
   /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
    * Not Found
    */
   404: Problem;
@@ -2981,6 +4327,14 @@ export type ReviewsTagSuggestionsData = {
 };
 
 export type ReviewsTagSuggestionsErrors = {
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
   /**
    * Not Found
    */
@@ -3028,6 +4382,14 @@ export type ReviewsResetTechData = {
 
 export type ReviewsResetTechErrors = {
   /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
    * Not Found
    */
   404: Problem;
@@ -3073,6 +4435,14 @@ export type ReviewsTestSendData = {
 };
 
 export type ReviewsTestSendErrors = {
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
   /**
    * Not Found
    */
@@ -3127,6 +4497,14 @@ export type ReviewsUpdatePostData = {
 };
 
 export type ReviewsUpdatePostErrors = {
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
   /**
    * Not Found
    */

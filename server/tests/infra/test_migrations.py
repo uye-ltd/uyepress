@@ -7,7 +7,7 @@ import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from sqlalchemy import DateTime, create_engine, inspect
+from sqlalchemy import DateTime, create_engine, inspect, text
 
 from app.infra.db import (
     MIGRATION_DRIVER,
@@ -108,3 +108,39 @@ def test_custom_types_render_as_their_implementation() -> None:
     assert render_item("type", UTCDateTime(), None) == "sa.DateTime(timezone=True)"
     assert render_item("type", DateTime(), None) is False
     assert render_item("column", UTCDateTime(), None) is False
+
+
+def test_slug_revision_backfills_unique_slugs(create_database: DatabaseFactory) -> None:
+    url = create_database()
+    config = alembic_config(url)
+    command.upgrade(config, "0001")
+    engine = create_engine(with_driver(url, MIGRATION_DRIVER))
+    insert = text(
+        "INSERT INTO reviews (id, artist_query, album_query, status, post_mode, tech, tech_auto,"
+        " lookup_status, created_at, updated_at) VALUES (:id, :artist, 'Herzsprung', 'draft',"
+        " 'caption', CAST(:tech AS jsonb), '{}', 'done', :created, :created)"
+    )
+    with engine.begin() as connection:
+        for index, (artist, tech) in enumerate(
+            [("gb", '{"artist": "GB —"}'), ("GB", "{}"), ("Гр", '{"title": ""}')]
+        ):
+            connection.execute(
+                insert,
+                {
+                    "id": f"r{index}",
+                    "artist": artist,
+                    "tech": tech,
+                    "created": f"2026-01-0{index + 1}",
+                },
+            )
+
+    command.upgrade(config, "head")
+
+    with engine.connect() as connection:
+        slugs = connection.execute(text("SELECT id, slug FROM reviews ORDER BY id")).all()
+    engine.dispose()
+    assert [tuple(row) for row in slugs] == [
+        ("r0", "gb-herzsprung"),
+        ("r1", "gb-herzsprung-2"),
+        ("r2", "gr-herzsprung"),
+    ]

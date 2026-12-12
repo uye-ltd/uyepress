@@ -22,7 +22,7 @@ The tool opens the file read-only, requires the last SQLite revision (`0006`), c
 
 ## API
 
-All routes are under `/api/v1`; errors are RFC 9457 `application/problem+json`.
+All routes are under `/api/v1`; errors are RFC 9457 `application/problem+json`. Every route below needs the admin session cookie (401 without it, 403 for a cross-site write); sign-in and the anonymous public reads follow the table. Responses without their own cache policy send `Cache-Control: no-store`.
 
 | Route | Purpose |
 | --- | --- |
@@ -35,7 +35,7 @@ All routes are under `/api/v1`; errors are RFC 9457 `application/problem+json`.
 | `POST /reviews/{id}/tech/reset` `{field}` | Restore one tech field to its dossier value; 409 before a lookup. |
 | `GET`, `POST /reviews/{id}/covers` | List covers, or upload one (multipart `file`, 201); invalid images answer 422. |
 | `GET /covers/{id}/image`, `/thumbnail` | The normalized JPEG and its 320 px thumbnail, cached as immutable. |
-| `POST /render` `{body, tech, post_mode, cover_id}` | Render an unsaved post: Telegram text, entities, UTF-16 length, limit, and problems. |
+| `POST /render` `{body, tech, post_mode, cover_id, review_id?}` | Render an unsaved post: Telegram text, entities, UTF-16 length, limit, and problems; with `review_id`, the site link is added as in the sent post. |
 | `GET /reviews/{id}/render` | Render the stored review the same way. |
 | `POST /reviews/{id}/publish` `{channel_id, silent}` | Publish now (also from `scheduled` or `missed`); 422 lists blocking problems, 409 if already published. |
 | `POST /reviews/{id}/update-post` | Edit the published message to match the review; 409 if the post mode changed. |
@@ -47,6 +47,21 @@ All routes are under `/api/v1`; errors are RFC 9457 `application/problem+json`.
 | `GET`, `POST /channels`; `PATCH`, `DELETE /channels/{id}` | Manage target channels (`title`, `chat_id`, `is_test`, `position`). |
 | `POST /channels/{id}/check` | Ask Telegram whether the bot can post there: `{ok, title, username, chat_type, problems}`. |
 
+Sign-in and public reads ([public reader guide](docs/agents/features/reader.md)):
+
+| Route | Purpose |
+| --- | --- |
+| `POST /auth/login` `{password}` | Check the admin password and set the `HttpOnly`, `SameSite=Strict` session cookie; 401 for a wrong password or disabled sign-in, 429 with `Retry-After` after repeated failures. |
+| `POST /auth/logout`, `GET /auth/me` | Remove the cookie; report `{admin}` (never 401). |
+| `GET /public/reviews?q=&tags=&decade=&year=&sort=&cursor=&limit=` | Published reviews with tag, decade, and year facets and a cursor. |
+| `GET /public/reviews/{slug}` | A published review with its rendered text, links, and albums; an old ID answers 308 to the slug path. |
+| `GET /public/reviews/{slug}/related`, `/dossier` | Same artist, label, and hashtags; the dossier without errors, metrics, discrepancies, and external IDs. |
+| `GET /public/reviews/{slug}/albums/{service}/tracks`, `.../tracks/{id}/stream`, `GET /public/spotify-client` | The album player for the review's own album. |
+| `GET /public/covers/{id}/image`, `/thumbnail` | Selected covers of published reviews. |
+| `GET /public/meta?path=` | `<head>` tags (title, description, canonical, Open Graph) for nginx SSI; never an error. |
+
+Public reads answer 404 for drafts and send `Cache-Control: public, max-age=60, stale-while-revalidate=300`.
+
 Sending endpoints answer 503 without a bot token, 502 when Telegram rejects a request or is unreachable, 409 when the bot lost access to the chat, and 429 with `Retry-After` under flood control. Problem `type`s of these errors are `urn:uyepress:problem:<name>`.
 
 `uv run poe openapi` writes the schema to `../client/openapi/openapi.json` (`python -m app.openapi <path>`); the client generates its typed API from it.
@@ -54,6 +69,8 @@ Sending endpoints answer 503 without a bot token, 502 when Telegram rejects a re
 ## Configuration
 
 Optional `UYEPRESS_*` environment variables and an untracked `.env` configure the server; `.env.example` lists each one. Nested settings use `__`. `app.config.Settings` holds the defaults, and `create_app()` loads it once per application.
+
+`UYEPRESS_PUBLIC_BASE_URL` (default `http://localhost:8011`, production `https://press.uye.rocks`) is the public site origin: link previews use it for absolute URLs, and every Telegram post ends with a `uyepress` link to `<origin>/reviews/<slug>` unless the host is loopback. `UYEPRESS_SITE_DESCRIPTION` is the default preview description.
 
 After a reference lookup, the cover viewer offers up to `UYEPRESS_COVERS__MAX_CANDIDATES` covers (default 6). Downloads favor different sources. The server uses `UYEPRESS_COVERS__MIN_SIZE` (default 1000 px) when requesting and ranking covers, and preserves the author’s selection.
 
@@ -66,6 +83,15 @@ Only the database DSN is required; every other credential is optional. Set them 
 1. Locally, run `docker compose up -d postgres` in the repository root and copy both DSN lines from `.env.example`; their passwords are local development values.
 2. In production, the infra-postgres tenant `uyepress` provides the passwords of `uyepress_app` and `uyepress_owner`.
 3. Set `UYEPRESS_DATABASE__URL=postgresql+asyncpg://uyepress_app:<password>@<host>:5432/uyepress` (runtime) and `UYEPRESS_DATABASE__MIGRATION_URL=postgresql+psycopg://uyepress_owner:<password>@<host>:5432/uyepress` (migrations at startup). URL-encode special characters in passwords. The driver part may be omitted; the server picks asyncpg and psycopg itself.
+
+### Admin password (`UYEPRESS_AUTH__ADMIN_PASSWORD_HASH`, `UYEPRESS_AUTH__SESSION_SECRET`)
+
+Without a hash the server starts, but admin sign-in is disabled and every admin route answers 401.
+
+1. Run `uv run python -m app.tools.hash_password` in `server/` and type the password twice (no echo); it prints an argon2id hash. In scripts, pipe the password: `printf '%s\n' "$PASSWORD" | uv run python -m app.tools.hash_password`.
+2. Set `UYEPRESS_AUTH__ADMIN_PASSWORD_HASH='<hash>'` in `server/.env`. Keep the single quotes: the hash contains `$`, which Docker Compose and shells would otherwise expand.
+3. Generate the cookie key with `openssl rand -hex 32` and set `UYEPRESS_AUTH__SESSION_SECRET`. Without it, a random key is used per process and sessions end on restart.
+4. Restart the server and sign in. Changing the hash or the secret signs every session out. Cookies are `Secure` in production; set `UYEPRESS_AUTH__COOKIE_SECURE=true` for HTTPS elsewhere.
 
 ### Telegram bot token (`UYEPRESS_TELEGRAM__BOT_TOKEN`)
 

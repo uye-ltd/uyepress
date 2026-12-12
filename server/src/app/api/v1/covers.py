@@ -8,8 +8,8 @@ from app.api.errors import problem_responses
 from app.api.v1.schemas import Cover
 from app.services.reviews import ReviewService
 
-# A cover ID always names the same file.
-IMMUTABLE: Final[dict[str, str]] = {"Cache-Control": "public, max-age=31536000, immutable"}
+# A cover ID always names the same file; admin covers stay out of shared caches.
+IMMUTABLE: Final[dict[str, str]] = {"Cache-Control": "private, max-age=31536000, immutable"}
 JPEG_RESPONSE: Final[dict[int | str, dict[str, Any]]] = {
     200: {"content": {"image/jpeg": {}}, "description": "JPEG image"},
     **problem_responses(404),

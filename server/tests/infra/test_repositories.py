@@ -26,6 +26,7 @@ def unit(database: Database) -> SqlReviewUnitOfWork:
 def make_review(review_id: str, artist: str = "Artist", **changes: object) -> Review:
     review = Review(
         id=review_id,
+        slug=f"slug-{review_id}",
         artist_query=artist,
         album_query="Album",
         status="draft",
@@ -143,7 +144,7 @@ async def test_summaries_and_lookup_status_queries(database: Database) -> None:
 
 async def test_summaries_tolerate_partial_tech_json(database: Database) -> None:
     async with database.sessions() as session:
-        row = models.Review(id="r1", artist_query="Artist", album_query="Album")
+        row = models.Review(id="r1", slug="r1", artist_query="Artist", album_query="Album")
         row.tech = {"year": "1999", "label": 5}
         row.updated_at = START
         row.created_at = START

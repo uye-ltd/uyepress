@@ -3,7 +3,7 @@ from datetime import datetime
 from types import TracebackType
 from typing import TYPE_CHECKING, Final, Self, cast, final
 
-from sqlalchemy import CursorResult, Select, select, update
+from sqlalchemy import CursorResult, Select, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
@@ -14,6 +14,7 @@ from app.services.lookup import StoredDossier, TagSuggestion
 from app.services.publications import Channel, Publication, PublicationKind
 from app.services.render import PostMode
 from app.services.reviews import LookupStatus, Review, ReviewStatus, ReviewSummary
+from app.services.slugs import belongs_to
 from app.services.techpart import LINK_SERVICES, ExtraLink, LinkService, LinkSlot, TechPart
 
 if TYPE_CHECKING:
@@ -90,6 +91,7 @@ def review_from_row(row: models.Review, publication: Publication | None = None) 
     """Map a review row to the service type."""
     return Review(
         id=row.id,
+        slug=row.slug,
         artist_query=row.artist_query,
         album_query=row.album_query,
         year_query=row.year_query,
@@ -110,6 +112,7 @@ def review_from_row(row: models.Review, publication: Publication | None = None) 
 
 def write_review(row: models.Review, review: Review) -> None:
     """Copy service review values onto a row."""
+    row.slug = review.slug
     row.artist_query = review.artist_query
     row.album_query = review.album_query
     row.year_query = review.year_query
@@ -237,6 +240,14 @@ class SqlReviewRepository:
             .order_by(models.Review.created_at)
         )
         return list((await self._session.scalars(statement)).all())
+
+    async def taken_slugs(self, base: str) -> set[str]:
+        """Return the stored slugs equal to a base or to the base with a suffix."""
+        statement = select(models.Review.slug).where(
+            or_(models.Review.slug == base, models.Review.slug.startswith(f"{base}-")),
+        )
+        slugs = (await self._session.scalars(statement)).all()
+        return {slug for slug in slugs if belongs_to(slug, base)}
 
 
 @final

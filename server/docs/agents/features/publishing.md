@@ -18,6 +18,10 @@ Read alongside the layer guides and the [Telegram guide](../../../../docs/agents
 
 `ReviewUnitOfWork` also exposes `channels` and `publications`; `SqlReviewRepository.get` reads the review's current channel publication (with its channel's title and chat ID) into `Review.publication`, which `save` ignores.
 
+## Site link
+
+`PublishingService(site_url=...)` appends the review's public page as the last link of every rendered post (`render_post(..., site_url)`); `POST /render` adds it only when the request names `review_id`. It is off while `UYEPRESS_PUBLIC_BASE_URL` is a loopback host. See the [public reader guide](reader.md#telegram-site-link).
+
 ## Publications
 
 - A review has at most one `kind="channel"` publication that matters, its latest: scheduled (`scheduled_at`, no `published_at`), missed (`error` set), or sent (`message_id`, `published_at`, `cover_id`, later `edited_at`). Test sends add `kind="test"` rows and never change the review.

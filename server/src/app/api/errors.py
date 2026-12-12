@@ -16,6 +16,7 @@ from app.core.problems import (
     render_problem,
 )
 from app.services.albums import AlbumServiceError
+from app.services.auth import LoginThrottledError, UnauthorizedError
 from app.services.errors import (
     ConflictError,
     InvalidInputError,
@@ -74,6 +75,8 @@ ERROR_STATUS: Final[Mapping[type[ServiceError], int]] = {
     AlbumServiceError: 502,
     TelegramError: 502,
     TelegramRateLimitError: 429,
+    UnauthorizedError: 401,
+    LoginThrottledError: 429,
 }
 
 
@@ -93,7 +96,7 @@ async def service_error(request: Request, exc: Exception) -> Response:
     if isinstance(exc, PublishBlockedError):
         errors = [{"code": problem.code, "message": problem.message} for problem in exc.problems]
     headers = None
-    if isinstance(exc, TelegramRateLimitError):
+    if isinstance(exc, TelegramRateLimitError | LoginThrottledError):
         headers = {"Retry-After": str(exc.retry_after)}
     status = status_for_error(exc)
     problem = Problem(

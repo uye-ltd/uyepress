@@ -19,6 +19,7 @@ Run installers and `docker compose` from the repository root.
 
 - FastAPI needs Postgres. `docker compose up -d postgres` starts `postgres:18` on `127.0.0.1:5433` with data in the `uyepress-postgres` volume. On first start `scripts/postgres/init-tenant.sh` provisions the database `uyepress`, the owner role `uyepress_owner` (migrations), and the runtime role `uyepress_app` (row access in tables the owner creates), mirroring the infra-postgres tenant. Passwords are local development values: `uyepress_owner`, `uyepress_app`, and `postgres` for the superuser.
 - `server/.env` needs `UYEPRESS_DATABASE__URL` and `UYEPRESS_DATABASE__MIGRATION_URL`; copy both lines from `server/.env.example`. Startup migrates as the owner.
+- Admin routes need a session. Put a single-quoted `UYEPRESS_AUTH__ADMIN_PASSWORD_HASH` (from `cd server && uv run python -m app.tools.hash_password`) and a `UYEPRESS_AUTH__SESSION_SECRET` (`openssl rand -hex 32`) in `server/.env`, restart FastAPI, and sign in; e2e runs pipe a known password into the same tool. There is no bypass. Without a hash `/live` stays 200 and admin routes answer 401.
 - `psql`: `docker compose exec postgres psql -U uyepress_app -d uyepress`. `docker compose down -v` deletes the database volume too.
 - `uv run poe check` does not use this database: it reads `UYEPRESS_TEST_DATABASE_URL` or starts its own container through Docker.
 - Copy an old SQLite `uyepress.db` once with `uv run python -m app.tools.migrate_sqlite <path>` in `server/` (see the server README).

@@ -8,7 +8,7 @@ latest revision; start the server once or run `uv run poe migrate` first.
 
 import argparse
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Final, final
 from urllib.parse import quote
@@ -31,6 +31,7 @@ from sqlalchemy import (
 from app.config import load_settings
 from app.infra.db import MIGRATION_DRIVER, alembic_config, describe_url, with_driver
 from app.infra.models import Base
+from app.services.slugs import slug_base, unique_slug
 
 # The last SQLite revision. Its tables and columns equal the Postgres baseline (0001); only the
 # storage differs, and the ORM column types convert it while rows are read:
@@ -38,6 +39,9 @@ from app.infra.models import Base
 # - JSON text becomes `jsonb` (a JSON `null` body stays JSON `null`, as the app writes it);
 # - BOOLEAN 0/1 becomes `boolean`.
 SOURCE_REVISION: Final[str] = "0006"
+
+# Columns that Postgres revisions added after the SQLite schema; the copy computes them.
+DERIVED: Final[Mapping[str, frozenset[str]]] = {"reviews": frozenset({"slug"})}
 
 # Postgres sets sequences only through their own functions; no table uses one today, so this
 # keeps future serial or identity columns consistent after an explicit copy.
@@ -100,7 +104,7 @@ class Copier:
 
         for table in self._tables:
             columns = {column["name"] for column in inspect(self._source).get_columns(table.name)}
-            if columns != set(table.columns.keys()):
+            if columns != set(self._source_columns(table)):
                 raise MigrationError(f"Columns of {table.name} differ from the Postgres schema")
 
         filled = [table.name for table in self._tables if self._count(self._target, table)]
@@ -130,7 +134,11 @@ class Copier:
 
     def _insert(self, table: Table) -> list[Update]:
         """Insert the rows of a table with late keys empty; return the updates that set them."""
-        rows = [dict(row) for row in self._source.execute(select(table)).mappings()]
+        columns = [table.c[name] for name in self._source_columns(table)]
+        statement = select(*columns).order_by(*table.primary_key.columns)
+        rows = [dict(row) for row in self._source.execute(statement).mappings()]
+        if table.name == "reviews":
+            fill_slugs(rows)
         late = [key.parent for key in table.foreign_keys if key.use_alter]
         (primary,) = table.primary_key.columns
         updates = [
@@ -146,8 +154,29 @@ class Copier:
         return updates
 
     @staticmethod
+    def _source_columns(table: Table) -> list[str]:
+        derived = DERIVED.get(table.name, frozenset())
+        return [name for name in table.columns.keys() if name not in derived]  # noqa: SIM118 - ColumnCollection is not a dict
+
+    @staticmethod
     def _count(connection: Connection, table: Table) -> int:
         return int(connection.execute(select(func.count()).select_from(table)).scalar_one())
+
+
+def fill_slugs(rows: list[dict[str, object]]) -> None:
+    """Give each review row a unique slug from its tech artist and title, oldest first."""
+    taken: set[str] = set()
+    for row in sorted(rows, key=lambda item: (str(item["created_at"]), str(item["id"]))):
+        tech = row["tech"] if isinstance(row["tech"], dict) else {}
+        artist, title = tech.get("artist"), tech.get("title")
+        base = slug_base(
+            artist.strip()
+            if isinstance(artist, str) and artist.strip()
+            else str(row["artist_query"]),
+            title.strip() if isinstance(title, str) and title.strip() else str(row["album_query"]),
+        )
+        row["slug"] = unique_slug(base, taken)
+        taken.add(str(row["slug"]))
 
 
 def sqlite_url(path: Path) -> str:

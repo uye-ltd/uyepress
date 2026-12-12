@@ -16,6 +16,7 @@ from app.services.albums import (
     TrackNotPlayableError,
 )
 from tests.api.test_reviews import assert_problem
+from tests.conftest import admin_token
 from tests.fakes import (
     FakeBandcampAlbums,
     FakeClock,
@@ -182,7 +183,11 @@ def test_gives_the_client_id_without_the_secret(settings: Settings) -> None:
         telegram_gateway=FakeTelegramGateway(),
     )
 
-    with TestClient(app, base_url="http://localhost") as client:
+    with TestClient(
+        app,
+        base_url="http://localhost",
+        cookies={settings.auth.cookie_name: admin_token()},
+    ) as client:
         response = client.get("/api/v1/albums/spotify-client")
 
     assert response.json() == {"client_id": "public-id"}

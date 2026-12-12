@@ -378,7 +378,7 @@ def test_upload_select_and_serve_covers(client: TestClient) -> None:
     thumbnail = client.get(cover["thumbnail_url"])
     assert image.status_code == 200
     assert image.headers["content-type"] == "image/jpeg"
-    assert image.headers["cache-control"] == "public, max-age=31536000, immutable"
+    assert image.headers["cache-control"] == "private, max-age=31536000, immutable"
     assert Image.open(io.BytesIO(image.content)).size == (600, 400)
     assert Image.open(io.BytesIO(thumbnail.content)).size == (320, 213)
 

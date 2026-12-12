@@ -82,6 +82,10 @@ class Review(Base):
     __tablename__ = "reviews"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+
+    # Readable URL name, unique; see `app.services.slugs`.
+    slug: Mapped[str] = mapped_column(String(100), unique=True)
+
     artist_query: Mapped[str] = mapped_column(String(300))
     album_query: Mapped[str] = mapped_column(String(300))
     status: Mapped[str] = mapped_column(

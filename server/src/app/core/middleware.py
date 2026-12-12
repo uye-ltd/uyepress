@@ -60,6 +60,9 @@ class RequestMiddleware:
                 headers["X-Content-Type-Options"] = "nosniff"
                 headers["X-Frame-Options"] = "DENY"
                 headers["Referrer-Policy"] = "no-referrer"
+
+                # Only responses that choose a cache policy may be stored, such as public reads.
+                headers.setdefault("Cache-Control", "no-store")
             await send(message)
 
         try:

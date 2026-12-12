@@ -1,12 +1,14 @@
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Final, Literal
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field, SecretStr, field_validator
 from pydantic.fields import FieldInfo
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_DATA_DIR: Final[Path] = Path("~/Library/Application Support/Uyepress")
+LOOPBACK_HOSTS: Final[frozenset[str]] = frozenset({"localhost", "127.0.0.1", "::1"})
 
 
 class DatabaseSettings(BaseModel):
@@ -133,6 +135,40 @@ class LookupSettings(BaseModel):
     )
 
 
+class AuthSettings(BaseModel):
+    """Admin sign-in: one password and a signed session cookie."""
+
+    session_secret: SecretStr | None = Field(
+        default=None,
+        description=(
+            "Key that signs session cookies, at least 32 random bytes (hex);"
+            " a random key per process when unset, so sessions end on restart"
+        ),
+    )
+    admin_password_hash: SecretStr | None = Field(
+        default=None,
+        description=(
+            "argon2id hash of the admin password from `python -m app.tools.hash_password`;"
+            " admin sign-in is disabled and every admin route answers 401 when unset"
+        ),
+    )
+    cookie_name: str = Field(
+        default="uyepress_session",
+        pattern=r"^[A-Za-z0-9_-]{1,64}$",
+        description="Name of the session cookie",
+    )
+    session_ttl_days: int = Field(
+        default=30,
+        ge=1,
+        le=365,
+        description="Days a session lasts after sign-in",
+    )
+    cookie_secure: bool | None = Field(
+        default=None,
+        description="Send the cookie over HTTPS only; on in production by default",
+    )
+
+
 class Settings(BaseSettings):
     """Load application settings from the environment."""
 
@@ -176,6 +212,19 @@ class Settings(BaseSettings):
         default_factory=lambda: ["localhost", "127.0.0.1"],
         description="Accepted Host headers; localhost is always allowed for probes",
     )
+    public_base_url: str = Field(
+        default="http://localhost:8011",
+        pattern=r"^https?://[^/?#\s]+$",
+        description=(
+            "Origin of the public site, for absolute links in posts and link previews;"
+            " posts link to it unless its host is loopback"
+        ),
+    )
+    site_description: str = Field(
+        default="Album reviews from the uye Telegram channel",
+        max_length=300,
+        description="Description of the site in link previews and search results",
+    )
     data_dir: Path = Field(
         default=DEFAULT_DATA_DIR,
         validate_default=True,
@@ -206,6 +255,13 @@ class Settings(BaseSettings):
         default_factory=LookupSettings,
         description="Background reference lookups",
     )
+    auth: AuthSettings = Field(default_factory=AuthSettings, description="Admin sign-in")
+
+    @field_validator("public_base_url", mode="before")
+    @classmethod
+    def strip_trailing_slash(cls, value: object) -> object:
+        """Accept the origin with a trailing slash."""
+        return value.rstrip("/") if isinstance(value, str) else value
 
     @field_validator("data_dir")
     @classmethod
@@ -229,6 +285,21 @@ class Settings(BaseSettings):
         if self.log_format is not None:
             return self.log_format
         return "console" if self.environment == "development" else "json"
+
+    @property
+    def resolved_cookie_secure(self) -> bool:
+        """Select the explicit cookie setting or the environment default."""
+        if self.auth.cookie_secure is not None:
+            return self.auth.cookie_secure
+        return self.environment == "production"
+
+    @property
+    def site_link_base_url(self) -> str | None:
+        """Public origin that posts link to; None for a loopback host that Telegram cannot open."""
+        host = urlsplit(self.public_base_url).hostname or ""
+        return (
+            None if host in LOOPBACK_HOSTS or host.endswith(".localhost") else self.public_base_url
+        )
 
     @property
     def resolved_docs_enabled(self) -> bool:

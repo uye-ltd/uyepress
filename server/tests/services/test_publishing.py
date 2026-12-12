@@ -67,6 +67,7 @@ def make_world(gateway: FakeTelegramGateway | None) -> World:
     world.add_cover("c1")
     database.tables.reviews["r1"] = Review(
         id="r1",
+        slug="a-b",
         artist_query="A",
         album_query="B",
         status="draft",
@@ -401,3 +402,28 @@ async def test_claim_lost_to_another_sender_skips(
 async def test_unschedule_of_unknown_review(world: World) -> None:
     with pytest.raises(ReviewNotFoundError):
         await world.service.unschedule("missing")
+
+
+async def test_posts_link_to_the_public_page(world: World) -> None:
+    service = PublishingService(
+        unit_of_work=world.database.unit_of_work,
+        gateway=world.gateway,
+        covers=FakeCoverStore(),
+        clock=world.clock,
+        missed_grace=GRACE,
+        site_url="https://press.uye.rocks",
+    )
+    review = world.database.tables.reviews["r1"]
+
+    rendered = await service.render("r1")
+    preview = await service.preview(review.body, review.tech, "caption", "c1", "r1")
+    plain = await service.preview(review.body, review.tech, "caption", None)
+    await service.publish("r1", "ch", silent=False)
+
+    assert rendered.text.endswith("uyepress")
+    assert rendered.entities[-1].url == "https://press.uye.rocks/reviews/a-b"
+    assert preview == rendered
+    assert not plain.text.endswith("uyepress")
+    assert world.gateway.calls[-1][1]["text"] == rendered.text
+    with pytest.raises(ReviewNotFoundError):
+        await service.preview(review.body, review.tech, "caption", None, "missing")

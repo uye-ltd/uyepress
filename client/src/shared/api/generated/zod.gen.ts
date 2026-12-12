@@ -46,6 +46,15 @@ export const zArtistType = z.enum(['person', 'group', 'orchestra', 'choir', 'cha
 export const zArtworkKind = z.enum(['front', 'back', 'artist', 'other']);
 
 /**
+ * AuthState
+ *
+ * Whether the request carries a valid admin session.
+ */
+export const zAuthState = z.object({
+  admin: z.boolean(),
+});
+
+/**
  * Body_covers-upload
  */
 export const zBodyCoversUpload = z.object({
@@ -249,6 +258,15 @@ export const zLinkSlot = z.object({
  */
 export const zLinkTarget = z.enum(['track', 'album', 'artist', 'label', 'other']);
 
+/**
+ * LoginRequest
+ *
+ * The admin password.
+ */
+export const zLoginRequest = z.object({
+  password: z.string().min(1).max(1024),
+});
+
 export const zLookupStatus = z.enum(['pending', 'running', 'done', 'failed']);
 
 /**
@@ -340,6 +358,60 @@ export const zLink = z.object({
   url: z.string(),
 });
 
+/**
+ * PublicAlbum
+ *
+ * An album page the player lists tracks of.
+ */
+export const zPublicAlbum = z.object({
+  service: zAlbumSource,
+  url: z.string(),
+});
+
+/**
+ * PublicCover
+ *
+ * The selected cover of a published review.
+ */
+export const zPublicCover = z.object({
+  has_thumbnail: z.boolean(),
+  height: z.int(),
+  id: z.string(),
+  image_url: z.string().readonly(),
+  thumbnail_url: z.string().nullable(),
+  width: z.int(),
+});
+
+/**
+ * PublicLink
+ *
+ * A link of the post: a streaming service or a source the author added.
+ */
+export const zPublicLink = z.object({
+  name: z.string(),
+  url: z.string(),
+});
+
+/**
+ * PublicReviewCard
+ *
+ * A published review in the public list.
+ */
+export const zPublicReviewCard = z.object({
+  artist: z.string(),
+  channel_title: z.string().nullable(),
+  cover: zPublicCover.nullable(),
+  id: z.string(),
+  label: z.string().nullable(),
+  path: z.string().readonly(),
+  published_at: z.iso.datetime(),
+  slug: z.string(),
+  tags: z.array(z.string()),
+  telegram_url: z.string().nullable(),
+  title: z.string(),
+  year: z.int().nullable(),
+});
+
 export const zPublicationKind = z.enum(['channel', 'test']);
 
 /**
@@ -381,6 +453,27 @@ export const zRating = z.object({
   scale: z.number().nullish(),
   text: z.string().nullish(),
   value: z.number().nullish(),
+});
+
+export const zRelatedKind = z.enum(['artist', 'label', 'tags']);
+
+/**
+ * RelatedGroup
+ *
+ * Other published reviews of the same artist, the same label, or with shared hashtags.
+ */
+export const zRelatedGroup = z.object({
+  kind: zRelatedKind,
+  reviews: z.array(zPublicReviewCard),
+});
+
+/**
+ * PublicRelated
+ *
+ * Related groups; empty groups are left out.
+ */
+export const zPublicRelated = z.object({
+  groups: z.array(zRelatedGroup),
 });
 
 /**
@@ -655,6 +748,16 @@ export const zSpotifyClient = z.object({
 });
 
 /**
+ * TagFacet
+ *
+ * A hashtag with the number of listed reviews that carry it.
+ */
+export const zTagFacet = z.object({
+  count: z.int(),
+  tag: z.string(),
+});
+
+/**
  * TagKind
  *
  * Vocabulary a tag comes from.
@@ -731,6 +834,7 @@ export const zRenderRequest = z.object({
   body: z.record(z.string(), zJsonValue).nullable(),
   cover_id: z.string().nullish(),
   post_mode: zPostMode,
+  review_id: z.string().nullish(),
   tech: zTechPart,
 });
 
@@ -750,6 +854,7 @@ export const zReview = z.object({
   lookup_status: zLookupStatus,
   post_mode: zPostMode,
   publication: zPublication.nullable(),
+  slug: z.string().nullish(),
   status: zReviewStatus,
   tech: zTechPart,
   tech_auto: zTechPart.nullable(),
@@ -926,6 +1031,39 @@ export const zRecordIdentity = z.object({
 
 export const zIdentity = z.union([zRecordIdentity, zArtistIdentity, zLabelIdentity]);
 
+/**
+ * YearFacet
+ *
+ * A decade (such as 1990) or a year with its number of listed reviews.
+ */
+export const zYearFacet = z.object({
+  count: z.int(),
+  value: z.int(),
+});
+
+/**
+ * PublicFacets
+ *
+ * Counts for the filters; decades ignore the decade and year filters, years the year.
+ */
+export const zPublicFacets = z.object({
+  decades: z.array(zYearFacet),
+  tags: z.array(zTagFacet),
+  years: z.array(zYearFacet),
+});
+
+/**
+ * PublicReviewPage
+ *
+ * A page of published reviews.
+ */
+export const zPublicReviewPage = z.object({
+  facets: zPublicFacets,
+  items: z.array(zPublicReviewCard),
+  next_cursor: z.string().nullable(),
+  total: z.int(),
+});
+
 export const zAppServicesRenderEntityType = z.enum([
   'bold',
   'italic',
@@ -947,6 +1085,39 @@ export const zPostEntity = z.object({
   offset: z.int(),
   type: zAppServicesRenderEntityType,
   url: z.string().nullish(),
+});
+
+/**
+ * PublicBody
+ *
+ * The author's text without the tech part, as Telegram text and entities.
+ */
+export const zPublicBody = z.object({
+  entities: z.array(zPostEntity),
+  text: z.string(),
+});
+
+/**
+ * PublicReview
+ *
+ * A published review with its text, links, and playable albums.
+ */
+export const zPublicReview = z.object({
+  albums: z.array(zPublicAlbum),
+  artist: z.string(),
+  body: zPublicBody,
+  channel_title: z.string().nullable(),
+  cover: zPublicCover.nullable(),
+  id: z.string(),
+  label: z.string().nullable(),
+  links: z.array(zPublicLink),
+  path: z.string().readonly(),
+  published_at: z.iso.datetime(),
+  slug: z.string(),
+  tags: z.array(z.string()),
+  telegram_url: z.string().nullable(),
+  title: z.string(),
+  year: z.int().nullable(),
 });
 
 /**
@@ -1031,6 +1202,23 @@ export const zDossier = z.object({
 });
 
 /**
+ * PublicDossier
+ *
+ * Reference data of a published review, without errors, metrics, and identity IDs.
+ */
+export const zPublicDossier = z.object({
+  artwork: z.array(zArtwork).optional(),
+  credits: z.array(zCredit).optional(),
+  generated_at: z.iso.datetime(),
+  identity: zIdentity,
+  links: z.array(zLink).optional(),
+  relations: z.array(zRelation).optional(),
+  review_links: z.array(zReviewLink).optional(),
+  tags: z.array(zTag).optional(),
+  texts: z.array(zText).optional(),
+});
+
+/**
  * Cover
  *
  * A cover candidate of a review.
@@ -1045,6 +1233,90 @@ export const zCoverWritable = z.object({
   source: z.string().nullable(),
   source_format: z.string().nullable(),
   width: z.int(),
+});
+
+/**
+ * PublicCover
+ *
+ * The selected cover of a published review.
+ */
+export const zPublicCoverWritable = z.object({
+  has_thumbnail: z.boolean(),
+  height: z.int(),
+  id: z.string(),
+  width: z.int(),
+});
+
+/**
+ * PublicReview
+ *
+ * A published review with its text, links, and playable albums.
+ */
+export const zPublicReviewWritable = z.object({
+  albums: z.array(zPublicAlbum),
+  artist: z.string(),
+  body: zPublicBody,
+  channel_title: z.string().nullable(),
+  cover: zPublicCoverWritable.nullable(),
+  id: z.string(),
+  label: z.string().nullable(),
+  links: z.array(zPublicLink),
+  published_at: z.iso.datetime(),
+  slug: z.string(),
+  tags: z.array(z.string()),
+  telegram_url: z.string().nullable(),
+  title: z.string(),
+  year: z.int().nullable(),
+});
+
+/**
+ * PublicReviewCard
+ *
+ * A published review in the public list.
+ */
+export const zPublicReviewCardWritable = z.object({
+  artist: z.string(),
+  channel_title: z.string().nullable(),
+  cover: zPublicCoverWritable.nullable(),
+  id: z.string(),
+  label: z.string().nullable(),
+  published_at: z.iso.datetime(),
+  slug: z.string(),
+  tags: z.array(z.string()),
+  telegram_url: z.string().nullable(),
+  title: z.string(),
+  year: z.int().nullable(),
+});
+
+/**
+ * PublicReviewPage
+ *
+ * A page of published reviews.
+ */
+export const zPublicReviewPageWritable = z.object({
+  facets: zPublicFacets,
+  items: z.array(zPublicReviewCardWritable),
+  next_cursor: z.string().nullable(),
+  total: z.int(),
+});
+
+/**
+ * RelatedGroup
+ *
+ * Other published reviews of the same artist, the same label, or with shared hashtags.
+ */
+export const zRelatedGroupWritable = z.object({
+  kind: zRelatedKind,
+  reviews: z.array(zPublicReviewCardWritable),
+});
+
+/**
+ * PublicRelated
+ *
+ * Related groups; empty groups are left out.
+ */
+export const zPublicRelatedWritable = z.object({
+  groups: z.array(zRelatedGroupWritable),
 });
 
 /**
@@ -1075,6 +1347,23 @@ export const zAlbumsStreamQuery = z.object({
  * Successful Response
  */
 export const zAlbumsStreamResponse = zTrackStream;
+
+export const zAuthLoginBody = zLoginRequest;
+
+/**
+ * Successful Response
+ */
+export const zAuthLoginResponse = zAuthState;
+
+/**
+ * Successful Response
+ */
+export const zAuthLogoutResponse = zAuthState;
+
+/**
+ * Successful Response
+ */
+export const zAuthMeResponse = zAuthState;
 
 /**
  * Response Channels-List
@@ -1126,6 +1415,91 @@ export const zCoversImagePath = z.object({
 export const zCoversThumbnailPath = z.object({
   cover_id: z.string(),
 });
+
+export const zPublicCoverImagePath = z.object({
+  cover_id: z.string(),
+});
+
+export const zPublicCoverThumbnailPath = z.object({
+  cover_id: z.string(),
+});
+
+export const zPublicMetaQuery = z.object({
+  path: z.string().nullish(),
+});
+
+/**
+ * Tags for `<head>`
+ */
+export const zPublicMetaResponse = z.string();
+
+export const zPublicListQuery = z.object({
+  q: z.string().max(200).nullish(),
+  tags: z.array(z.string()).max(20).nullish(),
+  decade: z.int().gte(1000).lte(9990).nullish(),
+  year: z.int().gte(1000).lte(9999).nullish(),
+  sort: z.enum(['newest', 'year', 'az']).optional().default('newest'),
+  cursor: z.string().max(500).nullish(),
+  limit: z.int().gte(1).lte(100).optional().default(24),
+});
+
+/**
+ * Successful Response
+ */
+export const zPublicListResponse = zPublicReviewPage;
+
+export const zPublicReadPath = z.object({
+  slug: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zPublicReadResponse = zPublicReview;
+
+export const zPublicTracksPath = z.object({
+  slug: z.string(),
+  service: z.enum(['spotify', 'bandcamp']),
+});
+
+/**
+ * Successful Response
+ */
+export const zPublicTracksResponse = zAlbumTracks;
+
+export const zPublicStreamPath = z.object({
+  slug: z.string(),
+  service: z.enum(['spotify', 'bandcamp']),
+  track_id: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zPublicStreamResponse = zTrackStream;
+
+export const zPublicDossierPath = z.object({
+  slug: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zPublicDossierResponse = zPublicDossier;
+
+export const zPublicRelatedPath = z.object({
+  slug: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zPublicRelatedResponse = zPublicRelated;
+
+/**
+ * Successful Response
+ */
+export const zPublicSpotifyClientResponse = zSpotifyClient;
 
 export const zRenderPreviewBody = zRenderRequest;
 

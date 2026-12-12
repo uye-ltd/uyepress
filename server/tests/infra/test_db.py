@@ -21,7 +21,9 @@ from tests.conftest import DatabaseFactory
 async def add_review_with_children(database: Database) -> Review:
     async with database.unit_of_work() as uow:
         channel = Channel(title="Main", chat_id="@main")
-        review = Review(artist_query="Daniel Crommie", album_query="Animosity")
+        review = Review(
+            slug="Daniel Crommie-Animosity", artist_query="Daniel Crommie", album_query="Animosity"
+        )
         uow.session.add_all([channel, review])
         await uow.session.flush()
         cover = Cover(review_id=review.id, origin="upload", path="a.jpg", width=1200, height=1200)
@@ -88,7 +90,7 @@ def test_concurrent_startups_migrate_once(create_database: DatabaseFactory) -> N
     assert [process.returncode for process in processes] == [0, 0, 0], errors
     with psycopg.connect(postgres.libpq_url(url)) as connection:
         versions = connection.execute("SELECT version_num FROM alembic_version").fetchall()
-    assert versions == [("0001",)]
+    assert versions == [("0002",)]
 
 
 def test_urls_get_the_driver_and_hide_the_password() -> None:
@@ -123,15 +125,17 @@ async def test_unit_of_work_commits_and_rolls_back(database: Database) -> None:
     uow: UnitOfWork = database.unit_of_work()
     async with uow:
         assert isinstance(uow, SqlUnitOfWork)
-        uow.session.add(Review(artist_query="Kept", album_query="A"))
+        uow.session.add(Review(slug="Kept-A", artist_query="Kept", album_query="A"))
         await uow.commit()
 
     async with database.unit_of_work() as discarded:
-        discarded.session.add(Review(artist_query="Discarded", album_query="B"))
+        discarded.session.add(Review(slug="Discarded-B", artist_query="Discarded", album_query="B"))
         await discarded.session.flush()
 
     async with database.unit_of_work() as rolled_back:
-        rolled_back.session.add(Review(artist_query="Rolled back", album_query="C"))
+        rolled_back.session.add(
+            Review(slug="Rolled back-C", artist_query="Rolled back", album_query="C")
+        )
         await rolled_back.session.flush()
         await rolled_back.rollback()
 

@@ -2,23 +2,34 @@ import logging
 import os
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import ExitStack
+from datetime import timedelta
 from pathlib import Path
 from typing import Final
 
 import pytest
 import structlog
+from argon2 import PasswordHasher
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from app.config import Settings
-from app.config.settings import DatabaseSettings
+from app.config.settings import AuthSettings, DatabaseSettings
+from app.infra.clock import SystemClock
 from app.infra.db import Database, upgrade_database
 from app.main import create_app
+from app.services.auth import AdminAuth, signing_key
 from tests import postgres
 from tests.fakes import FakeLookup, FakeTelegramGateway
 
 SERVER_URL: Final = pytest.StashKey[str]()
+ADMIN_PASSWORD: Final[str] = "correct horse battery"
+SESSION_SECRET: Final[str] = "test-session-secret"
+
+# Cheap argon2id parameters keep sign-in tests fast; verification reads them from the hash.
+ADMIN_HASH: Final[str] = PasswordHasher(time_cost=1, memory_cost=1024, parallelism=1).hash(
+    ADMIN_PASSWORD
+)
 
 type DatabaseFactory = Callable[[], str]
 
@@ -131,7 +142,26 @@ def restore_logging() -> Iterator[None]:
 @pytest.fixture
 def settings(tmp_path: Path, database_settings: DatabaseSettings) -> Settings:
     """Provide settings for an isolated test application."""
-    return Settings(environment="test", data_dir=tmp_path / "data", database=database_settings)
+    return Settings(
+        environment="test",
+        data_dir=tmp_path / "data",
+        database=database_settings,
+        auth=AuthSettings(
+            session_secret=SecretStr(SESSION_SECRET),
+            admin_password_hash=SecretStr(ADMIN_HASH),
+        ),
+    )
+
+
+def admin_token(password_hash: str = ADMIN_HASH, secret: str = SESSION_SECRET) -> str:
+    """Sign an admin session token issued now, as a sign-in would."""
+    auth = AdminAuth(
+        verifier=None,
+        signing_key=signing_key(secret.encode(), password_hash),
+        ttl=timedelta(days=1),
+        clock=SystemClock(),
+    )
+    return auth.issue()
 
 
 @pytest.fixture
@@ -161,7 +191,8 @@ def app(
 
 
 @pytest.fixture
-def client(app: FastAPI) -> Iterator[TestClient]:
-    """Run an application lifespan for HTTP tests."""
+def client(app: FastAPI, settings: Settings) -> Iterator[TestClient]:
+    """Run an application lifespan for HTTP tests, signed in as the admin."""
     with TestClient(app, base_url="http://localhost") as test_client:
+        test_client.cookies.set(settings.auth.cookie_name, admin_token())
         yield test_client

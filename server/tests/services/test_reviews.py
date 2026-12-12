@@ -457,3 +457,33 @@ async def test_update_rejects_an_invalid_body(world: World) -> None:
         await world.service.update(review.id, ReviewChanges(body=body))
 
     assert world.stored(review.id).body is None
+
+
+async def test_slug_follows_artist_and_title_until_publication(world: World) -> None:
+    first = await world.service.create("GB", "Herzsprung")
+    second = await world.service.create("Other", "Record")
+
+    renamed = await world.service.update(
+        second.id,
+        ReviewChanges(tech=replace(second.tech, artist="GB", title="Herzsprung")),
+    )
+    kept = await world.service.update(second.id, ReviewChanges(post_mode="text"))
+    world.database.tables.reviews[first.id] = replace(world.stored(first.id), status="published")
+    published = await world.service.update(
+        first.id,
+        ReviewChanges(tech=replace(first.tech, title="Renamed")),
+    )
+
+    assert first.slug == "gb-herzsprung"
+    assert second.slug == "other-record"
+    assert renamed.slug == kept.slug == "gb-herzsprung-2"
+    assert published.slug == "gb-herzsprung"
+
+
+async def test_lookup_renames_the_slug_of_a_draft(world: World) -> None:
+    review = await world.service.create("daniel crommie", "animosity")
+    world.lookup.result = lookup_result(artist="Daniel Crommie", title="Animosity (Remaster)")
+
+    await world.service.run_lookup(review.id)
+
+    assert world.stored(review.id).slug == "daniel-crommie-animosity-remaster"

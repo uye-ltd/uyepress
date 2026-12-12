@@ -90,6 +90,10 @@ def test_copies_every_table_and_converts_types(source: Path, target: str) -> Non
         ("r2", None, None, {}, datetime(2026, 12, 11, 1, 3, 9, 920143, UTC)),
     ]
     assert fetch(target, "SELECT jsonb_typeof(body) FROM reviews WHERE id = 'r2'") == [("null",)]
+    assert fetch(target, "SELECT id, slug FROM reviews ORDER BY id") == [
+        ("r1", "artist-album"),
+        ("r2", "other-record"),
+    ]
     assert fetch(target, "SELECT is_test FROM channels") == [(True,)]
     assert fetch(target, "SELECT silent, published_at FROM publications") == [
         (False, datetime(2026, 12, 8, 17, 5, 57, 766525, UTC))
@@ -175,3 +179,27 @@ def test_sqlite_url_is_read_only(tmp_path: Path) -> None:
     url = migrate_sqlite.sqlite_url(tmp_path / "a b.db")
 
     assert url.endswith("/a%20b.db?mode=ro&uri=true")
+
+
+def test_fill_slugs_uses_tech_names_and_suffixes() -> None:
+    rows: list[dict[str, object]] = [
+        {
+            "id": "b",
+            "created_at": "2",
+            "tech": {"artist": "GB", "title": "X"},
+            "artist_query": "q",
+            "album_query": "q",
+        },
+        {
+            "id": "a",
+            "created_at": "1",
+            "tech": {"artist": " "},
+            "artist_query": "GB",
+            "album_query": "X",
+        },
+        {"id": "c", "created_at": "3", "tech": None, "artist_query": "Y", "album_query": "Z"},
+    ]
+
+    migrate_sqlite.fill_slugs(rows)
+
+    assert [row["slug"] for row in rows] == ["gb-x-2", "gb-x", "y-z"]
