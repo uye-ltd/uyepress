@@ -9,6 +9,35 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 DEFAULT_DATA_DIR: Final[Path] = Path("~/Library/Application Support/Uyepress")
 
 
+class DatabaseSettings(BaseModel):
+    """Postgres connection for the runtime and for migrations."""
+
+    url: SecretStr | None = Field(
+        default=None,
+        description=(
+            "Runtime DSN of the app role, postgresql+asyncpg://user:password@host:port/db;"
+            " the server does not start without it"
+        ),
+    )
+    migration_url: SecretStr | None = Field(
+        default=None,
+        description=(
+            "DSN of the owner role that runs migrations at startup,"
+            " postgresql+psycopg://...; the runtime DSN when unset"
+        ),
+    )
+    pool_size: int = Field(
+        default=5,
+        ge=1,
+        description="Connections kept open in the runtime pool",
+    )
+    max_overflow: int = Field(
+        default=5,
+        ge=0,
+        description="Extra connections opened above pool_size under load",
+    )
+
+
 class TelegramSettings(BaseModel):
     """Telegram Bot API access for publishing."""
 
@@ -150,7 +179,11 @@ class Settings(BaseSettings):
     data_dir: Path = Field(
         default=DEFAULT_DATA_DIR,
         validate_default=True,
-        description="Directory for the database, covers, and deadwax cache",
+        description="Directory for covers and the deadwax cache",
+    )
+    database: DatabaseSettings = Field(
+        default_factory=DatabaseSettings,
+        description="Postgres database",
     )
     telegram: TelegramSettings = Field(
         default_factory=TelegramSettings,
@@ -179,11 +212,6 @@ class Settings(BaseSettings):
     def expand_data_dir(cls, value: Path) -> Path:
         """Expand `~` in the data directory."""
         return value.expanduser()
-
-    @property
-    def database_path(self) -> Path:
-        """SQLite database file."""
-        return self.data_dir / "uyepress.db"
 
     @property
     def covers_dir(self) -> Path:

@@ -1,10 +1,10 @@
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import create_engine, pool
+from sqlalchemy import create_engine, pool, text
 
 from app.config import load_settings
-from app.infra.db import database_url, render_item
+from app.infra.db import MIGRATION_DRIVER, MIGRATION_LOCK, render_item, with_driver
 from app.infra.models import Base
 
 config = context.config
@@ -12,13 +12,15 @@ target_metadata = Base.metadata
 
 
 def resolve_url() -> str:
-    """Use the URL passed by `upgrade_database`, or the settings' database for the CLI."""
+    """Use the URL passed by `upgrade_database`, or the settings' owner DSN for the CLI."""
     url = config.get_main_option("sqlalchemy.url")
     if url:
         return url
-    path = load_settings().database_path
-    path.parent.mkdir(parents=True, exist_ok=True)
-    return database_url(path, driver="pysqlite")
+    settings = load_settings().database
+    secret = settings.migration_url or settings.url
+    if secret is None:
+        raise RuntimeError("Set UYEPRESS_DATABASE__MIGRATION_URL or UYEPRESS_DATABASE__URL")
+    return with_driver(secret.get_secret_value(), MIGRATION_DRIVER)
 
 
 def run_migrations_offline() -> None:
@@ -27,7 +29,6 @@ def run_migrations_offline() -> None:
         url=resolve_url(),
         target_metadata=target_metadata,
         literal_binds=True,
-        render_as_batch=True,
         render_item=render_item,
     )
     with context.begin_transaction():
@@ -35,16 +36,17 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    """Run migrations on a connection to the SQLite file."""
+    """Run every pending migration in one transaction, holding the migration advisory lock."""
     engine = create_engine(resolve_url(), poolclass=pool.NullPool)
     with engine.connect() as connection:
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
-            render_as_batch=True,
             render_item=render_item,
         )
         with context.begin_transaction():
+            # A second process starting at the same time waits here, then finds head applied.
+            connection.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": MIGRATION_LOCK})
             context.run_migrations()
     engine.dispose()
 

@@ -22,7 +22,9 @@ uv run poe fmt              # ruff format . (rewrites files)
 uv run poe audit            # pip-audit over locked dependencies
 ```
 
-Other tasks: `fmt-check`, `lint`, `lint-imports`, `typecheck`, `test`, `migrate` (`alembic upgrade head` on the `data_dir` database).
+Other tasks: `fmt-check`, `lint`, `lint-imports`, `typecheck`, `test`, `migrate` (`alembic upgrade head` on the configured Postgres database).
+
+Tests need Postgres: set `UYEPRESS_TEST_DATABASE_URL` to a superuser DSN (CI does), or keep Docker running and the suite starts a throwaway `postgres:18` container.
 
 If the default uv cache is not writable (for example, in an agent sandbox) and dependencies are synced, run `UV_CACHE_DIR=<writable tmp dir> uv run --offline poe check`. A failed loopback request from a sandbox does not prove that a local server is down.
 
@@ -48,6 +50,7 @@ If the default uv cache is not writable (for example, in an agent sandbox) and d
 ```
 api       src/app/api/           HTTP routers, wire schemas, error handlers, dependency wiring
 infra     src/app/infra/         database and external clients, readiness checks, adapters for service ports
+tools     src/app/tools/         one-off command-line tools (SQLite to Postgres copy)
 services  src/app/services/      use cases, transport-independent types, errors, ports
 core      src/app/core/          logging, middleware, problem details
 config    src/app/config/        Pydantic Settings and environment loading
@@ -59,10 +62,10 @@ config    src/app/config/        Pydantic Settings and environment loading
 
 - Do not lower coverage thresholds, disable checks, relax import-linter contracts, or add lint and type suppressions solely to pass CI. Explain necessary suppressions at the affected line.
 - Services never import FastAPI, settings, or database drivers. Infrastructure never imports HTTP code.
-- The default application must start and pass `/live` and `/ready` without credentials or an external service. A backend outage affects `/ready`, not `/live` or process startup.
+- The default application must start and pass `/live` and `/ready` without credentials or an external service other than its Postgres database (`UYEPRESS_DATABASE__URL`). Any other backend's outage affects `/ready`, not `/live` or process startup.
 - Keep mutable settings and resource state scoped to the application lifespan or request. Tests must pass in random order without depending on process-wide state.
 - Expected failures raise a `ServiceError` subclass from services; `app/api/errors.py` renders them as RFC 9457 problem details.
-- Tests never use the network.
+- Tests never use the network; only loopback connections to the test Postgres are allowed.
 - Every secret setting is a `SecretStr` and gets step-by-step instructions in a README "Credentials" section in the same change; secrets stay out of logs and reprs.
 - Code, docs, comments, and commit messages are in English.
 - Keep the user's `.env` and secrets untracked.

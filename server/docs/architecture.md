@@ -1,6 +1,6 @@
 # Architecture and layer boundaries
 
-The service exposes `/live`, `/ready`, and the `/api/v1` routes; it does not serve the client. Persistence is a local SQLite file in `data_dir` (`app/infra/db.py`, models in `app/infra/models.py`, Alembic revisions in `app/infra/migrations/`). The `/api/v1` routes manage reviews, their deadwax dossiers, tech parts, and covers ([reviews feature guide](agents/features/reviews.md)), and render, schedule, and publish posts to Telegram channels ([publishing feature guide](agents/features/publishing.md)). `/api/v1/albums` lists album tracks for the player (complete lists are stored in `album_cache`) ([album player guide](agents/features/albums.md)).
+The service exposes `/live`, `/ready`, and the `/api/v1` routes; it does not serve the client. Persistence is Postgres (`app/infra/db.py`, models in `app/infra/models.py`, Alembic revisions in `app/infra/migrations/`). The `/api/v1` routes manage reviews, their deadwax dossiers, tech parts, and covers ([reviews feature guide](agents/features/reviews.md)), and render, schedule, and publish posts to Telegram channels ([publishing feature guide](agents/features/publishing.md)). `/api/v1/albums` lists album tracks for the player (complete lists are stored in `album_cache`) ([album player guide](agents/features/albums.md)).
 
 ## Layers
 
@@ -18,7 +18,7 @@ Business dependencies follow **HTTP → services ← infrastructure**. Services 
 ### Rules
 
 - A module or package whose name starts with `_` is imported only by modules in the same package and its subpackages.
-- Services import no FastAPI, Starlette, Pydantic Settings, SQLAlchemy, aiosqlite, aiogram, deadwax, or other application layers. Infrastructure imports no HTTP code. Configuration and `app/core/` import no business, HTTP, or infrastructure code (`core` and `config` are the lowest layers).
+- Services import no FastAPI, Starlette, Pydantic Settings, SQLAlchemy, asyncpg, psycopg, aiogram, deadwax, or other application layers. Infrastructure imports no HTTP code. Configuration and `app/core/` import no business, HTTP, or infrastructure code (`core` and `config` are the lowest layers).
 - A new third-party dependency belongs to the lowest layer that needs it.
 - Every package with more than one module has an exhaustive `layers` contract: a new module must be added to it.
 - Packages installed only as transitive dependencies are not imported directly.
@@ -77,7 +77,7 @@ task = asyncio.create_task(worker(), context=contextvars.Context())
 
 ## Resource and transaction ownership
 
-- The app lifespan creates long-lived clients, places them in the `AppContainer`, and closes them on shutdown or failed startup. `Database.open()` first applies pending migrations (`upgrade head`) in a worker thread, creating `data_dir` if needed.
+- The app lifespan creates long-lived clients, places them in the `AppContainer`, and closes them on shutdown or failed startup. `Database.open()` first applies pending migrations (`upgrade head`, as the owner role, under a Postgres advisory lock) in a worker thread, then opens an asyncpg pool of at most `pool_size + max_overflow` connections.
 
 ## Storage
 
@@ -90,6 +90,6 @@ task = asyncio.create_task(worker(), context=contextvars.Context())
 | `album_cache` | `url` (canonical album URL, primary key), `tracks` (JSON), `fetched_at` |
 | `publications` | `id`, `review_id` → `reviews` (`CASCADE`), `channel_id` → `channels` (`SET NULL`), `kind` (`channel`, `test`), `mode`, `message_id`, `silent`, `cover_id` (cover sent), `scheduled_at`, `claimed_at` (scheduler send started), `published_at`, `edited_at`, `error`, `created_at` |
 
-IDs are UUID4 strings; timestamps are UTC. Cover file paths are relative to `covers/` in `data_dir`.
+IDs are UUID4 strings; timestamps are `timestamptz`, read back in UTC; JSON columns are `jsonb`. Cover file paths are relative to `covers/` in `data_dir`.
 - A use case decides which operations form one transaction; the concrete unit of work performs the commit or rollback and rolls back any still-active transaction on exit. Do not commit inside each CRUD method.
-- The application must start without credentials or external services; a missing Telegram token makes publishing endpoints answer 503 instead of blocking startup.
+- The application must start without credentials or external services other than its Postgres database; a missing Telegram token makes publishing endpoints answer 503 instead of blocking startup.

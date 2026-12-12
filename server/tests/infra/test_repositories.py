@@ -1,7 +1,5 @@
-from collections.abc import AsyncIterator
 from dataclasses import replace
 from datetime import timedelta
-from pathlib import Path
 
 import pytest
 
@@ -19,14 +17,6 @@ from app.services.publications import Channel, Publication
 from app.services.reviews import Review
 from app.services.techpart import LINK_SERVICES, ExtraLink, LinkSlot, TechPart, initial_tech
 from tests.fakes import START
-
-
-@pytest.fixture
-async def database(tmp_path: Path) -> AsyncIterator[Database]:
-    database = Database(tmp_path / "uyepress.db")
-    await database.open()
-    yield database
-    await database.close()
 
 
 def unit(database: Database) -> SqlReviewUnitOfWork:

@@ -3,7 +3,6 @@ from datetime import UTC, datetime
 from typing import Final, override
 
 from sqlalchemy import (
-    JSON,
     Boolean,
     DateTime,
     Dialect,
@@ -16,6 +15,7 @@ from sqlalchemy import (
     TypeDecorator,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 NAMING_CONVENTION: Final[dict[str, str]] = {
@@ -43,9 +43,9 @@ def utc_now() -> datetime:
 
 
 class UTCDateTime(TypeDecorator[datetime]):
-    """Store aware datetimes as naive UTC and load them back as aware UTC."""
+    """Store aware datetimes as `timestamptz`, reject naive ones, and load them back in UTC."""
 
-    impl = DateTime
+    impl = DateTime(timezone=True)
     cache_ok = True
 
     @override
@@ -54,11 +54,15 @@ class UTCDateTime(TypeDecorator[datetime]):
             return None
         if value.tzinfo is None:
             raise ValueError("Timestamps must be timezone-aware")
-        return value.astimezone(UTC).replace(tzinfo=None)
+        return value.astimezone(UTC)
 
     @override
     def process_result_value(self, value: datetime | None, dialect: Dialect) -> datetime | None:
-        return None if value is None else value.replace(tzinfo=UTC)
+        if value is None:
+            return None
+
+        # SQLite stores naive UTC; only `app.tools.migrate_sqlite` reads it.
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
 def status_enum(name: str, values: tuple[str, ...]) -> Enum:
@@ -88,11 +92,11 @@ class Review(Base):
     post_mode: Mapped[str] = mapped_column(status_enum("post_mode", POST_MODES), default="caption")
 
     # ProseMirror document of the author's text.
-    body: Mapped[dict[str, object] | None] = mapped_column(JSON)
+    body: Mapped[dict[str, object] | None] = mapped_column(JSONB)
 
     # Tech part as edited by the author, and the values last derived from the dossier.
-    tech: Mapped[dict[str, object]] = mapped_column(JSON, default=dict)
-    tech_auto: Mapped[dict[str, object]] = mapped_column(JSON, default=dict)
+    tech: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict)
+    tech_auto: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict)
 
     cover_id: Mapped[str | None] = mapped_column(
         String(36),
@@ -144,15 +148,15 @@ class Dossier(Base):
     )
 
     # deadwax `Dossier.model_dump(mode="json")`.
-    payload: Mapped[dict[str, object]] = mapped_column(JSON)
+    payload: Mapped[dict[str, object]] = mapped_column(JSONB)
 
     deadwax_version: Mapped[str] = mapped_column(String(32))
 
     # Ranked genre hashtags derived from the payload: name, hashtag, kind, weight, source_count.
     tag_suggestions: Mapped[list[dict[str, object]]] = mapped_column(
-        JSON,
+        JSONB,
         default=list,
-        server_default=text("'[]'"),
+        server_default=text("'[]'::jsonb"),
     )
 
     generated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now)
@@ -259,6 +263,6 @@ class AlbumCache(Base):
     url: Mapped[str] = mapped_column(String(2048), primary_key=True)
 
     # List of tracks: id, position, title, duration_seconds, playable, uri.
-    tracks: Mapped[list[dict[str, object]]] = mapped_column(JSON)
+    tracks: Mapped[list[dict[str, object]]] = mapped_column(JSONB)
 
     fetched_at: Mapped[datetime] = mapped_column(UTCDateTime)

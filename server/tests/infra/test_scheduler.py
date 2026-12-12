@@ -1,7 +1,6 @@
 import asyncio
 from collections.abc import Sequence
 from datetime import timedelta
-from pathlib import Path
 
 import pytest
 from structlog.testing import capture_logs
@@ -66,9 +65,7 @@ async def test_start_twice_and_close_idle() -> None:
     await scheduler.aclose()
 
 
-async def test_two_schedulers_on_one_database_send_once(tmp_path: Path) -> None:
-    database = Database(tmp_path / "uyepress.db")
-    await database.open()
+async def test_two_schedulers_on_one_database_send_once(database: Database) -> None:
     gateway, clock = FakeTelegramGateway(), FakeClock()
     services = [
         PublishingService(
@@ -80,19 +77,16 @@ async def test_two_schedulers_on_one_database_send_once(tmp_path: Path) -> None:
         )
         for _ in range(2)
     ]
-    try:
-        async with SqlReviewUnitOfWork(database.sessions) as uow:
-            await uow.reviews.add(make_review("r1", body=BODY))
-            await uow.covers.add(make_cover("c1", "r1", 0))
-            await uow.reviews.save(make_review("r1", body=BODY, cover_id="c1"))
-            await uow.channels.add(make_channel("ch"))
-            await uow.commit()
-        await services[0].schedule("r1", "ch", START + timedelta(minutes=1), silent=False)
-        clock.advance()
+    async with SqlReviewUnitOfWork(database.sessions) as uow:
+        await uow.reviews.add(make_review("r1", body=BODY))
+        await uow.covers.add(make_cover("c1", "r1", 0))
+        await uow.reviews.save(make_review("r1", body=BODY, cover_id="c1"))
+        await uow.channels.add(make_channel("ch"))
+        await uow.commit()
+    await services[0].schedule("r1", "ch", START + timedelta(minutes=1), silent=False)
+    clock.advance()
 
-        results = await asyncio.gather(*(service.run_due() for service in services))
-    finally:
-        await database.close()
+    results = await asyncio.gather(*(service.run_due() for service in services))
 
     assert sorted(len(outcomes) for outcomes in results) == [0, 1]
     assert gateway.names == ["send_photo"]

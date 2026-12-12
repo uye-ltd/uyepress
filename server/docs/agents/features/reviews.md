@@ -10,7 +10,7 @@ Read alongside the layer guides when changing reviews, reference lookups, the te
 | `src/app/services/techpart.py` | `TechPart`, `LinkSlot`, `ExtraLink`, and the pure rules below |
 | `src/app/services/lookup.py` | `LookupResult` with its candidates, `TagSuggestion`, `StoredDossier`, and the `ReferenceLookup` and `DossierRepository` ports |
 | `src/app/services/covers.py` | `Cover`, `StoredImage`, `InvalidImageError`, and the `CoverRepository`, `CoverStore`, and `CoverDownloader` ports |
-| `src/app/infra/repositories.py` | SQLite repositories and `SqlReviewUnitOfWork` |
+| `src/app/infra/repositories.py` | SQLAlchemy repositories and `SqlReviewUnitOfWork` |
 | `src/app/infra/deadwax.py` | `DeadwaxLookup` and the `Dossier` → `LookupResult` mapping |
 | `src/app/infra/jobs.py` | `JobRunner` |
 | `src/app/services/cover_collection.py` | `CoverCollector`: downloads lookup candidates, `pick_candidates`, `best_cover` |

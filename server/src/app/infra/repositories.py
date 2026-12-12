@@ -169,7 +169,7 @@ def suggestion_to_json(suggestion: TagSuggestion) -> dict[str, object]:
 
 @final
 class SqlReviewRepository:
-    """Reviews in SQLite; implements `ReviewRepository`."""
+    """Reviews in Postgres; implements `ReviewRepository`."""
 
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
@@ -241,7 +241,7 @@ class SqlReviewRepository:
 
 @final
 class SqlDossierRepository:
-    """Dossiers in SQLite; implements `DossierRepository`."""
+    """Dossiers in Postgres; implements `DossierRepository`."""
 
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
@@ -273,7 +273,7 @@ class SqlDossierRepository:
 
 @final
 class SqlCoverRepository:
-    """Cover records in SQLite; implements `CoverRepository`."""
+    """Cover records in Postgres; implements `CoverRepository`."""
 
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
@@ -365,7 +365,7 @@ def write_publication(row: models.Publication, publication: Publication) -> None
 
 @final
 class SqlChannelRepository:
-    """Channels in SQLite; implements `ChannelRepository`."""
+    """Channels in Postgres; implements `ChannelRepository`."""
 
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
@@ -418,7 +418,7 @@ class SqlChannelRepository:
 
 @final
 class SqlPublicationRepository:
-    """Publications in SQLite; implements `PublicationRepository`."""
+    """Publications in Postgres; implements `PublicationRepository`."""
 
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
@@ -506,7 +506,7 @@ class SqlPublicationRepository:
 
 @final
 class SqlReviewUnitOfWork:
-    """One SQLite transaction over reviews and their records; implements `ReviewUnitOfWork`."""
+    """One Postgres transaction over reviews and their records; implements `ReviewUnitOfWork`."""
 
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._unit = SqlUnitOfWork(sessions)

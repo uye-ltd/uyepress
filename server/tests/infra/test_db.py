@@ -1,23 +1,21 @@
-from collections.abc import AsyncIterator
+import subprocess
+import sys
 from datetime import UTC, datetime, timedelta, timezone
-from pathlib import Path
 
+import psycopg
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import select, text
 from sqlalchemy.exc import StatementError
 from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.pool import AsyncAdaptedQueuePool
 
-from app.infra.db import Database, SqlUnitOfWork, database_url
+from app.config.settings import DatabaseSettings
+from app.infra.db import Database, SqlUnitOfWork, describe_url, with_driver
 from app.infra.models import Channel, Cover, Dossier, Publication, Review
 from app.services.unit_of_work import UnitOfWork
-
-
-@pytest.fixture
-async def database(tmp_path: Path) -> AsyncIterator[Database]:
-    database = Database(tmp_path / "data" / "uyepress.db")
-    await database.open()
-    yield database
-    await database.close()
+from tests import postgres
+from tests.conftest import DatabaseFactory
 
 
 async def add_review_with_children(database: Database) -> Review:
@@ -47,20 +45,63 @@ async def count(database: Database, table: str) -> int:
         return int((await connection.execute(text(f"SELECT count(*) FROM {table}"))).scalar_one())  # noqa: S608
 
 
-async def test_open_creates_directory_and_applies_pragmas(database: Database) -> None:
-    assert database.path.is_file()
+async def test_open_uses_asyncpg_with_a_bounded_pool(database: Database) -> None:
+    engine = database.engine
+    pool = engine.pool
 
-    async with database.engine.connect() as connection:
-        journal = (await connection.exec_driver_sql("PRAGMA journal_mode")).scalar_one()
-        foreign_keys = (await connection.exec_driver_sql("PRAGMA foreign_keys")).scalar_one()
-        busy = (await connection.exec_driver_sql("PRAGMA busy_timeout")).scalar_one()
-
-    assert (journal, foreign_keys, busy) == ("wal", 1, 5000)
+    assert engine.dialect.driver == "asyncpg"
+    assert isinstance(pool, AsyncAdaptedQueuePool)
+    assert pool.size() + pool._max_overflow <= 10
     assert await database.check() is True
 
 
-async def test_closed_database_is_not_ready(tmp_path: Path) -> None:
-    database = Database(tmp_path / "uyepress.db")
+async def test_open_requires_a_url() -> None:
+    with pytest.raises(RuntimeError, match="UYEPRESS_DATABASE__URL"):
+        await Database(DatabaseSettings()).open()
+
+
+async def test_migrations_run_with_the_migration_url(database_url: str) -> None:
+    broken = with_driver(database_url, "postgresql+asyncpg").replace("/uyepress_", "/missing_")
+    database = Database(
+        DatabaseSettings(url=SecretStr(broken), migration_url=SecretStr(database_url))
+    )
+
+    await database.open()
+    try:
+        assert await database.check() is False
+    finally:
+        await database.close()
+
+
+def test_concurrent_startups_migrate_once(create_database: DatabaseFactory) -> None:
+    url = create_database()
+    command = [
+        sys.executable,
+        "-c",
+        "import sys; from app.infra.db import upgrade_database as u; u(sys.argv[1])",
+        url,
+    ]
+
+    processes = [subprocess.Popen(command, stderr=subprocess.PIPE, text=True) for _ in range(3)]  # noqa: S603
+    errors = [process.communicate(timeout=20)[1] for process in processes]
+
+    assert [process.returncode for process in processes] == [0, 0, 0], errors
+    with psycopg.connect(postgres.libpq_url(url)) as connection:
+        versions = connection.execute("SELECT version_num FROM alembic_version").fetchall()
+    assert versions == [("0001",)]
+
+
+def test_urls_get_the_driver_and_hide_the_password() -> None:
+    url = "postgresql://app:p%40ss@db:5432/uyepress"
+
+    assert (
+        with_driver(url, "postgresql+asyncpg") == "postgresql+asyncpg://app:p%40ss@db:5432/uyepress"
+    )
+    assert describe_url(url) == "postgresql://app:***@db:5432/uyepress"
+
+
+async def test_closed_database_is_not_ready(database_settings: DatabaseSettings) -> None:
+    database = Database(database_settings)
 
     assert await database.check() is False
     with pytest.raises(RuntimeError, match="not open"):
@@ -71,9 +112,9 @@ async def test_closed_database_is_not_ready(tmp_path: Path) -> None:
     await database.close()
 
 
-async def test_check_reports_driver_failures(database: Database, tmp_path: Path) -> None:
+async def test_check_reports_driver_failures(database: Database) -> None:
     await database.engine.dispose()
-    database._engine = create_async_engine(database_url(tmp_path / "missing" / "x.db"))
+    database._engine = create_async_engine("postgresql+asyncpg://nobody:x@127.0.0.1:1/missing")
 
     assert await database.check() is False
 

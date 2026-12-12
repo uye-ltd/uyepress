@@ -5,7 +5,7 @@ A local, single-user editor of music reviews for Telegram. Enter an artist and a
 ## Layout
 
 ```
-server/   FastAPI app (package `app`, distribution `uyepress`): SQLite, deadwax lookup, Telegram publishing, scheduler
+server/   FastAPI app (package `app`, distribution `uyepress`): Postgres, deadwax lookup, Telegram publishing, scheduler
 client/   React + Vite editor (Feature-Sliced Design), served by nginx in its own image
 scripts/  LaunchAgent installers
 compose.yaml  nginx client and API server containers

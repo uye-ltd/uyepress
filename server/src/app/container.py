@@ -49,7 +49,7 @@ async def open_container(
 ) -> AsyncIterator[AppContainer]:
     """Open the database, deadwax, job runner, bot, and scheduler; close them in reverse order."""
     async with AsyncExitStack() as stack:
-        database = Database(settings.database_path)
+        database = Database(settings.database)
         stack.push_async_callback(database.close)
         await database.open()
 

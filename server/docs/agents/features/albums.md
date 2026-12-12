@@ -1,6 +1,6 @@
 # Album player
 
-Read alongside the layer guides when changing album track lists or Bandcamp streams. The server never proxies audio: it lists tracks, resolves Bandcamp streams, and publishes the Spotify client ID. Complete track lists are stored in SQLite; stream URLs are only remembered in memory.
+Read alongside the layer guides when changing album track lists or Bandcamp streams. The server never proxies audio: it lists tracks, resolves Bandcamp streams, and publishes the Spotify client ID. Complete track lists are stored in Postgres; stream URLs are only remembered in memory.
 
 ## Modules
 

@@ -1,9 +1,7 @@
-from collections.abc import AsyncIterator
-from pathlib import Path
-
 import pytest
 from sqlalchemy import text
 
+from app.config.settings import DatabaseSettings
 from app.infra import models
 from app.infra.album_cache import SqlAlbumCache, track_from_json, track_to_json
 from app.infra.db import Database
@@ -15,14 +13,6 @@ TRACKS = (
     Track("a", 1, "A", 61.5, playable=True, uri="spotify:track:a"),
     Track("b", 2, "B", 30.0, playable=True, artist="Vessel"),
 )
-
-
-@pytest.fixture
-async def database(tmp_path: Path) -> AsyncIterator[Database]:
-    database = Database(tmp_path / "uyepress.db")
-    await database.open()
-    yield database
-    await database.close()
 
 
 async def test_stores_replaces_and_deletes_entries(database: Database) -> None:
@@ -40,14 +30,13 @@ async def test_stores_replaces_and_deletes_entries(database: Database) -> None:
     assert await cache.get(URL) is None
 
 
-async def test_entries_survive_a_restart(tmp_path: Path) -> None:
-    path = tmp_path / "uyepress.db"
-    first = Database(path)
+async def test_entries_survive_a_restart(database_settings: DatabaseSettings) -> None:
+    first = Database(database_settings)
     await first.open()
     await SqlAlbumCache(first.sessions).put(URL, CachedTracks(TRACKS, START))
     await first.close()
 
-    second = Database(path)
+    second = Database(database_settings)
     await second.open()
     try:
         assert await SqlAlbumCache(second.sessions).get(URL) == CachedTracks(TRACKS, START)
@@ -58,7 +47,6 @@ async def test_entries_survive_a_restart(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     "stored",
     [
-        "not json",
         "{}",
         '[{"id": 1}]',
         '["x"]',
@@ -69,19 +57,11 @@ async def test_entries_survive_a_restart(tmp_path: Path) -> None:
 async def test_an_unreadable_row_is_a_miss(database: Database, stored: str) -> None:
     async with database.sessions() as session:
         await session.execute(
-            text("INSERT INTO album_cache (url, tracks, fetched_at) VALUES (:u, :t, :f)"),
-            {"u": URL, "t": stored, "f": "2026-01-01 00:00:00.000000"},
-        )
-        await session.commit()
-
-    assert await SqlAlbumCache(database.sessions).get(URL) is None
-
-
-async def test_an_unreadable_timestamp_is_a_miss(database: Database) -> None:
-    async with database.sessions() as session:
-        await session.execute(
-            text("INSERT INTO album_cache (url, tracks, fetched_at) VALUES (:u, '[]', 'soon')"),
-            {"u": URL},
+            text(
+                "INSERT INTO album_cache (url, tracks, fetched_at)"
+                " VALUES (:u, CAST(:t AS jsonb), now())"
+            ),
+            {"u": URL, "t": stored},
         )
         await session.commit()
 

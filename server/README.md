@@ -6,7 +6,19 @@ Install development dependencies with `uv sync --all-groups`. Run `uv run poe se
 
 ## Data
 
-Data lives in `UYEPRESS_DATA_DIR` (default `~/Library/Application Support/Uyepress/`): the SQLite database `uyepress.db`, `covers/`, and the deadwax cache `deadwax-cache.sqlite`. Startup creates the directory and applies pending Alembic migrations; `uv run poe migrate` applies them without starting the server.
+Rows live in Postgres (`UYEPRESS_DATABASE__URL`, required). For local development, `docker compose up -d postgres` in the repository root starts Postgres 18 on `127.0.0.1:5433` with the `uyepress` database, the `uyepress_owner` role (migrations), and the `uyepress_app` role (row access only), as in production; `.env.example` holds the matching DSNs. Startup applies pending Alembic migrations as the owner (`UYEPRESS_DATABASE__MIGRATION_URL`, else the runtime DSN) under an advisory lock, so concurrent starts migrate once; `uv run poe migrate` applies them without starting the server.
+
+Files live in `UYEPRESS_DATA_DIR` (default `~/Library/Application Support/Uyepress/`): `covers/` and the deadwax cache `deadwax-cache.sqlite`.
+
+### Moving a SQLite database to Postgres
+
+Earlier releases kept rows in `uyepress.db` in the data directory. Copy them once into an empty Postgres database at the latest revision (start the server once or run `uv run poe migrate` first):
+
+```bash
+uv run python -m app.tools.migrate_sqlite "$HOME/Library/Application Support/Uyepress/uyepress.db"
+```
+
+The tool opens the file read-only, requires the last SQLite revision (`0006`), copies every table in foreign-key order in one transaction, resets sequences, and prints per-table counts. It writes to `--target DSN` or the settings' owner DSN, and refuses tables that already hold rows unless `--force` replaces them. Copy `covers/` separately.
 
 ## API
 
@@ -47,7 +59,13 @@ After a reference lookup, the cover viewer offers up to `UYEPRESS_COVERS__MAX_CA
 
 ## Credentials
 
-Every credential is optional: the server starts without any. Set them in the untracked `server/.env` (see `.env.example`) and restart the server.
+Only the database DSN is required; every other credential is optional. Set them in the untracked `server/.env` (see `.env.example`) and restart the server.
+
+### Postgres (`UYEPRESS_DATABASE__URL`, `UYEPRESS_DATABASE__MIGRATION_URL`)
+
+1. Locally, run `docker compose up -d postgres` in the repository root and copy both DSN lines from `.env.example`; their passwords are local development values.
+2. In production, the infra-postgres tenant `uyepress` provides the passwords of `uyepress_app` and `uyepress_owner`.
+3. Set `UYEPRESS_DATABASE__URL=postgresql+asyncpg://uyepress_app:<password>@<host>:5432/uyepress` (runtime) and `UYEPRESS_DATABASE__MIGRATION_URL=postgresql+psycopg://uyepress_owner:<password>@<host>:5432/uyepress` (migrations at startup). URL-encode special characters in passwords. The driver part may be omitted; the server picks asyncpg and psycopg itself.
 
 ### Telegram bot token (`UYEPRESS_TELEGRAM__BOT_TOKEN`)
 
@@ -84,13 +102,14 @@ The album player beside the post preview plays Spotify albums in the browser, an
 
 ## Layout
 
-Packages are layered; a layer imports only layers below it: `main` → `api` → `container` → `infra` → `services` | `core` | `config`. import-linter enforces the contracts in `pyproject.toml`.
+Packages are layered; a layer imports only layers below it: `openapi` | `tools` → `main` → `api` → `container` → `infra` → `services` | `core` | `config`. import-linter enforces the contracts in `pyproject.toml`.
 
 | Package | Purpose |
 | --- | --- |
+| `tools` | One-off command-line tools; `migrate_sqlite` copies a legacy SQLite database into Postgres. |
 | `api` | `/live`, `/ready`, the versioned `/api/v1` router, RFC 9457 error handlers, and dependency wiring. |
 | `container` | `AppContainer`: resources owned by one application lifespan. |
-| `infra` | SQLite engine, unit of work, ORM models, Alembic migrations, repositories, the deadwax lookup, the Spotify and Bandcamp clients, cover files, and the background job runner. |
+| `infra` | Postgres engine, unit of work, ORM models, Alembic migrations, repositories, the deadwax lookup, the Spotify and Bandcamp clients, cover files, and the background job runner. |
 | `services` | Review use cases, the tech part rules, transport-independent types, errors, and ports. |
 | `core` | structlog logging, request-ID middleware, and problem details. |
 | `config` | Pydantic Settings. |
@@ -105,8 +124,8 @@ uv run poe quick        # lint, import contracts, mypy
 uv run poe test-fast    # tests without coverage
 uv run poe fmt          # rewrite formatting
 uv run poe audit        # pip-audit over the lockfile
-uv run poe migrate      # alembic upgrade head on the data_dir database
+uv run poe migrate      # alembic upgrade head on the configured Postgres database
 uv run poe openapi      # write the OpenAPI schema for the client
 ```
 
-Tests run in parallel and random order with sockets blocked; reproduce an order-dependent failure with `uv run pytest -n 0 -p randomly --randomly-seed=<seed>`.
+Tests run in parallel and random order with sockets blocked except loopback, against Postgres: `UYEPRESS_TEST_DATABASE_URL` (a superuser DSN, as in CI) or else a throwaway `postgres:18` container started through Docker; reproduce an order-dependent failure with `uv run pytest -n 0 -p randomly --randomly-seed=<seed>`.

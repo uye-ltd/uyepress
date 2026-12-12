@@ -58,7 +58,7 @@ def entry_from_row(row: models.AlbumCache) -> CachedTracks | None:
 
 @final
 class SqlAlbumCache:
-    """Track lists in SQLite, one transaction per call; implements `AlbumCache`."""
+    """Track lists in Postgres, one transaction per call; implements `AlbumCache`."""
 
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
@@ -66,11 +66,7 @@ class SqlAlbumCache:
     async def get(self, url: str) -> CachedTracks | None:
         """Find the entry of an album; an unreadable row counts as missing."""
         async with SqlUnitOfWork(self._sessions) as unit:
-            try:
-                row = await unit.session.get(models.AlbumCache, url)
-            except ValueError:
-                # SQLAlchemy cannot decode the stored JSON or timestamp.
-                return None
+            row = await unit.session.get(models.AlbumCache, url)
             return None if row is None else entry_from_row(row)
 
     async def put(self, url: str, entry: CachedTracks) -> None:

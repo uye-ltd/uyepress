@@ -81,9 +81,9 @@ def test_env_fields_flatten_nested_sections() -> None:
     assert names == ["X_SECTION__TOKEN", "X_PLAIN"]
 
 
-def test_settings_and_container_are_bound_per_application() -> None:
-    first = create_app(Settings(environment="test", name="First"))
-    second = create_app(Settings(environment="test", name="Second"))
+def test_settings_and_container_are_bound_per_application(settings: Settings) -> None:
+    first = create_app(settings.model_copy(update={"name": "First"}))
+    second = create_app(settings.model_copy(update={"name": "Second"}))
     add_probe(first)
     add_probe(second)
 
@@ -101,8 +101,8 @@ def test_settings_and_container_are_bound_per_application() -> None:
     assert not second.dependency_overrides
 
 
-def test_lifespan_preserves_test_dependency_overrides() -> None:
-    application = create_app(Settings(environment="test"))
+def test_lifespan_preserves_test_dependency_overrides(settings: Settings) -> None:
+    application = create_app(settings)
     replacement = Settings(environment="test", name="Overridden")
     application.dependency_overrides[get_config] = lambda: replacement
     add_probe(application)
@@ -134,7 +134,7 @@ def test_data_dir_defaults_under_home_and_derives_paths(tmp_path: Path) -> None:
     data_dir = tmp_path / "home" / "Library" / "Application Support" / "Uyepress"
 
     assert settings.data_dir == data_dir
-    assert settings.database_path == data_dir / "uyepress.db"
+    assert settings.database.url is None
     assert settings.covers_dir == data_dir / "covers"
     assert settings.deadwax_cache_path == data_dir / "deadwax-cache.sqlite"
     assert Settings(data_dir=Path("~/elsewhere")).data_dir == tmp_path / "home" / "elsewhere"
@@ -147,6 +147,7 @@ def test_nested_sections_and_secrets_load_from_environment(
     monkeypatch.setenv("UYEPRESS_SPOTIFY__CLIENT_SECRET", "spotify-secret")
     monkeypatch.setenv("UYEPRESS_SCHEDULER__INTERVAL_SECONDS", "5")
     monkeypatch.setenv("UYEPRESS_COVERS__MIN_SIZE", "600")
+    monkeypatch.setenv("UYEPRESS_DATABASE__URL", "postgresql://app:db-secret@db/uyepress")
 
     settings = load_settings()
 
@@ -159,6 +160,9 @@ def test_nested_sections_and_secrets_load_from_environment(
     assert settings.lookup.max_concurrent_jobs == 2
     assert "123:secret" not in repr(settings)
     assert "spotify-secret" not in repr(settings)
+    assert settings.database.url is not None
+    assert settings.database.migration_url is None
+    assert "db-secret" not in repr(settings)
 
 
 def test_settings_start_without_credentials() -> None:

@@ -35,5 +35,5 @@ Read alongside the layer guides and the [Telegram guide](../../../../docs/agents
 ## Tests
 
 - Service tests (`tests/services/test_render.py`, `test_publishing.py`, `test_channels.py`) use `FakeTelegramGateway`, `FakeClock`, and the in-memory unit of work in `tests/fakes.py`.
-- `tests/infra/test_telegram.py` drives aiogram through a fake `BaseSession`; `tests/infra/test_scheduler.py` covers the loop and two `PublishingService`s racing on one SQLite file; `tests/infra/test_repositories.py` covers `due`, `claim`, and `interrupted`.
+- `tests/infra/test_telegram.py` drives aiogram through a fake `BaseSession`; `tests/infra/test_scheduler.py` covers the loop and two `PublishingService`s racing on one database; `tests/infra/test_repositories.py` covers `due`, `claim`, and `interrupted`.
 - `tests/api/test_publishing.py` covers the routes, problem types, `Retry-After`, and the 503 without a token.

@@ -1,4 +1,5 @@
 import asyncio
+import zlib
 from pathlib import Path
 from types import TracebackType
 from typing import Final, Literal, Self, final
@@ -6,36 +7,43 @@ from typing import Final, Literal, Self, final
 import structlog
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import TypeDecorator, event, text
-from sqlalchemy.engine.interfaces import DBAPIConnection
+from sqlalchemy import TypeDecorator, make_url, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
 )
-from sqlalchemy.pool import ConnectionPoolEntry
+
+from app.config.settings import DatabaseSettings
 
 MIGRATIONS: Final[Path] = Path(__file__).parent / "migrations"
-BUSY_TIMEOUT_MS: Final[int] = 5000
+RUNTIME_DRIVER: Final[str] = "postgresql+asyncpg"
+MIGRATION_DRIVER: Final[str] = "postgresql+psycopg"
+
+# Session-level advisory lock key that serializes `upgrade head` across starting processes.
+MIGRATION_LOCK: Final[int] = zlib.crc32(b"uyepress:alembic")
 
 logger = structlog.get_logger()
 
 
-def database_url(path: Path, *, driver: str = "aiosqlite") -> str:
-    """Build an SQLAlchemy URL for an SQLite file."""
-    return f"sqlite+{driver}:///{path}"
+def with_driver(url: str, driver: str) -> str:
+    """Return a Postgres DSN with the SQLAlchemy driver replaced, password included."""
+    return make_url(url).set(drivername=driver).render_as_string(hide_password=False)
 
 
-def alembic_config(path: Path) -> Config:
-    """Build an Alembic configuration for the database file without reading alembic.ini."""
+def describe_url(url: str) -> str:
+    """Render a DSN for logs, without its password."""
+    return make_url(url).render_as_string(hide_password=True)
+
+
+def alembic_config(url: str) -> Config:
+    """Build an Alembic configuration for a database without reading alembic.ini."""
     config = Config()
     config.set_main_option("script_location", str(MIGRATIONS))
 
-    # ConfigParser interpolates `%`, which may appear in a path.
-    config.set_main_option(
-        "sqlalchemy.url", database_url(path, driver="pysqlite").replace("%", "%%")
-    )
+    # ConfigParser interpolates `%`, which may appear in a URL-encoded password.
+    config.set_main_option("sqlalchemy.url", with_driver(url, MIGRATION_DRIVER).replace("%", "%%"))
 
     return config
 
@@ -43,33 +51,21 @@ def alembic_config(path: Path) -> Config:
 def render_item(type_: str, obj: object, _: object) -> str | Literal[False]:
     """Render custom column types by their implementation so revisions never import app code."""
     if type_ == "type" and isinstance(obj, TypeDecorator):
-        return f"sa.{type(obj.impl_instance).__name__}()"
+        return f"sa.{obj.impl_instance!r}"
     return False
 
 
-def upgrade_database(path: Path) -> None:
-    """Create the database directory and apply every pending migration."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    command.upgrade(alembic_config(path), "head")
-
-
-def set_sqlite_pragmas(connection: DBAPIConnection, _: ConnectionPoolEntry) -> None:
-    """Enable WAL, foreign keys, and a busy timeout on each new connection."""
-    cursor = connection.cursor()
-    try:
-        cursor.execute("PRAGMA journal_mode=WAL")
-        cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
-    finally:
-        cursor.close()
+def upgrade_database(url: str) -> None:
+    """Apply every pending migration; concurrent callers wait on an advisory lock."""
+    command.upgrade(alembic_config(url), "head")
 
 
 @final
 class Database:
-    """Own the SQLite engine and session factory for one application lifespan."""
+    """Own the Postgres engine and session factory for one application lifespan."""
 
-    def __init__(self, path: Path) -> None:
-        self.path = path
+    def __init__(self, settings: DatabaseSettings) -> None:
+        self._settings = settings
         self._engine: AsyncEngine | None = None
         self._sessions: async_sessionmaker[AsyncSession] | None = None
 
@@ -88,13 +84,23 @@ class Database:
         return self._sessions
 
     async def open(self) -> None:
-        """Migrate the database file to the latest revision and create the engine."""
-        await asyncio.to_thread(upgrade_database, self.path)
-        engine = create_async_engine(database_url(self.path))
-        event.listen(engine.sync_engine, "connect", set_sqlite_pragmas)
+        """Migrate the database to the latest revision as the owner and create the engine."""
+        settings = self._settings
+        if settings.url is None:
+            raise RuntimeError("Set UYEPRESS_DATABASE__URL to the Postgres DSN of the app role")
+        url = settings.url.get_secret_value()
+        migration = settings.migration_url.get_secret_value() if settings.migration_url else url
+
+        await asyncio.to_thread(upgrade_database, migration)
+        engine = create_async_engine(
+            with_driver(url, RUNTIME_DRIVER),
+            pool_size=settings.pool_size,
+            max_overflow=settings.max_overflow,
+            pool_pre_ping=True,
+        )
         self._engine = engine
         self._sessions = async_sessionmaker(engine, expire_on_commit=False)
-        logger.info("database_opened", path=str(self.path))
+        logger.info("database_opened", url=describe_url(url))
 
     async def close(self) -> None:
         """Dispose of the engine and its connections."""

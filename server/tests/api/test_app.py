@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
+from app.config.settings import DatabaseSettings
 from app.infra.db import Database
 from app.main import create_app
 
@@ -59,8 +60,10 @@ def test_invalid_request_id_is_replaced(client: TestClient) -> None:
     assert response.headers["X-Request-ID"] != "invalid"
 
 
-def test_trusted_hosts() -> None:
-    settings = Settings(environment="test", allowed_hosts=["example.test"])
+def test_trusted_hosts(database_settings: DatabaseSettings) -> None:
+    settings = Settings(
+        environment="test", allowed_hosts=["example.test"], database=database_settings
+    )
 
     with TestClient(create_app(settings)) as client:
         assert client.get("/live").status_code == 400
@@ -68,8 +71,12 @@ def test_trusted_hosts() -> None:
         assert client.get("/live", headers={"Host": "127.0.0.1"}).status_code == 200
 
 
-def test_cors_preflight_allows_configured_origin_and_headers() -> None:
-    settings = Settings(environment="test", cors_origins=["https://app.example"])
+def test_cors_preflight_allows_configured_origin_and_headers(
+    database_settings: DatabaseSettings,
+) -> None:
+    settings = Settings(
+        environment="test", cors_origins=["https://app.example"], database=database_settings
+    )
 
     with TestClient(create_app(settings), base_url="http://localhost") as client:
         response = client.options(
@@ -86,7 +93,7 @@ def test_cors_preflight_allows_configured_origin_and_headers() -> None:
     assert "authorization" in response.headers["Access-Control-Allow-Headers"].lower()
 
 
-def test_docs_follow_environment(client: TestClient) -> None:
+def test_docs_follow_environment(client: TestClient, settings: Settings) -> None:
     assert client.get("/docs").status_code == 200
 
     operations = {
@@ -98,7 +105,7 @@ def test_docs_follow_environment(client: TestClient) -> None:
     assert {"health-live", "health-ready"} <= operations
 
     with TestClient(
-        create_app(Settings(environment="production")),
+        create_app(settings.model_copy(update={"environment": "production"})),
         base_url="http://localhost",
     ) as production:
         assert production.get("/docs").status_code == 404
