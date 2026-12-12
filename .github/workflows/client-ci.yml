@@ -7,6 +7,7 @@ on:
     paths: ['client/**', 'server/src/**', 'server/pyproject.toml', 'server/uv.lock', '.github/workflows/client-ci.yml']
   pull_request:
     paths: ['client/**', 'server/src/**', 'server/pyproject.toml', 'server/uv.lock', '.github/workflows/client-ci.yml']
+  workflow_call:
 
 permissions:
   contents: read
