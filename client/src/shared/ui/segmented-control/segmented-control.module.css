@@ -1,0 +1,48 @@
+.group {
+  display: inline-flex;
+  justify-self: start;
+  width: fit-content;
+  border: var(--border);
+  border-radius: var(--radius);
+  background-color: var(--color-control);
+  overflow: hidden;
+}
+
+.group[data-stretch] {
+  justify-self: stretch;
+  width: 100%;
+}
+
+.item {
+  height: calc(var(--control-height) - 2 * var(--border-width));
+  padding: 0 var(--space-3);
+  border: 0;
+  background-color: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.item + .item {
+  border-left: var(--border);
+}
+
+.item:hover {
+  background-color: var(--color-hover);
+}
+
+.item[data-pressed] {
+  background-color: var(--color-primary);
+  color: var(--color-primary-contrast);
+  font-weight: var(--weight-strong);
+}
+
+.item[data-disabled] {
+  cursor: not-allowed;
+  opacity: var(--opacity-dim);
+}
+
+.group[data-stretch] .item {
+  flex: 1;
+}

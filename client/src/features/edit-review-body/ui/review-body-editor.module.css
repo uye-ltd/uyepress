@@ -1,0 +1,66 @@
+.root {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.toolbarRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.editor {
+  border: var(--border);
+  border-radius: var(--radius);
+  background-color: var(--color-field);
+}
+
+.editor:focus-within {
+  border-color: var(--color-focus);
+}
+
+.content {
+  min-height: 14rem;
+  padding: var(--space-3) var(--space-4);
+  outline: none;
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-text);
+  white-space: pre-wrap;
+}
+
+.content p + p {
+  margin-top: var(--space-3);
+}
+
+.content blockquote {
+  margin: var(--space-3) 0;
+  padding-left: var(--space-3);
+  border-left: var(--border);
+  border-left-color: var(--color-link);
+  color: var(--color-text-muted);
+}
+
+.content code {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius);
+  background-color: var(--color-hover);
+  font-size: var(--font-size-sm);
+}
+
+.content a {
+  color: var(--color-link);
+}
+
+.spoiler {
+  border-radius: var(--radius);
+  background-color: var(--color-hover);
+  filter: blur(var(--blur-spoiler));
+  transition: filter var(--duration-fast) ease;
+}
+
+.spoiler:hover {
+  filter: none;
+}

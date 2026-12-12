@@ -1,0 +1,44 @@
+.strip {
+  display: flex;
+  box-sizing: border-box;
+  width: 10rem;
+  height: var(--control-height);
+  overflow: hidden;
+  border: var(--border);
+  border-radius: var(--radius);
+  background-color: var(--color-control);
+}
+
+.step {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background-color: var(--color-control);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.step:disabled {
+  cursor: not-allowed;
+  opacity: var(--opacity-faint);
+}
+
+.step:hover:not(:disabled) {
+  background-color: var(--color-hover);
+}
+
+.value {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-right: var(--border);
+  border-left: var(--border);
+  font-weight: var(--weight-strong);
+}

@@ -1,0 +1,43 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 100%;
+  border: var(--border);
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
+  overflow: hidden;
+}
+
+.padded {
+  padding: var(--space-3) var(--space-2);
+}
+
+.listen {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.cover,
+.coverButton {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: var(--border);
+  background: transparent;
+}
+
+.coverButton {
+  cursor: zoom-in;
+}
+
+.stack {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.muted {
+  color: var(--color-text-muted);
+}

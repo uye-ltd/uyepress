@@ -1,0 +1,51 @@
+.backdrop {
+  position: fixed;
+  z-index: var(--z-dialog);
+  inset: 0;
+  background-color: var(--color-backdrop);
+}
+
+.popup {
+  position: fixed;
+  z-index: var(--z-dialog);
+  top: 50%;
+  left: 50%;
+  display: grid;
+  width: min(30rem, calc(100vw - var(--space-8)));
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border: var(--border);
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
+  transform: translate(-50%, -50%);
+}
+
+.popup[data-size='fullscreen'] {
+  inset: 0;
+  display: block;
+  width: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  transform: none;
+}
+
+.title {
+  font-size: var(--font-size-xl);
+  font-weight: var(--weight-strong);
+}
+
+.description {
+  color: var(--color-text-muted);
+}
+
+.popup[data-size='fullscreen'] .title {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -1,0 +1,135 @@
+/*
+ * Design tokens, named by role. Their meaning is described in docs/agents/design-system.md.
+ * Colors pick their light or dark value from `color-scheme`; `data-theme` overrides the system setting.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces, from the back to the front. */
+  --color-bg: light-dark(#f2c230, #2440a8);
+  --color-surface: light-dark(#fbfaf6, #25272e);
+  --color-control: light-dark(#fbfaf6, #343740);
+  --color-field: light-dark(#fff, #343740);
+  --color-hover: light-dark(#ece9df, #454955);
+  --color-skeleton: light-dark(#dedbd0, #454955);
+  --color-backdrop: light-dark(rgb(0 0 0 / 50%), rgb(0 0 0 / 70%));
+
+  /* Ink and outlines. */
+  --color-text: light-dark(#111, #e9e6dc);
+  --color-text-muted: light-dark(#444, #bdbcb6);
+  --color-border: light-dark(#111, #08080a);
+  --color-border-addable: light-dark(#111, #8d8f99);
+
+  /* Actions and active states. */
+  --color-primary: light-dark(#1f3fae, #f2c230);
+  --color-primary-hover: light-dark(#172f82, #ffd65c);
+  --color-primary-contrast: light-dark(#fff, #111);
+  --color-link: light-dark(#1f3fae, #ffd65c);
+  --color-focus: light-dark(#1f3fae, #ffd65c);
+
+  /* Highlights and the dark blocks, the same in both themes. */
+  --color-highlight: #f2c230;
+  --color-highlight-contrast: #111;
+  --color-spine: #111;
+  --color-spine-text: #fbfaf6;
+  --color-spine-muted: #bdbcb6;
+  --color-spine-hover: #2d2b26;
+  --color-spine-warning: #f2c462;
+  --color-spine-danger: #ff8f97;
+  --color-vinyl: #2b2b2b;
+  --color-vinyl-groove: #555;
+
+  /* Statuses. */
+  --color-danger: light-dark(#a81e2a, #ff8f97);
+  --color-danger-fill: light-dark(#a81e2a, #c93543);
+  --color-danger-fill-hover: light-dark(#83141e, #ad2836);
+  --color-danger-contrast: #fff;
+  --color-success: light-dark(#17663a, #6fd39a);
+  --color-warning: light-dark(#744b00, #f2c462);
+  --color-info: light-dark(#1f3fae, #b0b9ff);
+
+  /* The review status: outlined in the dark theme, where a yellow fill means an action. */
+  --color-status-fill: light-dark(#f2c230, #25272e);
+  --color-status-text: light-dark(#111, #f2c230);
+
+  --border-width: 1.5px;
+  --border-overlap: calc(-1 * var(--border-width));
+  --border: var(--border-width) solid var(--color-border);
+  --border-dashed: var(--border-width) dashed var(--color-border-addable);
+  --border-transparent: var(--border-width) solid transparent;
+  --border-spine: var(--border-width) solid var(--color-spine-text);
+  --radius: 1px;
+  --radius-round: 50%;
+
+  --space-05: 0.125rem;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  --font-base: 'JetBrains Mono Variable', ui-monospace, 'SFMono-Regular', menlo, monospace;
+  --font-size-xs: 0.6875rem;
+  --font-size-sm: 0.8125rem;
+  --font-size-md: 0.875rem;
+  --font-size-lg: 1rem;
+  --font-size-xl: 1.25rem;
+  --font-size-2xl: 1.875rem;
+  --weight-regular: 400;
+  --weight-strong: 700;
+  --line-height: 1.5;
+  --line-height-tight: 1.15;
+  --line-height-text: 1.6;
+  --tracking-caps: 0.08em;
+
+  --control-height: 2.125rem;
+  --control-height-sm: 1.75rem;
+  --control-height-lg: 2.75rem;
+  --content-width: 48rem;
+  --sidebar-width: 18.75rem;
+  --reader-panel-width: clamp(24rem, 30vw, 32rem);
+
+  /* Columns of the side panel beside the editor: they shrink so that the editor keeps its controls. */
+  --post-column-width: clamp(23rem, 100vw - 1072px, 31rem);
+  --player-column-width: clamp(17.75rem, 28.9vw - 131px, 28.75rem);
+
+  --thumb-size: 2.5rem;
+  --cover-size: 10rem;
+  --vinyl-size: 9.5rem;
+  --vinyl-tuck: -5.75rem;
+
+  --z-raised: 1;
+  --z-sticky: 10;
+  --z-dialog: 100;
+  --z-menu: 120;
+  --z-tooltip: 150;
+  --z-toast: 200;
+  --duration-fast: 120ms;
+  --opacity-dim: 0.6;
+  --opacity-faint: 0.4;
+  --blur-spoiler: 3px;
+
+  /* The Telegram post preview imitates Telegram and ignores the rest of the system. */
+  --tg-font: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --tg-font-mono: ui-monospace, menlo, consolas, monospace;
+  --tg-font-size: 0.9375rem;
+  --tg-line-height: 1.4;
+  --tg-radius: 1rem;
+  --tg-width: 30rem;
+  --tg-bubble: light-dark(#fff, #182533);
+  --tg-text: light-dark(#000, #f5f5f5);
+  --tg-link: light-dark(#1a6fb5, #6ab3f3);
+  --tg-code: light-dark(#8a3a1d, #e8a88c);
+  --tg-quote: light-dark(#e8f1f9, #203143);
+  --tg-spoiler: light-dark(#c9cad3, #4a4b57);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}

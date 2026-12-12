@@ -1,0 +1,10 @@
+.caption {
+  display: block;
+  min-width: 0;
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+}
+
+.line {
+  display: block;
+}

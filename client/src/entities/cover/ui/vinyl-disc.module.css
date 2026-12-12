@@ -1,0 +1,25 @@
+.disc {
+  display: block;
+  flex: none;
+  width: var(--vinyl-size);
+  height: var(--vinyl-size);
+  margin-left: var(--vinyl-tuck);
+}
+
+.body {
+  fill: var(--color-vinyl);
+  stroke: var(--color-vinyl-groove);
+}
+
+.groove {
+  fill: none;
+  stroke: var(--color-vinyl-groove);
+}
+
+.label {
+  fill: var(--color-highlight);
+}
+
+.hole {
+  fill: var(--color-spine);
+}

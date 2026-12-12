@@ -1,0 +1,236 @@
+from collections.abc import Mapping
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Final
+from unittest.mock import AsyncMock
+
+import httpx
+from deadwax import (
+    AlbumQuery,
+    ArtistIdentity,
+    ArtistQuery,
+    Artwork,
+    ArtworkKind,
+    Dossier,
+    LabelRef,
+    Link,
+    LinkTarget,
+    Provenance,
+    RecordIdentity,
+    Scope,
+    Sourced,
+    Tag,
+    TagKind,
+)
+from pydantic import SecretStr
+
+from app.config import Settings
+from app.config.settings import DeadwaxSettings, SpotifySettings
+from app.infra.deadwax import DeadwaxLookup, lookup_config, open_deadwax_lookup, to_lookup_result
+from app.services.lookup import CoverCandidate, LinkCandidate, TagCandidate
+
+ALBUM_URL: Final[str] = "https://music.apple.com/us/album/animosity/123"
+ITUNES_ALBUM: Final[Mapping[str, object]] = {
+    "wrapperType": "collection",
+    "artistName": "Daniel Crommie",
+    "collectionName": "Animosity",
+    "collectionId": 123,
+    "collectionViewUrl": ALBUM_URL,
+    "artistViewUrl": "https://music.apple.com/us/artist/daniel-crommie/9",
+    "releaseDate": "2019-03-01T08:00:00Z",
+    "primaryGenreName": "Electronic",
+}
+
+
+def sources(*names: str) -> list[Provenance]:
+    return [Provenance(source=name) for name in names]
+
+
+def test_lookup_config_uses_settings(tmp_path: Path) -> None:
+    settings = Settings(
+        data_dir=tmp_path,
+        deadwax=DeadwaxSettings(
+            lastfm_api_key=SecretStr("lastfm"),
+            adapter_timeout=5,
+            concurrency=3,
+        ),
+        spotify=SpotifySettings(client_id=SecretStr("id")),
+    )
+
+    config = lookup_config(settings)
+
+    assert config.cache.path == tmp_path / "deadwax-cache.sqlite"
+    assert (config.adapter_timeout, config.concurrency) == (5, 3)
+    assert config.sources.lastfm.api_key == SecretStr("lastfm")
+    assert config.sources.spotify.client_id == SecretStr("id")
+    assert config.sources.discogs.token is None
+
+
+def test_dossier_maps_to_lookup_result() -> None:
+    album = AlbumQuery(artist="daniel crommie", title="animosity")
+    dossier = Dossier(
+        query=album,
+        identity=RecordIdentity(
+            artist=Sourced[str](value="Daniel Crommie", sources=sources("musicbrainz")),
+            title=Sourced[str](value="Animosity", sources=sources("musicbrainz")),
+            date=Sourced[str](value="2019-03", sources=sources("musicbrainz")),
+            labels=[
+                LabelRef(name="Mental Experience", sources=sources("discogs")),
+                LabelRef(name="Other", sources=sources("musicbrainz")),
+            ],
+        ),
+        tags=[
+            Tag(
+                name="Dungeon Synth",
+                kind=TagKind.GENRE,
+                weight=0.8,
+                scope=Scope.RELEASE,
+                sources=sources("discogs", "lastfm", "discogs"),
+            ),
+            Tag(
+                name="Late Night",
+                kind=TagKind.STYLE,
+                scope=Scope.RELEASE,
+                context_url="https://nts.live/episode",
+                sources=sources("nts"),
+            ),
+        ],
+        links=[
+            Link(
+                service="bandcamp",
+                url="https://crommie.bandcamp.com/album/animosity",
+                target=LinkTarget.ALBUM,
+                sources=sources("bandcamp", "odesli"),
+            ),
+        ],
+        generated_at=datetime(2026, 12, 1, tzinfo=UTC),
+    )
+
+    result = to_lookup_result(dossier, "0.3.0")
+
+    assert (result.artist, result.title, result.date) == ("Daniel Crommie", "Animosity", "2019-03")
+    assert result.labels == ("Mental Experience", "Other")
+    assert result.tags == (TagCandidate("Dungeon Synth", "genre", 0.8, 2),)
+    assert result.links == (
+        LinkCandidate("bandcamp", "https://crommie.bandcamp.com/album/animosity", "album", 2),
+    )
+    assert result.cover_candidates == ()
+    assert result.deadwax_version == "0.3.0"
+    assert Dossier.model_validate(result.dossier_json) == dossier
+
+
+def test_non_record_identity_maps_to_empty_facts() -> None:
+    dossier = Dossier(
+        query=ArtistQuery(name="Burial"),
+        identity=ArtistIdentity(),
+        generated_at=datetime(2026, 12, 1, tzinfo=UTC),
+    )
+
+    result = to_lookup_result(dossier, "0.3.0")
+
+    assert (result.artist, result.title, result.date, result.labels) == (None, None, None, ())
+
+
+async def test_lookup_through_mock_transport(tmp_path: Path) -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json={"results": [ITUNES_ALBUM]})
+
+    settings = Settings(data_dir=tmp_path)
+    transport = httpx.MockTransport(handler)
+
+    async with open_deadwax_lookup(settings, transport=transport, include=["itunes"]) as lookup:
+        result = await lookup.lookup("Daniel Crommie", "Animosity")
+
+    assert [r.url.host for r in requests] == ["itunes.apple.com"]
+    assert (result.artist, result.title, result.date) == (
+        "Daniel Crommie",
+        "Animosity",
+        "2019-03-01",
+    )
+    assert result.tags == (TagCandidate("Electronic", "genre", None, 1),)
+    assert LinkCandidate("apple_music", ALBUM_URL, "album", 1) in result.links
+    assert result.dossier_json["query"] == {
+        "kind": "album",
+        "url": None,
+        "ids": {},
+        "artist": "Daniel Crommie",
+        "title": "Animosity",
+        "year": None,
+        "label": None,
+        "catalog_number": None,
+        "barcode": None,
+        "release_type": None,
+        "country": None,
+        "format": None,
+    }
+    assert (tmp_path / "deadwax-cache.sqlite").exists()
+
+
+def test_front_covers_of_the_album_map_to_candidates_in_order() -> None:
+    def art(
+        kind: ArtworkKind, url: str, scope: Scope, *names: str, size: int | None = None
+    ) -> Artwork:
+        return Artwork(
+            kind=kind,
+            url=url,
+            width=size,
+            height=size,
+            thumbnail_url=f"{url}?t" if size else None,
+            scope=scope,
+            sources=sources(*names),
+        )
+
+    dossier = Dossier(
+        query=AlbumQuery(artist="a", title="b"),
+        identity=RecordIdentity(),
+        generated_at=datetime(2026, 12, 1, tzinfo=UTC),
+        artwork=[
+            art(ArtworkKind.FRONT, "https://x/big", Scope.RELEASE, "deezer", "spotify", size=1400),
+            art(ArtworkKind.BACK, "https://x/back", Scope.RELEASE, "musicbrainz"),
+            art(ArtworkKind.FRONT, "https://x/artist", Scope.ARTIST, "discogs"),
+            art(ArtworkKind.FRONT, "https://x/caa", Scope.RELEASE_GROUP, "musicbrainz"),
+            art(ArtworkKind.FRONT, "https://x/big", Scope.RELEASE, "itunes"),
+        ],
+    )
+
+    result = to_lookup_result(dossier, "0.4.0")
+
+    assert result.cover_candidates == (
+        CoverCandidate("https://x/big", 1400, 1400, "deezer, spotify", "https://x/big?t"),
+        CoverCandidate("https://x/caa", None, None, "musicbrainz", None),
+    )
+
+
+async def test_lookup_passes_hints_to_the_query(tmp_path: Path) -> None:
+    client = AsyncMock()
+    client.lookup.return_value = Dossier(
+        query=AlbumQuery(artist="A", title="B"),
+        identity=RecordIdentity(),
+        generated_at=datetime(2026, 12, 1, tzinfo=UTC),
+    )
+
+    await DeadwaxLookup(client).lookup("A", "B", year=2019, label="Label")
+    await DeadwaxLookup(client).lookup("A", "B")
+
+    first, second = (call.args[0].query for call in client.lookup.await_args_list)
+    assert (first.year, first.label) == (2019, "Label")
+    assert (second.year, second.label) == (None, None)
+
+
+async def test_lookup_requests_artwork_with_the_minimum_size(tmp_path: Path) -> None:
+    settings = Settings(data_dir=tmp_path)
+    settings.covers.min_size = 1200
+    itunes = {**ITUNES_ALBUM, "artworkUrl100": "https://is1.example/100x100bb.jpg"}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"results": [itunes]})
+
+    transport = httpx.MockTransport(handler)
+    async with open_deadwax_lookup(settings, transport=transport, include=["itunes"]) as lookup:
+        result = await lookup.lookup("Daniel Crommie", "Animosity")
+
+    assert all(c.url.startswith("https://is1.example/") for c in result.cover_candidates)
+    assert result.cover_candidates

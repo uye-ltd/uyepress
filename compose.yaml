@@ -1,0 +1,58 @@
+# Production-shaped stack: nginx client on 127.0.0.1:8012, API server on the internal network,
+# Postgres on 127.0.0.1:5433 (also the database of the LaunchAgent server: `docker compose up -d
+# postgres`). Secrets come from server/.env at run time and never enter an image.
+services:
+  postgres:
+    image: postgres:18
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      # Local development passwords only; production roles come from infra-postgres.
+      POSTGRES_PASSWORD: ${UYEPRESS_POSTGRES_PASSWORD:-postgres}
+      UYEPRESS_OWNER_PASSWORD: ${UYEPRESS_OWNER_PASSWORD:-uyepress_owner}
+      UYEPRESS_APP_PASSWORD: ${UYEPRESS_APP_PASSWORD:-uyepress_app}
+    volumes:
+      - uyepress-postgres:/var/lib/postgresql
+      - ./scripts/postgres/init-tenant.sh:/docker-entrypoint-initdb.d/10-tenant.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "postgres", "--dbname", "uyepress"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  server:
+    build: ./server
+    env_file: server/.env
+    environment:
+      # `environment` overrides env_file, so a local data path in server/.env cannot leak in.
+      UYEPRESS_DATA_DIR: /data
+      UYEPRESS_DATABASE__URL: postgresql+asyncpg://uyepress_app:${UYEPRESS_APP_PASSWORD:-uyepress_app}@postgres:5432/uyepress
+      UYEPRESS_DATABASE__MIGRATION_URL: postgresql+psycopg://uyepress_owner:${UYEPRESS_OWNER_PASSWORD:-uyepress_owner}@postgres:5432/uyepress
+      # The client forwards the browser's Host header; add the public domain here.
+      UYEPRESS_ALLOWED_HOSTS: ${UYEPRESS_ALLOWED_HOSTS:-["localhost","127.0.0.1","server"]}
+    volumes:
+      - uyepress-data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  client:
+    build: ./client
+    ports:
+      - "127.0.0.1:8012:80"
+    # Passed through only when set in the shell: an empty value would still count as set.
+    environment:
+      - APP_API_BASE_URL
+      - APP_ENABLE_MOCKS
+      - APP_LOG_FORMAT
+      - APP_LOG_LEVEL
+    depends_on:
+      server:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  uyepress-data:
+  uyepress-postgres:

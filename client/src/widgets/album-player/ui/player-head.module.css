@@ -1,0 +1,23 @@
+.head {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-end;
+}
+
+.content {
+  align-self: stretch;
+  min-width: 0;
+}
+
+@container album-player (width >= 19.5rem) {
+  .head {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .content {
+    flex: 1;
+  }
+}

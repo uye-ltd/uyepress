@@ -1,0 +1,43 @@
+# deadwax
+
+[deadwax](https://github.com/rwrotson/deadwax) builds the reference dossier for an artist and album: identity, tags, links, texts, credits, metrics, and, from v0.4.0, artwork.
+
+## Dependency pin
+
+`server/pyproject.toml` pins a git tag through a uv source (`uv add "deadwax @ git+https://github.com/rwrotson/deadwax@<tag>"` writes both entries):
+
+```toml
+dependencies = [
+  "deadwax",
+]
+
+[tool.uv.sources]
+deadwax = { git = "https://github.com/rwrotson/deadwax", rev = "v0.6.0" }
+```
+
+Bump the tag only to a released deadwax version with the same `uv add` command in `server/`, and commit `pyproject.toml` with `uv.lock`.
+
+## Local development against a checkout
+
+To work on deadwax and uyepress together, temporarily replace the `deadwax` entry in `[tool.uv.sources]` of `server/pyproject.toml` with a path source and run `uv sync --all-groups` in `server/`:
+
+```toml
+[tool.uv.sources]
+deadwax = { path = "/Users/rwrotson/dev/personal/deadwax", editable = true }
+```
+
+Never commit the override or the `uv.lock` it produces. Before committing, restore the git source and run `uv lock` so the lock points at the git tag again. Restart FastAPI after changing the checkout.
+
+## Mapping boundary
+
+- Only `app.infra` calls `deadwax`. `app.infra.deadwax.open_deadwax_lookup()` opens the single `Deadwax(LookupConfig(...))` per lifespan (`open_container()` in `server/src/app/container.py` enters it): the response cache is `deadwax-cache.sqlite` in the data directory, `adapter_timeout` and `concurrency` come from `UYEPRESS_DEADWAX__*`, and the Last.fm, Discogs, Spotify, and YouTube credentials are passed as `SecretStr`. Lookups ask for an `AlbumQuery` with every facet from the default sources.
+- `ReferenceLookup.lookup(artist, album, *, year=None, label=None)` fills `AlbumQuery(year=, label=)` (from v0.5.0). The hints only rank the matches for the artist and title, and a match that contradicts them is still returned when it is the only one. For a compilation (artist `VA`, `Various` and the like, from v0.6.0) the label also identifies it on Bandcamp, where the label is often the credited artist; the tech part always shows `VA`. Reviews store them as `year_query` and `label_query` and pass them on every lookup, repeated ones included. When Discogs ties on rank (v0.4.1+), it reports an "ambiguous" source error; deadwax records it for that source and the dossier is built from the others.
+- `to_lookup_result()` maps `Dossier` into the service-level `LookupResult`: identity artist, title, date, and label names; tags (without episode-context tags) and links with their distinct source counts; `cover_candidates` from `Dossier.artwork`: only `front` artwork with an album scope (`release` or `release_group`, not artist or label), as `CoverCandidate(url, width, height, source, thumbnail_url)` with the distinct source names joined by `, `, in deadwax's order with repeated URLs dropped. Requests set `artwork_min_size` to `UYEPRESS_COVERS__MIN_SIZE`. Downloading happens in `app.services.cover_collection`, never in the mapping.
+- `app.api` may use deadwax's Pydantic `Dossier` as a `response_model`, so the client gets full types through OpenAPI. It must not call deadwax.
+- `app.services` never imports deadwax; it depends on the `ReferenceLookup` Protocol. import-linter enforces this.
+- Persist the dossier as `Dossier.model_dump(mode="json")` with the deadwax version.
+
+## Tests
+
+- Test `app.infra.deadwax` with `httpx.MockTransport` passed as deadwax's `transport` and `include=[...]` limited to the sources with canned responses; never reach real sources. Test the mapping on `Dossier` models built directly.
+- Service and API tests use a `FakeLookup` (`server/tests/fakes.py`) that returns a `LookupResult`; the `app` fixture passes it to `create_app(reference_lookup=...)`.

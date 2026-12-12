@@ -1,0 +1,26 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--space-5);
+  padding: var(--space-3);
+  border: var(--border);
+  border-radius: var(--radius);
+  background-color: var(--color-spine);
+  color: var(--color-spine-text);
+}
+
+.body {
+  display: flex;
+  flex: 1 1 17.5rem;
+  flex-direction: column-reverse;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.title {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--weight-regular);
+  line-height: var(--line-height-tight);
+}

@@ -1,0 +1,22 @@
+.list {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: var(--border);
+  border-radius: var(--radius);
+  background-color: var(--color-control);
+  list-style: none;
+}
+
+.item + .item {
+  border-top: var(--border);
+}
+
+/* Below the post, where nothing else limits the height: eight rows. */
+@container side-panel (width <= 36rem) {
+  .list {
+    max-height: calc(8 * var(--control-height-sm));
+  }
+}

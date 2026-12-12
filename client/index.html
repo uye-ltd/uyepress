@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Link previews: nginx (SSI) replaces the include with the title and Open Graph tags of the
+         requested page. The block is the fallback, output only when the include is empty or fails;
+         Vite and browsers without SSI see it as plain markup. -->
+    <!--# block name="meta" -->
+    <title>%APP_NAME%</title>
+    <meta name="description" content="Music review editor and Telegram publisher" />
+    <!--# endblock -->
+    <!--# include virtual="/api/v1/public/meta?path=$request_uri" stub="meta" -->
+    <!-- Runtime configuration: served by the Vite dev server or by FastAPI. -->
+    <script vite-ignore src="/config.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/app/main.tsx"></script>
+  </body>
+</html>

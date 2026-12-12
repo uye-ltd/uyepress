@@ -1,0 +1,36 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+
+import { Button } from '@/shared/ui/button/button';
+
+describe('Button', () => {
+  it('renders a primary button that does not submit forms by default', () => {
+    render(<Button>Save</Button>);
+
+    const button = screen.getByRole('button', { name: 'Save' });
+    expect(button).toHaveAttribute('type', 'button');
+    expect(button).toHaveAttribute('data-variant', 'primary');
+  });
+
+  it('calls onClick unless disabled', async () => {
+    const onClick = vi.fn();
+    const { rerender } = render(<Button onClick={onClick}>Go</Button>);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Go' }));
+    rerender(
+      <Button onClick={onClick} disabled>
+        Go
+      </Button>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Go' }));
+
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it('draws the spine variant for dark blocks', () => {
+    render(<Button variant="spine">Delete</Button>);
+
+    expect(screen.getByRole('button', { name: 'Delete' })).toHaveAttribute('data-variant', 'spine');
+  });
+});

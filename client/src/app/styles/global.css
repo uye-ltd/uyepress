@@ -1,0 +1,63 @@
+@import url('./tokens.css');
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-base);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height);
+  -webkit-font-smoothing: antialiased;
+  /* stylelint-disable-next-line property-no-vendor-prefix -- Safari supports only the prefixed property; the build adds no prefixes */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Only content can be selected; mark it with `data-selectable`. */
+input,
+textarea,
+[contenteditable='true'],
+[data-selectable] {
+  /* stylelint-disable-next-line property-no-vendor-prefix -- Safari supports only the prefixed property; the build adds no prefixes */
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Controls and headings inside content stay interface unless they are content themselves. */
+[data-selectable]
+  :is(button, [role='button'], [role='tab'], h1, h2, h3, h4, h5, h6):not([data-selectable]) {
+  /* stylelint-disable-next-line property-no-vendor-prefix -- Safari supports only the prefixed property; the build adds no prefixes */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+code {
+  font-family: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}

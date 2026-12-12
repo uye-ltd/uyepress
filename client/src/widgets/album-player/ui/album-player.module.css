@@ -1,0 +1,17 @@
+.player {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-2);
+  container: album-player / inline-size;
+}
+
+/* Takes the focus only to keep it in the player. */
+.player:focus {
+  outline: none;
+}
+
+.empty {
+  font-size: var(--font-size-sm);
+}
