@@ -10,8 +10,14 @@ RUN pnpm build && pnpm config:keys
 
 FROM nginx:1.30.9-alpine@sha256:f4d899d80aace5e118306956588eb256be0a1bcac97058d98e4788cd1c9082d5
 RUN apk add --no-cache jq
-ENV API_UPSTREAM=http://server:8010
+# NGINX_RESOLVER is Docker's embedded DNS; override it outside Docker.
+ENV API_UPSTREAM=http://server:8010 NGINX_RESOLVER=127.0.0.11
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY --from=build /app/dist-meta/config-keys.json /etc/uyepress/config-keys.json
-COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
-COPY --chmod=755 nginx/40-config-js.sh /docker-entrypoint.d/40-config-js.sh
+COPY nginx/server.conf.template /etc/uyepress/default.conf.template
+COPY nginx/proxy-headers.conf /etc/uyepress/proxy-headers.conf
+# The entrypoint renders the conf into /tmp/nginx/conf; the stock default.conf only includes it.
+RUN echo 'include /tmp/nginx/conf/*.conf;' > /etc/nginx/conf.d/default.conf
+COPY --chmod=755 nginx/40-runtime-config.sh /docker-entrypoint.d/40-runtime-config.sh
+HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=5 \
+  CMD wget -q -O /dev/null http://127.0.0.1/ || exit 1

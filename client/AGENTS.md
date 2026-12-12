@@ -50,7 +50,7 @@ pnpm deps:audit                  # audit production dependencies
 - Use non-rewriting checks (`pnpm fmt:check`, `pnpm lint`) for verification. Run `pnpm fmt` or `eslint --fix` only when you intend to edit files. The pre-commit hook rewrites staged files.
 - Do not edit generated files: `src/shared/api/generated/` (run `pnpm api:generate`) and `*.module.d.css.ts` (run `pnpm css:types`).
 - Report which checks ran, which were skipped, and why. `pnpm test:fast` is not the full suite: CI runs `pnpm check` (which includes coverage) and `pnpm deps:audit`; E2E and the build are not run in CI.
-- When changing runtime settings, update `src/shared/config/schema.ts` (with `.describe()`), `.env.example`, `docs/configuration.md`, and, if the key set changes, check that `pnpm config:keys` lists it (the nginx entrypoint `nginx/40-config-js.sh` renders `/config.js` from that list). Tests check that `.env.example` covers every setting.
+- When changing runtime settings, update `src/shared/config/schema.ts` (with `.describe()`), `.env.example`, `docs/configuration.md`, and, if the key set changes, check that `pnpm config:keys` lists it (the nginx entrypoint `nginx/40-runtime-config.sh` renders `/config.js` from that list). Tests check that `.env.example` covers every setting.
 - Keep `.env` and secrets untracked. Every setting in the config schema reaches the browser; never put secrets in them.
 
 ## Architecture
@@ -68,7 +68,7 @@ Read `docs/architecture.md`. In short:
 
 ### Configuration
 
-`src/shared/config/schema.ts` validates `window.__APP_CONFIG__`, which `/config.js` sets from the `APP_*` variables named in the schema; other `APP_*` variables are not published. The dev and preview servers build `/config.js` from `.env` (`scripts/runtime-config.ts`); in production the nginx image entrypoint (`nginx/40-config-js.sh`) renders it from the container's `APP_*` environment, using the keys `pnpm config:keys` writes to `dist-meta/config-keys.json`. `readAppConfig()` runs once in `main.tsx`; components receive configuration through dependencies, never by reading globals.
+`src/shared/config/schema.ts` validates `window.__APP_CONFIG__`, which `/config.js` sets from the `APP_*` variables named in the schema; other `APP_*` variables are not published. The dev and preview servers build `/config.js` from `.env` (`scripts/runtime-config.ts`); in production the nginx image entrypoint (`nginx/40-runtime-config.sh`) renders it from the container's `APP_*` environment, using the keys `pnpm config:keys` writes to `dist-meta/config-keys.json`. `readAppConfig()` runs once in `main.tsx`; components receive configuration through dependencies, never by reading globals.
 
 ### Logging and errors
 

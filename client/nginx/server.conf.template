@@ -25,13 +25,30 @@ server {
     gzip_min_length 256;
     gzip_types text/css text/javascript application/javascript application/json image/svg+xml text/plain;
 
+    # Resolve the upstream per request (Docker DNS), so nginx starts without the server and follows
+    # its IP changes. A variable in proxy_pass sends the original URI, query included, unchanged.
+    resolver ${NGINX_RESOLVER} valid=10s ipv6=off;
+    resolver_timeout 2s;
+    set $api_upstream ${API_UPSTREAM};
+
+    # SSI subrequest target for link previews (see index.html). It is meant to degrade: any failure
+    # becomes an empty body, which makes SSI render the stub block instead of an error page.
+    location = /api/v1/public/meta {
+        include /etc/uyepress/proxy-headers.conf;
+        proxy_pass $api_upstream;
+        proxy_intercept_errors on;
+        error_page 400 401 403 404 405 429 500 502 503 504 = @no_meta;
+    }
+
+    location @no_meta {
+        default_type text/html;
+        return 200 "";
+    }
+
     # API and health checks go to FastAPI; nothing else does.
     location ~ ^/(api/|live$|ready$) {
-        proxy_pass ${API_UPSTREAM};
-        proxy_set_header Host $http_host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $uye_forwarded_proto;
-        proxy_set_header X-Request-ID $uye_request_id;
+        include /etc/uyepress/proxy-headers.conf;
+        proxy_pass $api_upstream;
     }
 
     location /assets/ {
@@ -39,12 +56,16 @@ server {
         try_files $uri =404;
     }
 
+    # Generated at container start under /tmp, so the root filesystem can stay read-only.
     location = /config.js {
-        add_header Cache-Control "no-store";
-        try_files $uri =404;
+        alias /tmp/nginx/config.js;
+        add_header Cache-Control "no-cache";
     }
 
+    # The SPA shell (including the fallback for client routes) is the only SSI response.
     location / {
+        ssi on;
+        ssi_silent_errors on;
         add_header Cache-Control "no-cache";
         try_files $uri /index.html;
     }

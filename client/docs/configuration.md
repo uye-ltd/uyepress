@@ -3,7 +3,7 @@
 The application reads runtime configuration from `/config.js`, which exposes the `APP_*` variables
 listed below to the browser without the prefix; other `APP_*` variables are not published. The dev
 and preview servers build it from `.env` and the process environment; in production the nginx image
-entrypoint (`nginx/40-config-js.sh`) renders it at start from the container's `APP_*` environment, using the
+entrypoint (`nginx/40-runtime-config.sh`) renders it at start from the container's `APP_*` environment, using the
 keys that `pnpm config:keys` extracts from the schema. Never put secrets in these variables.
 
 | Variable           | Values                                     | Default   | Description                                                                                                 |

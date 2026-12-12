@@ -34,7 +34,7 @@ The LaunchAgents start both services at login. FastAPI serves only the API on po
 docker compose up --build -d   # http://127.0.0.1:8012
 ```
 
-The nginx client image serves the frontend and proxies the API to the server image; secrets come from `server/.env` at run time and data lives in the `uyepress-data` volume. In production the client container sits behind the infra-edge gateway (TLS, rate limits, security headers), which proxies to `127.0.0.1:8012`. See the [local runbook](docs/agents/local-dev.md#containers).
+The nginx client image serves the frontend and proxies the API to the server image (`API_UPSTREAM`, default `http://server:8010`); secrets come from `server/.env` at run time and data lives in the `uyepress-data` volume. In production the client container sits behind the infra-edge gateway (TLS, rate limits, security headers), which proxies to `127.0.0.1:8012`. See the [local runbook](docs/agents/local-dev.md#containers).
 
 ## Writing and publishing
 

@@ -24,7 +24,7 @@ export function renderRuntimeConfig(env: Record<string, string | undefined>): st
 
 /**
  * Serves `/config.js` from the schema's `APP_*` settings in `.env` files and the process environment for the
- * dev and preview servers. In production the nginx image entrypoint (client/nginx/40-config-js.sh) renders `/config.js` from the same keys.
+ * dev and preview servers. In production the nginx image entrypoint (client/nginx/40-runtime-config.sh) renders `/config.js` from the same keys.
  */
 export function runtimeConfigPlugin(): Plugin {
   let body = '';
