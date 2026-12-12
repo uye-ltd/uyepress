@@ -29,5 +29,5 @@ Playwright runs `tests/e2e/*.spec.ts` in Chromium against the production bundle 
 ```bash
 pnpm exec playwright install chromium   # once
 pnpm test:e2e
-E2E_BASE_URL=http://127.0.0.1:8010 pnpm test:e2e   # against a running server with APP_ENABLE_MOCKS=true
+E2E_BASE_URL=http://127.0.0.1:8012 pnpm test:e2e   # against the client container with APP_ENABLE_MOCKS=true
 ```

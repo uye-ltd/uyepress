@@ -123,7 +123,7 @@ Publishing: `useRenderedPost` debounces the current draft and shares the server 
 
 ## Errors and logging
 
-- Invalid or missing runtime configuration (`/config.js`) stops startup and shows the message on the page.
+- Invalid or missing runtime configuration (`/config.js`, rendered in production by the nginx entrypoint from `APP_*` variables) stops startup and shows the message on the page.
 - Route render errors show `RouteError` and are logged. Uncaught render errors go to the logger through `createRoot` options.
 - Queries retry once, and only after transient failures (`isTransientError()`: no response, `408`, `429`, or `5xx`). Failed queries and mutations are logged by the query client caches. Forms show mutation failures inline. Other actions report them with `useToast()` from `shared/ui`, whose `ToastProvider` is mounted in `AppProviders`.
 - `shared/lib/logger` defines the `Logger` port, with console, JSON, and no-op implementations. To send logs to an error-tracking service, implement the port and wire it in `app/main.tsx`.

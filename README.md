@@ -6,8 +6,9 @@ A local, single-user editor of music reviews for Telegram. Enter an artist and a
 
 ```
 server/   FastAPI app (package `app`, distribution `uyepress`): SQLite, deadwax lookup, Telegram publishing, scheduler
-client/   React + Vite editor (Feature-Sliced Design), served by FastAPI in the packaged build
-scripts/  LaunchAgent installers, frontend sync, wheel build
+client/   React + Vite editor (Feature-Sliced Design), served by nginx in its own image
+scripts/  LaunchAgent installers
+compose.yaml  nginx client and API server containers
 docs/     agent guides (docs/agents/)
 ```
 
@@ -20,13 +21,20 @@ Install macOS command-line tools, [mise](https://mise.jdx.dev/), and [uv](https:
 ```sh
 cd server && uv sync --all-groups && cd ..
 cd client && mise install && mise exec -- pnpm install --frozen-lockfile && cd ..
-./scripts/sync-frontend.sh
 ./scripts/install-launch-agent.sh
 ./scripts/install-vite-launch-agent.sh
 open http://127.0.0.1:8011/
 ```
 
-The LaunchAgents start both services at login. FastAPI serves the packaged frontend on port 8010. Vite serves the development frontend on port 8011. See the [local runbook](docs/agents/local-dev.md) for restart and packaging commands.
+The LaunchAgents start both services at login. FastAPI serves only the API on port 8010. Vite serves the development frontend on port 8011. See the [local runbook](docs/agents/local-dev.md) for restart commands.
+
+## Containers
+
+```sh
+docker compose up --build -d   # http://127.0.0.1:8012
+```
+
+The nginx client image serves the frontend and proxies the API to the server image; secrets come from `server/.env` at run time and data lives in the `uyepress-data` volume. In production the client container sits behind the infra-edge gateway (TLS, rate limits, security headers), which proxies to `127.0.0.1:8012`. See the [local runbook](docs/agents/local-dev.md#containers).
 
 ## Writing and publishing
 
@@ -38,7 +46,7 @@ Set the Telegram bot token and optional deadwax API keys in `server/.env`; the [
 
 ## Listening
 
-The player beside the post preview plays the albums linked in the technical part. Bandcamp needs nothing. Spotify needs Premium, the Spotify client ID and secret in `server/.env`, and the redirect URIs `http://127.0.0.1:8010/` and `http://127.0.0.1:8011/` in the Spotify app. Open the app by `127.0.0.1`, not `localhost`. See [Listening to albums](server/README.md#listening-to-albums).
+The player beside the post preview plays the albums linked in the technical part. Bandcamp needs nothing. Spotify needs Premium, the Spotify client ID and secret in `server/.env`, and the redirect URIs `http://127.0.0.1:8011/` (and `http://127.0.0.1:8012/` for the containers) in the Spotify app. Open the app by `127.0.0.1`, not `localhost`. See [Listening to albums](server/README.md#listening-to-albums).
 
 ## Channels
 

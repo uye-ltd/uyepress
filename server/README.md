@@ -78,8 +78,8 @@ Reference lookups work without keys; each key enables one more source.
 The album player beside the post preview plays Spotify albums in the browser, and Bandcamp albums without an account.
 
 1. Set the Spotify client ID and secret above, and restart the server.
-2. In the Spotify app settings, add the redirect URIs `http://127.0.0.1:8010/` and `http://127.0.0.1:8011/`, exactly as written (with the trailing slash). Spotify refuses `localhost`.
-3. Open uyepress at `http://127.0.0.1:8010/` or `http://127.0.0.1:8011/`, not `localhost`, and press **Connect Spotify** in the player.
+2. In the Spotify app settings, add the redirect URIs `http://127.0.0.1:8011/` (and `http://127.0.0.1:8012/` for the containers), exactly as written (with the trailing slash). Spotify refuses `localhost`.
+3. Open uyepress at `http://127.0.0.1:8011/` (or `http://127.0.0.1:8012/` for the containers), not `localhost`, and press **Connect Spotify** in the player.
 4. The owner of the Spotify app and the listener need Spotify Premium. While the Spotify app is in development mode, add every other listener under User Management in its settings (name and Spotify email).
 
 ## Layout

@@ -1,0 +1,32 @@
+# Production-shaped stack: nginx client on 127.0.0.1:8012, API server on the internal network.
+# Secrets come from server/.env at run time and never enter an image.
+services:
+  server:
+    build: ./server
+    env_file: server/.env
+    environment:
+      # `environment` overrides env_file, so a local data path in server/.env cannot leak in.
+      UYEPRESS_DATA_DIR: /data
+      # The client forwards the browser's Host header; add the public domain here.
+      UYEPRESS_ALLOWED_HOSTS: ${UYEPRESS_ALLOWED_HOSTS:-["localhost","127.0.0.1","server"]}
+    volumes:
+      - uyepress-data:/data
+    restart: unless-stopped
+
+  client:
+    build: ./client
+    ports:
+      - "127.0.0.1:8012:80"
+    # Passed through only when set in the shell: an empty value would still count as set.
+    environment:
+      - APP_API_BASE_URL
+      - APP_ENABLE_MOCKS
+      - APP_LOG_FORMAT
+      - APP_LOG_LEVEL
+    depends_on:
+      server:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  uyepress-data:

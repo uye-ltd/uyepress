@@ -15,9 +15,9 @@ Before editing, read every guide that applies.
 
 ## Local verification
 
-- Keep FastAPI on port 8010 and Vite on 8011. Ports 8000–8002 belong to mixtable on the same machine; never bind them. Inspect frontend changes in Vite, which proxies `/api` to FastAPI.
-- Restart FastAPI after backend changes. To refresh its packaged frontend, run `./scripts/sync-frontend.sh` from the root, then restart FastAPI.
-- Before reporting a change complete, confirm HTTP 200 on `:8010/` and `:8011/`. See the [local runbook](docs/agents/local-dev.md) for the LaunchAgent commands.
+- Keep FastAPI on port 8010 and Vite on 8011; the compose stack uses 8012. Ports 8000–8002 belong to mixtable on the same machine; never bind them. Inspect frontend changes in Vite, which proxies `/api` to FastAPI.
+- Restart FastAPI after backend changes.
+- Before reporting a change complete, confirm HTTP 200 on `:8010/live` and `:8011/` (FastAPI serves only the API, so `:8010/` answers 404). See the [local runbook](docs/agents/local-dev.md) for the LaunchAgent commands.
 
 ## Commits
 

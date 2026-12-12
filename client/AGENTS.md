@@ -4,7 +4,7 @@ This file describes repository conventions for coding agents. Each layer in `src
 
 ## Project Overview
 
-The uyepress review editor interface: a React single-page application served in production by the uyepress FastAPI server. It uses Feature-Sliced Design with ports and adapters, TanStack Router and Query, an API client generated from OpenAPI, CSS Modules with design tokens on Base UI primitives, and runtime configuration from `/config.js`.
+The uyepress review editor interface: a React single-page application served in production by an nginx image that also proxies the API. It uses Feature-Sliced Design with ports and adapters, TanStack Router and Query, an API client generated from OpenAPI, CSS Modules with design tokens on Base UI primitives, and runtime configuration from `/config.js`.
 
 Package: `uyepress-client` | Entry point: `src/app/main.tsx` | Tooling: Node 24 LTS and pnpm 12 pinned in `mise.toml`
 
@@ -50,7 +50,7 @@ pnpm deps:audit                  # audit production dependencies
 - Use non-rewriting checks (`pnpm fmt:check`, `pnpm lint`) for verification. Run `pnpm fmt` or `eslint --fix` only when you intend to edit files. The pre-commit hook rewrites staged files.
 - Do not edit generated files: `src/shared/api/generated/` (run `pnpm api:generate`) and `*.module.d.css.ts` (run `pnpm css:types`).
 - Report which checks ran, which were skipped, and why. `pnpm test:fast` is not the full suite: CI runs `pnpm check` (which includes coverage) and `pnpm deps:audit`; E2E and the build are not run in CI.
-- When changing runtime settings, update `src/shared/config/schema.ts` (with `.describe()`), `.env.example`, `docs/configuration.md`, and the server code that renders `/config.js`. Tests check that `.env.example` covers every setting.
+- When changing runtime settings, update `src/shared/config/schema.ts` (with `.describe()`), `.env.example`, `docs/configuration.md`, and, if the key set changes, check that `pnpm config:keys` lists it (the nginx entrypoint `nginx/40-config-js.sh` renders `/config.js` from that list). Tests check that `.env.example` covers every setting.
 - Keep `.env` and secrets untracked. Every setting in the config schema reaches the browser; never put secrets in them.
 
 ## Architecture
@@ -68,7 +68,7 @@ Read `docs/architecture.md`. In short:
 
 ### Configuration
 
-`src/shared/config/schema.ts` validates `window.__APP_CONFIG__`, which `/config.js` sets from the `APP_*` variables named in the schema; other `APP_*` variables are not published. The dev and preview servers build `/config.js` from `.env` (`scripts/runtime-config.ts`); in production FastAPI renders it. `readAppConfig()` runs once in `main.tsx`; components receive configuration through dependencies, never by reading globals.
+`src/shared/config/schema.ts` validates `window.__APP_CONFIG__`, which `/config.js` sets from the `APP_*` variables named in the schema; other `APP_*` variables are not published. The dev and preview servers build `/config.js` from `.env` (`scripts/runtime-config.ts`); in production the nginx image entrypoint (`nginx/40-config-js.sh`) renders it from the container's `APP_*` environment, using the keys `pnpm config:keys` writes to `dist-meta/config-keys.json`. `readAppConfig()` runs once in `main.tsx`; components receive configuration through dependencies, never by reading globals.
 
 ### Logging and errors
 

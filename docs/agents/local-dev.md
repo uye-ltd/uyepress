@@ -1,13 +1,13 @@
-# Local services and packaging
+# Local services and containers
 
-Run installers and packaging scripts from the repository root.
+Run installers and `docker compose` from the repository root.
 
 | Service | LaunchAgent               | Port | Installer                                |
 | ------- | ------------------------- | ---- | ---------------------------------------- |
 | FastAPI | `dev.uyepress.local`      | 8010 | `./scripts/install-launch-agent.sh`      |
 | Vite    | `dev.uyepress.vite.local` | 8011 | `./scripts/install-vite-launch-agent.sh` |
 
-- Ports 8000–8002 belong to mixtable on the same machine. Never start uyepress there.
+- Ports 8000–8002 belong to mixtable on the same machine. Never start uyepress there. The compose stack publishes only `127.0.0.1:8012`; never bind 8010 or 8011 from a container.
 - Find agents with `launchctl list | rg -F -e dev.uyepress.local -e dev.uyepress.vite.local`. Install missing agents and avoid starting a second server on an occupied port.
 - Restart with `launchctl kickstart -k "gui/$(id -u)/<label>"`. Restart FastAPI after backend changes or after editing `server/.env`. Vite normally stays running.
 - FastAPI must keep running (`KeepAlive`, `RunAtLoad`): the scheduler publishes delayed posts from inside the server process.
@@ -21,14 +21,16 @@ The FastAPI agent runs in `server/`, so the server reads `server/.env` (`UYEPRES
 ## Readiness
 
 ```sh
-for endpoint in 8010/live 8010/ 8011/; do
+for endpoint in 8010/live 8011/; do
   curl --noproxy '*' --fail --silent --show-error --output /dev/null \
     --write-out '%{http_code}
 ' "http://127.0.0.1:$endpoint" || exit 1
 done
 ```
 
-## Packaging
+## Containers
 
-- `./scripts/sync-frontend.sh` builds React and replaces stale assets in the ignored `server/src/app/frontend/`. FastAPI serves `/config.js` from `APP_*` values.
-- For a wheel, run `./scripts/build-wheel.sh`, which syncs assets before `uv build` in `server/`.
+- `docker compose up --build -d` starts the nginx client image (`client/Dockerfile`) at http://127.0.0.1:8012 and the API image (`server/Dockerfile`) behind it on the internal network. nginx serves the static files, renders `/config.js` from `APP_*` variables at start (only those set in the shell), and proxies `/api`, `/live`, and `/ready` to the server. `docker compose down` stops it; add `-v` to delete the data volume.
+- Secrets come from `server/.env` through `env_file` at run time and never enter an image. Compose overrides `UYEPRESS_DATA_DIR` with `/data`, a path inside the `uyepress-data` volume (`<project>_uyepress-data`), so the database and covers survive `down` and `up`.
+- The client forwards the browser's `Host` header, so `UYEPRESS_ALLOWED_HOSTS` (a JSON list, default `["localhost","127.0.0.1","server"]`) must include the public domain in production.
+- Deployment shape: the client container sits behind the separate infra-edge gateway, which does TLS, rate limits, and security headers and proxies a site to `127.0.0.1:8012`. Follow-up: add a uyepress site to infra-edge.

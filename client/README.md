@@ -1,6 +1,6 @@
 # uyepress interface
 
-React source for the uyepress review editor. The production build is served by the FastAPI server.
+React source for the uyepress review editor. The production build is served by nginx (`Dockerfile`), which proxies the API to the FastAPI server.
 
 Use Node 24 and pnpm 12 from `mise.toml`. Run `pnpm install --frozen-lockfile`, then `pnpm dev` for Vite development at `http://127.0.0.1:8011/`; `/api` is proxied to FastAPI at `http://127.0.0.1:8010/`.
 
