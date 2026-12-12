@@ -1,4 +1,4 @@
-import { albumsSpotifyClient, albumsStream, albumsTracks } from '@/shared/api';
+import { albumsStream, albumsTracks, publicSpotifyClient } from '@/shared/api';
 import type { ApiClient } from '@/shared/api';
 
 import type { AlbumRepository } from '../model/repository';
@@ -23,8 +23,9 @@ export function createHttpAlbumRepository(client: ApiClient): AlbumRepository {
       });
       return data.url;
     },
+    // The client ID is public, so readers can play without an admin session.
     spotifyClientId: async () => {
-      const { data } = await albumsSpotifyClient({ client, throwOnError: true });
+      const { data } = await publicSpotifyClient({ client, throwOnError: true });
       return data.client_id;
     },
   };

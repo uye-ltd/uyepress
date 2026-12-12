@@ -13,8 +13,12 @@ import {
   createSpotifySession,
 } from '@/entities/playback';
 import type { AlbumRepository, PlaybackAdapter, SpotifyRedirect } from '@/entities/playback';
+import { createHttpPublishedReviewRepository } from '@/entities/published-review';
+import type { PublishedReviewRepository } from '@/entities/published-review';
 import { createHttpReviewRepository } from '@/entities/review';
 import type { ReviewRepository } from '@/entities/review';
+import { createHttpSessionRepository } from '@/entities/session';
+import type { SessionRepository } from '@/entities/session';
 import { createApiClient, isTransientError } from '@/shared/api';
 import type { ApiClient } from '@/shared/api';
 import type { AppConfig } from '@/shared/config';
@@ -30,6 +34,8 @@ export interface AppDependencies {
   readonly coverRepository: CoverRepository;
   readonly channelRepository: ChannelRepository;
   readonly albumRepository: AlbumRepository;
+  readonly sessionRepository: SessionRepository;
+  readonly publishedReviewRepository: PublishedReviewRepository;
   /** Services that can play albums in this browser. */
   readonly playbackAdapters: readonly PlaybackAdapter[];
 }
@@ -78,6 +84,8 @@ export function createDependencies(
     coverRepository: createHttpCoverRepository(apiClient),
     channelRepository: createHttpChannelRepository(apiClient),
     albumRepository,
+    sessionRepository: createHttpSessionRepository(apiClient),
+    publishedReviewRepository: createHttpPublishedReviewRepository(apiClient),
     playbackAdapters: [
       createSpotifyAdapter(spotifySession),
       createBandcampAdapter(albumRepository),

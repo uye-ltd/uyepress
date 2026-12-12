@@ -6,6 +6,7 @@ import type { DossierRepository } from './repository';
 export const dossierKeys = {
   all: ['dossiers'] as const,
   detail: (reviewId: string) => [...dossierKeys.all, reviewId] as const,
+  published: (slug: string) => [...dossierKeys.all, 'published', slug] as const,
 };
 
 /** Query options for dossiers read through `repository`. */
@@ -16,5 +17,11 @@ export const dossierQueries = {
       queryFn: () => repository.get(reviewId),
       // A dossier changes only when a lookup runs again, which invalidates it.
       staleTime: Number.POSITIVE_INFINITY,
+    }),
+  published: (repository: DossierRepository, slug: string) =>
+    queryOptions({
+      queryKey: dossierKeys.published(slug),
+      queryFn: () => repository.getPublished(slug),
+      staleTime: 5 * 60_000,
     }),
 };

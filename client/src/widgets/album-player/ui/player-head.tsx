@@ -22,12 +22,13 @@ export interface PlayerHeadProps {
 
 /** The line under the buttons: the seek bar, or why nothing plays, and the refresh button. */
 export function PlayerHead(props: PlayerHeadProps): ReactNode {
+  const { refreshable } = useAlbumPlayer();
   return (
     <div className={styles.head}>
       <div className={styles.content}>
         <PlayerStatus {...props} />
       </div>
-      <RefreshAlbumButton url={props.album.url} />
+      {refreshable && <RefreshAlbumButton url={props.album.url} />}
     </div>
   );
 }

@@ -20,7 +20,7 @@ export function HomePage(): ReactNode {
         </p>
         <CreateReviewForm
           onCreated={(review) => {
-            void navigate({ to: '/reviews/$reviewId', params: { reviewId: review.id } });
+            void navigate({ to: '/admin/reviews/$reviewId', params: { reviewId: review.id } });
           }}
         />
       </Panel>

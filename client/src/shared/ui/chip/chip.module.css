@@ -47,6 +47,11 @@
   cursor: pointer;
 }
 
+.chipButton[data-variant='toggle'] {
+  border: var(--border);
+  background-color: var(--color-field);
+}
+
 .chipButton:hover {
   background-color: var(--color-hover);
 }

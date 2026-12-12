@@ -44,6 +44,7 @@ function LoadedPreview({ review }: { readonly review: Review }): ReactNode {
     tech: draft.tech,
     post_mode: draft.postMode,
     cover_id: review.cover_id,
+    review_id: review.id,
   });
   const covers = useQuery(coverQueries.list(useCoverRepository(), review.id));
   const coverUrl = covers.data?.find((cover) => cover.id === review.cover_id)?.image_url ?? null;

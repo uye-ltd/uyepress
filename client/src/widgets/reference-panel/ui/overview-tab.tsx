@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
 
-import { FactList } from '@/entities/dossier';
+import { FactList, IdentityFacts } from '@/entities/dossier';
 import type { Dossier } from '@/entities/dossier';
 
 import { Discrepancies } from './discrepancies';
 import { ExternalIds } from './external-ids';
-import { IdentityFacts } from './identity-facts';
 
 import styles from './reference-panel.module.css';
 

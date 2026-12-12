@@ -13,6 +13,7 @@ import type {
 } from '@/shared/api';
 
 import { createDossierFixture } from './dossier-fixture';
+import { slugBase, uniqueSlug } from './slugs';
 
 const SERVICES: readonly LinkService[] = ['apple', 'spotify', 'yandex', 'youtube', 'bandcamp'];
 const TAG_KINDS = ['genre', 'secondary_genre', 'style'];
@@ -33,6 +34,8 @@ interface StoredReview {
 /** In-memory reviews, dossiers, and covers behind the mock handlers. */
 export interface ReviewsDb {
   list(filter?: { status?: ReviewStatus | null; q?: string | null }): ReviewSummary[];
+  /** Every review, newest change first. */
+  all(): Review[];
   find(id: string): Review | undefined;
   create(artist: string, album: string, hints?: Partial<Hints>): Review;
   update(id: string, changes: UpdateReview): Review | undefined | 'unknown-cover';
@@ -49,12 +52,72 @@ export interface ReviewsDb {
   reset(): void;
 }
 
+/** A review that starts published, with the author's text and tech part. */
+export interface SeedPublication {
+  /** Publication time, ISO 8601. */
+  readonly at: string;
+  readonly channel?: string;
+  readonly year?: number | null;
+  readonly label?: string | null;
+  readonly tags?: readonly string[];
+  /** Paragraphs of the body. */
+  readonly body?: readonly string[];
+}
+
+/** A review to start with: artist and album, whether its lookup has completed, and its publication. */
+export interface SeedReview {
+  readonly artist: string;
+  readonly album: string;
+  readonly done?: boolean;
+  readonly published?: SeedPublication;
+}
+
 export interface ReviewsDbOptions {
   /** How long a queued lookup takes; it is running for the second half. */
   readonly lookupDelayMs?: number;
-  /** Reviews to start with: artist and album, and whether their lookup has completed. */
-  readonly seed?: readonly { artist: string; album: string; done?: boolean }[];
+  readonly seed?: readonly SeedReview[];
   readonly now?: () => number;
+}
+
+let messageIds = 100;
+
+/** A body of plain paragraphs. */
+function bodyOf(paragraphs: readonly string[]): Review['body'] {
+  return {
+    type: 'doc',
+    content: paragraphs.map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })),
+  };
+}
+
+/** Turns a lookup-completed review into one published to a channel, as the seed describes it. */
+function publishSeed(review: Review, seed: SeedPublication): Review {
+  const channel = seed.channel ?? 'uyebar radio';
+  const messageId = (messageIds += 1);
+  return {
+    ...review,
+    status: 'published',
+    body: bodyOf(seed.body ?? []),
+    tech: {
+      ...review.tech,
+      ...(seed.year === undefined ? {} : { year: seed.year }),
+      ...(seed.label === undefined ? {} : { label: seed.label }),
+      ...(seed.tags === undefined ? {} : { tags: [...seed.tags] }),
+    },
+    publication: {
+      id: crypto.randomUUID(),
+      kind: 'channel',
+      mode: review.post_mode,
+      channel_id: null,
+      channel_title: channel,
+      message_id: messageId,
+      message_url: `https://t.me/uyebar/${String(messageId)}`,
+      silent: false,
+      scheduled_at: null,
+      published_at: seed.at,
+      edited_at: null,
+      error: null,
+    },
+  };
 }
 
 /** Normalizes a tag name into a hashtag like the server. */
@@ -197,6 +260,22 @@ export function createReviewsDb({
   let reviews = new Map<string, StoredReview>();
   const iso = (): string => new Date(now()).toISOString();
 
+  // Like the server: a slug follows the record until the review is published.
+  const withSlug = (review: Review): Review => {
+    if (review.status === 'published' && review.slug !== undefined && review.slug !== null) {
+      return review;
+    }
+    const base = slugBase(
+      review.tech.artist.trim() || review.artist_query,
+      review.tech.title.trim() || review.album_query,
+    );
+    const taken = (slug: string): boolean =>
+      [...reviews.values()].some(
+        (stored) => stored.review.id !== review.id && stored.review.slug === slug,
+      );
+    return { ...review, slug: uniqueSlug(base, review.slug ?? null, taken) };
+  };
+
   const complete = (stored: StoredReview): void => {
     const { review } = stored;
     if (/fail/i.test(review.artist_query)) {
@@ -241,7 +320,7 @@ export function createReviewsDb({
       ];
     }
     stored.dossier = dossier;
-    stored.review = {
+    stored.review = withSlug({
       ...review,
       tech,
       tech_auto: auto,
@@ -249,7 +328,7 @@ export function createReviewsDb({
       lookup_status: 'done',
       lookup_error: null,
       updated_at: iso(),
-    };
+    });
   };
 
   // Lookups progress when the review is read, like a background job polled by the client.
@@ -286,7 +365,7 @@ export function createReviewsDb({
   const create = (artist: string, album: string, given: Partial<Hints> = {}): Review => {
     const at = iso();
     const hints: Hints = { year: given.year ?? null, label: given.label ?? null };
-    const review: Review = {
+    const review: Review = withSlug({
       id: crypto.randomUUID(),
       artist_query: artist,
       album_query: album,
@@ -301,7 +380,7 @@ export function createReviewsDb({
       lookup_error: null,
       created_at: at,
       updated_at: at,
-    };
+    });
     reviews.set(review.id, { review, hints, queuedAt: now(), dossier: null, covers: [] });
     return review;
   };
@@ -311,8 +390,14 @@ export function createReviewsDb({
     for (const item of seed) {
       const review = create(item.artist, item.album);
       const stored = reviews.get(review.id);
-      if (item.done === true && stored !== undefined) {
+      if (stored === undefined) {
+        continue;
+      }
+      if (item.done === true || item.published !== undefined) {
         complete(stored);
+      }
+      if (item.published !== undefined) {
+        stored.review = withSlug(publishSeed(stored.review, item.published));
       }
     }
   };
@@ -329,6 +414,10 @@ export function createReviewsDb({
         )
         .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
     },
+    all: () =>
+      [...reviews.values()]
+        .map((stored) => advance(stored).review)
+        .sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
     find: (id) => get(id)?.review,
     create,
     update: (id, changes) => {
@@ -340,7 +429,7 @@ export function createReviewsDb({
       if (coverId !== null && !stored.covers.some((cover) => cover.id === coverId)) {
         return 'unknown-cover';
       }
-      stored.review = applyChanges(stored.review, changes, iso());
+      stored.review = withSlug(applyChanges(stored.review, changes, iso()));
       return stored.review;
     },
     remove: (id) => reviews.delete(id),

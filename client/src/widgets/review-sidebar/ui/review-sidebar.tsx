@@ -98,10 +98,14 @@ export function ReviewSidebar({
           {visible.map((review) => (
             <li key={review.id}>
               <ReviewListItem
-                review={review}
+                record={review}
+                tab={STATUS_LABELS[review.status]}
+                lookupStatus={review.lookup_status}
                 href={getHref(review.id)}
                 active={review.id === activeReviewId}
-                onSelect={onSelect}
+                onSelect={() => {
+                  onSelect(review.id);
+                }}
                 thumbnail={
                   <CoverThumbnail
                     src={review.cover_id === null ? null : covers.thumbnailUrl(review.cover_id)}

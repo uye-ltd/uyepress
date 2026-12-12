@@ -5,8 +5,23 @@ export const test = base.extend<{
   /** Browser errors a test expects; any other error fails it. */
   allowedBrowserErrors: readonly RegExp[];
   failOnBrowserErrors: undefined;
+  /** Whether the page starts with the mock admin session (kept in `sessionStorage`). */
+  signedIn: boolean;
+  signIn: undefined;
 }>({
   allowedBrowserErrors: [[], { option: true }],
+  signedIn: [true, { option: true }],
+  signIn: [
+    async ({ page, signedIn }, use) => {
+      if (signedIn) {
+        await page.addInitScript(() => {
+          sessionStorage.setItem('uyepress-mock-admin', 'true');
+        });
+      }
+      await use(undefined);
+    },
+    { auto: true },
+  ],
   failOnBrowserErrors: [
     async ({ page, allowedBrowserErrors }, use) => {
       const errors: string[] = [];

@@ -57,6 +57,15 @@ const notFound = (detail: string) => fail({ status: 404, detail });
 const conflict = (detail: string) => fail({ status: 409, detail });
 const invalid = (detail: string) => fail({ status: 422, detail });
 
+/** Base URL of the public site in rendered posts, as `UYEPRESS_PUBLIC_BASE_URL` sets it. */
+const SITE_BASE_URL = 'https://press.uye.rocks';
+
+function siteUrl(review: Review): string | null {
+  return review.slug === undefined || review.slug === null
+    ? null
+    : `${SITE_BASE_URL}/reviews/${review.slug}`;
+}
+
 /** Whether a mock result is a failure. */
 export function isFailure<T extends object>(
   result: Result<T>,
@@ -152,6 +161,7 @@ export function createPublishingDb(
       review.tech,
       review.post_mode,
       review.cover_id === null ? null : (reviews.findCover(review.cover_id) ?? null),
+      siteUrl(review),
     );
 
   /** Checks everything a send needs; returns the channel or why it cannot be sent. */
@@ -283,7 +293,17 @@ export function createPublishingDb(
       if (cover === undefined) {
         return notFound('Cover not found');
       }
-      return renderPostMock(request.body, request.tech, request.post_mode, cover);
+      const review =
+        request.review_id === undefined || request.review_id === null
+          ? undefined
+          : reviews.find(request.review_id);
+      return renderPostMock(
+        request.body,
+        request.tech,
+        request.post_mode,
+        cover,
+        review === undefined ? null : siteUrl(review),
+      );
     },
     render: (reviewId) => withReview(reviewId, postOf),
     publish: (reviewId, channelId, silent) =>

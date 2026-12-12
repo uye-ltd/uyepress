@@ -1,0 +1,45 @@
+.viewer {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(18rem, 26rem);
+  gap: var(--space-4);
+  height: 100%;
+  padding: var(--space-4);
+}
+
+.image {
+  display: block;
+  box-sizing: border-box;
+  max-width: 100%;
+  height: calc(100vh - 2 * var(--space-4));
+  aspect-ratio: 1;
+  border: var(--border);
+  object-fit: cover;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.close {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.record {
+  font-size: var(--font-size-lg);
+}
+
+@media (width <= 60rem) {
+  .viewer {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    overflow-y: auto;
+  }
+
+  .image {
+    width: 100%;
+    height: auto;
+  }
+}

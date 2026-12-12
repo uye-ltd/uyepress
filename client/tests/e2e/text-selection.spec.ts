@@ -7,7 +7,7 @@ const userSelect = (locator: Locator): Promise<string> =>
   locator.evaluate((element) => getComputedStyle(element).userSelect);
 
 async function openReview(page: Page): Promise<void> {
-  await page.goto('/');
+  await page.goto('/admin');
   await page
     .getByRole('list', { name: 'Review list' })
     .getByRole('link', { name: /Daniel Crommie/ })
@@ -142,7 +142,7 @@ test.describe('toasts', () => {
 });
 
 test('a field error inside a dialog can be selected', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/admin');
   await page.getByRole('button', { name: 'New review' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Create review' }).click();

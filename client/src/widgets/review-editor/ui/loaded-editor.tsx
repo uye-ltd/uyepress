@@ -46,6 +46,7 @@ export function LoadedEditor({
     tech: draft.tech,
     post_mode: draft.postMode,
     cover_id: review.cover_id,
+    review_id: review.id,
   });
   const titleId = `review-title-${review.id}`;
 

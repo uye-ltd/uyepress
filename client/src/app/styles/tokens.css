@@ -32,6 +32,7 @@
   --color-highlight-contrast: #111;
   --color-spine: #111;
   --color-spine-text: #fbfaf6;
+  --color-spine-muted: #bdbcb6;
   --color-spine-hover: #2d2b26;
   --color-spine-warning: #f2c462;
   --color-spine-danger: #ff8f97;
@@ -88,6 +89,7 @@
   --control-height-lg: 2.75rem;
   --content-width: 48rem;
   --sidebar-width: 18.75rem;
+  --reader-panel-width: clamp(24rem, 30vw, 32rem);
 
   /* Columns of the side panel beside the editor: they shrink so that the editor keeps its controls. */
   --post-column-width: clamp(23rem, 100vw - 1072px, 31rem);

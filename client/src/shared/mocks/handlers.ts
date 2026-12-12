@@ -1,10 +1,15 @@
 import { http, HttpResponse } from 'msw';
 
 import { apiSchemas } from '@/shared/api';
+import type { AlbumSource } from '@/shared/api';
 
 import { findAlbum, silence } from './albums';
+import { createAuthDb } from './auth-db';
+import type { AuthDb } from './auth-db';
 import { createPublishingDb, isFailure } from './publishing-db';
 import type { MockFailure, PublishingDb } from './publishing-db';
+import { createReader } from './reader';
+import type { Reader } from './reader';
 import { createReviewsDb } from './reviews-db';
 import type { ReviewsDb } from './reviews-db';
 
@@ -63,11 +68,22 @@ export function createHandlers(
   db: ReviewsDb = createReviewsDb(),
   baseUrl = '',
   publishing: PublishingDb = createPublishingDb(db),
+  auth: AuthDb = createAuthDb(),
 ) {
   const reviews = `${baseUrl}/api/v1/reviews`;
   const channels = `${baseUrl}/api/v1/channels`;
   const json = (request: Request): Promise<unknown> => request.json().catch(() => null);
   return [
+    // Keep first: like `require_admin`, every route but auth and public ones needs the session.
+    http.all(`${baseUrl}/api/v1/*`, ({ request }) => {
+      const path = new URL(request.url).pathname.slice(baseUrl.length);
+      const open = path.startsWith('/api/v1/auth/') || path.startsWith('/api/v1/public/');
+      return open || auth.admin()
+        ? undefined
+        : failureResponse({ status: 401, type: 'admin-required', detail: 'Sign in as the admin' });
+    }),
+    ...authHandlers(auth, baseUrl, json),
+    ...publicHandlers(createReader(db), baseUrl),
     ...albumHandlers(baseUrl),
     ...publishingHandlers(publishing, baseUrl, json),
     http.get(reviews, ({ request }) => {
@@ -173,6 +189,112 @@ export function createHandlers(
 
     // Keep last: API routes without a mock answer like the backend does for unknown routes.
     http.all(`${baseUrl}/api/*`, () => problem(404, 'Not Found', 'No mock handler for this route')),
+  ];
+}
+
+function authHandlers(auth: AuthDb, baseUrl: string, json: (request: Request) => Promise<unknown>) {
+  const base = `${baseUrl}/api/v1/auth`;
+  return [
+    http.get(`${base}/me`, () => HttpResponse.json({ admin: auth.admin() })),
+    http.post(`${base}/login`, async ({ request }) => {
+      const body = apiSchemas.zLoginRequest.safeParse(await json(request));
+      if (!body.success) {
+        return invalidBody();
+      }
+      return auth.signIn(body.data.password)
+        ? HttpResponse.json({ admin: true })
+        : failureResponse({ status: 401, type: 'invalid-password', detail: 'Wrong password' });
+    }),
+    http.post(`${base}/logout`, () => {
+      auth.signOut();
+      return HttpResponse.json({ admin: false });
+    }),
+  ];
+}
+
+const reviewNotFound = (): Response => problem(404, 'Not Found', 'No published review');
+
+function publicHandlers(reader: Reader, baseUrl: string) {
+  const base = `${baseUrl}/api/v1/public`;
+  const number = (value: string | null): number | null => (value === null ? null : Number(value));
+  const service = (value: string): AlbumSource | undefined =>
+    value === 'spotify' || value === 'bandcamp' ? value : undefined;
+  return [
+    http.get(`${base}/reviews`, ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      const page = reader.list({
+        q: params.get('q'),
+        tags: params.getAll('tags'),
+        decade: number(params.get('decade')),
+        year: number(params.get('year')),
+        sort: params.get('sort'),
+        cursor: params.get('cursor'),
+        limit: number(params.get('limit')),
+      });
+      return page === 'invalid-cursor'
+        ? problem(422, 'Unprocessable Content', 'Invalid cursor')
+        : HttpResponse.json(page);
+    }),
+
+    // An old ID answers the review itself, as `fetch` does after following the server's 308.
+    http.get<{ slug: string }>(`${base}/reviews/:slug`, ({ params }) => {
+      const review = reader.read(params.slug);
+      return review === undefined ? reviewNotFound() : HttpResponse.json(review);
+    }),
+
+    http.get<{ slug: string }>(`${base}/reviews/:slug/related`, ({ params }) => {
+      const groups = reader.related(params.slug);
+      return groups === undefined ? reviewNotFound() : HttpResponse.json({ groups });
+    }),
+
+    http.get<{ slug: string }>(`${base}/reviews/:slug/dossier`, ({ params }) => {
+      const dossier = reader.dossier(params.slug);
+      return dossier === undefined ? reviewNotFound() : HttpResponse.json(dossier);
+    }),
+
+    http.get<{ slug: string; service: string }>(
+      `${base}/reviews/:slug/albums/:service/tracks`,
+      ({ params }) => {
+        const source = service(params.service);
+        const url = source === undefined ? undefined : reader.albumUrl(params.slug, source);
+        const album = url === undefined ? undefined : findAlbum(url);
+        return album === undefined ? reviewNotFound() : HttpResponse.json(album);
+      },
+    ),
+
+    http.get<{ slug: string; service: string; id: string }>(
+      `${base}/reviews/:slug/albums/:service/tracks/:id/stream`,
+      ({ params }) => {
+        const source = service(params.service);
+        const url = source === undefined ? undefined : reader.albumUrl(params.slug, source);
+        const track = (url === undefined ? undefined : findAlbum(url))?.tracks.find(
+          ({ id }) => id === params.id,
+        );
+        return track?.playable === true && track.uri === null
+          ? HttpResponse.json({ url: silence(track.duration_seconds) })
+          : failureResponse({
+              status: 404,
+              type: 'track-not-playable',
+              detail: 'The track has no stream',
+            });
+      },
+    ),
+
+    http.get(`${base}/spotify-client`, () =>
+      HttpResponse.json({ client_id: 'mock-spotify-client' }),
+    ),
+
+    http.get<{ id: string }>(`${base}/covers/:id/:variant`, ({ params }) =>
+      reader.hasCover(params.id)
+        ? coverImage(params.id)
+        : problem(404, 'Not Found', 'Cover not found'),
+    ),
+
+    http.get(
+      `${base}/meta`,
+      () =>
+        new HttpResponse('<title>uyepress</title>', { headers: { 'Content-Type': 'text/html' } }),
+    ),
   ];
 }
 

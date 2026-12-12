@@ -4,14 +4,14 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
 test('creates a review, edits it, and keeps the text across review switches', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/admin');
   const form = page.getByRole('form', { name: 'New review' });
   await form.getByRole('textbox', { name: 'Artist' }).fill('Thomas Köner');
   await form.getByRole('textbox', { name: 'Album' }).fill('Permafrost');
   await form.getByRole('button', { name: 'Create review' }).click();
 
   await expect(page.getByRole('heading', { name: 'Thomas Köner Permafrost' })).toBeVisible();
-  await expect(page).toHaveURL(/\/reviews\/.+/);
+  await expect(page).toHaveURL(/\/admin\/reviews\/.+/);
   const reviewUrl = page.url();
 
   // The mock lookup finishes after two seconds and fills in the dossier and tech part.
@@ -39,7 +39,7 @@ test('creates a review, edits it, and keeps the text across review switches', as
 });
 
 test('creates a review with a year and label that the lookup keeps', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/admin');
   const form = page.getByRole('form', { name: 'New review' });
   await form.getByRole('textbox', { name: 'Artist' }).fill('Thomas Köner');
   await form.getByRole('textbox', { name: 'Album' }).fill('Permafrost');
@@ -57,7 +57,7 @@ test('creates a review with a year and label that the lookup keeps', async ({ pa
 });
 
 test('has no detectable accessibility violations on a review', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/admin');
   await page
     .getByRole('list', { name: 'Review list' })
     .getByRole('link', { name: /Daniel Crommie/ })
@@ -73,7 +73,7 @@ test('has no detectable accessibility violations on a review', async ({ page }) 
 });
 
 test('adds a custom source and shows it in the post preview', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/admin');
   await page
     .getByRole('list', { name: 'Review list' })
     .getByRole('link', { name: /Daniel Crommie/ })
@@ -93,7 +93,7 @@ test('adds a custom source and shows it in the post preview', async ({ page }) =
 });
 
 async function openDanielCrommie(page: Page): Promise<void> {
-  await page.goto('/');
+  await page.goto('/admin');
   await page
     .getByRole('list', { name: 'Review list' })
     .getByRole('link', { name: /Daniel Crommie/ })

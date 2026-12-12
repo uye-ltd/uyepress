@@ -1,4 +1,4 @@
-import { Outlet, useNavigate, useParams, useRouter } from '@tanstack/react-router';
+import { useNavigate, useParams, useRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
 import { ReviewDraftProvider } from '@/features/autosave-review';
@@ -6,13 +6,13 @@ import { ReviewSidebar } from '@/widgets/review-sidebar';
 
 import styles from './workspace-layout.module.css';
 
-/** Review sidebar next to the routed screen; it and the draft saver persist across reviews. */
-export function WorkspaceLayout(): ReactNode {
+/** Review sidebar next to the admin screen; it and the draft saver persist across reviews. */
+export function WorkspaceLayout({ children }: { readonly children: ReactNode }): ReactNode {
   const { reviewId } = useParams({ strict: false });
   const navigate = useNavigate();
   const router = useRouter();
   const open = (id: string): void => {
-    void navigate({ to: '/reviews/$reviewId', params: { reviewId: id } });
+    void navigate({ to: '/admin/reviews/$reviewId', params: { reviewId: id } });
   };
   return (
     <ReviewDraftProvider>
@@ -21,7 +21,8 @@ export function WorkspaceLayout(): ReactNode {
           <ReviewSidebar
             activeReviewId={reviewId}
             getHref={(id) =>
-              router.buildLocation({ to: '/reviews/$reviewId', params: { reviewId: id } }).href
+              router.buildLocation({ to: '/admin/reviews/$reviewId', params: { reviewId: id } })
+                .href
             }
             onSelect={open}
             onCreated={(review) => {
@@ -29,9 +30,7 @@ export function WorkspaceLayout(): ReactNode {
             }}
           />
         </aside>
-        <div className={styles.content}>
-          <Outlet />
-        </div>
+        <div className={styles.content}>{children}</div>
       </div>
     </ReviewDraftProvider>
   );

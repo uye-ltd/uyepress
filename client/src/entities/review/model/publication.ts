@@ -28,6 +28,8 @@ export interface PostDraft {
   readonly tech: TechPart;
   readonly post_mode: PostMode;
   readonly cover_id: string | null;
+  /** The review being edited; the render then ends with the link to its public page. */
+  readonly review_id?: string | null;
 }
 
 /** Where and how to publish a review. */

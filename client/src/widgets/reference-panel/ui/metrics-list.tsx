@@ -1,16 +1,14 @@
 import type { ReactNode } from 'react';
 
-import { FactList, FactRow, SourceList } from '@/entities/dossier';
+import { EmptyNote, FactList, FactRow, humanize, SourceList } from '@/entities/dossier';
 import type { Metric } from '@/entities/dossier';
 
-import { formatNumber, humanize } from '../lib/format';
-
-import { Empty } from './empty';
+import { formatNumber } from '../lib/format';
 
 /** Counts and scores, one per source. */
 export function MetricsList({ metrics }: { readonly metrics: readonly Metric[] }): ReactNode {
   if (metrics.length === 0) {
-    return <Empty>No metrics.</Empty>;
+    return <EmptyNote>No metrics.</EmptyNote>;
   }
   return (
     <FactList>

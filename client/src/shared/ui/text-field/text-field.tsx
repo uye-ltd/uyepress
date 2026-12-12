@@ -16,7 +16,9 @@ export interface TextFieldProps {
   readonly error?: string | undefined;
   readonly description?: string;
   readonly placeholder?: string;
-  readonly type?: 'text' | 'search' | 'url' | 'number' | 'datetime-local';
+  readonly type?: 'text' | 'search' | 'url' | 'number' | 'datetime-local' | 'password';
+  /** Hint for the browser's autofill, such as `current-password`. */
+  readonly autoComplete?: string;
   /** Lowest accepted value, for date and number inputs. */
   readonly min?: string;
   readonly inputMode?: 'text' | 'numeric' | 'url' | 'search';
@@ -29,6 +31,13 @@ export interface TextFieldProps {
   readonly labelAction?: ReactNode;
   /** Dashed outline and a shorter control, for a field that adds an item to a row. */
   readonly compact?: boolean;
+}
+
+/** The attributes that have a value. */
+function defined<T extends object>(attributes: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(attributes).filter(([, value]) => value !== undefined),
+  ) as Partial<T>;
 }
 
 /** Labelled single-line text input with description and validation message. */
@@ -44,6 +53,7 @@ export function TextField({
   placeholder,
   type = 'text',
   inputMode,
+  autoComplete,
   min,
   maxLength,
   disabled = false,
@@ -66,8 +76,7 @@ export function TextField({
         value={value}
         placeholder={placeholder}
         inputMode={inputMode}
-        {...(min === undefined ? {} : { min })}
-        {...(maxLength === undefined ? {} : { maxLength })}
+        {...defined({ autoComplete, min, maxLength })}
         onValueChange={(next) => {
           onChange(next);
         }}

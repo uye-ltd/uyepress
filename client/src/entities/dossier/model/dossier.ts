@@ -9,6 +9,7 @@ import type {
   Link,
   Metric,
   Provenance,
+  PublicDossier as PublicDossierDto,
   RecordIdentity,
   Relation,
   ReviewLink,
@@ -19,6 +20,9 @@ import type {
 
 /** Everything deadwax knows about a record, with the source of every fact. */
 export type Dossier = DossierDto;
+
+/** The reference data a reader sees: the dossier without errors, metrics, and identity IDs. */
+export type PublicDossier = PublicDossierDto;
 
 export type {
   AdapterError,

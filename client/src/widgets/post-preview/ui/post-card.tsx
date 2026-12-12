@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
 
+import { PostText } from '@/entities/review';
 import type { RenderedPost } from '@/entities/review';
-
-import { PostText } from './post-text';
 
 import styles from './post-preview.module.css';
 

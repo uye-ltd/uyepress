@@ -65,6 +65,15 @@ export interface ChipButtonProps {
   readonly pressed?: boolean;
   /** Lets the label be selected as content, such as a tag to copy. */
   readonly selectable?: boolean;
+  /** `suggestion` is dashed, something to add; `toggle` is outlined, a filter to turn on and off. */
+  readonly variant?: 'suggestion' | 'toggle';
+}
+
+/** The attributes that have a value. */
+function definedAttributes<T extends object>(attributes: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(attributes).filter(([, value]) => value !== undefined),
+  ) as Partial<T>;
 }
 
 /** Whether a press released over `target` ended a drag that selected its text. */
@@ -80,7 +89,7 @@ function endedSelection(event: {
   );
 }
 
-/** Clickable chip, such as a suggestion to add; a selectable one is a `span` with the button role so its text can be selected. */
+/** Clickable chip, such as a suggestion to add or a filter; a selectable one is a `span` with the button role so its text can be selected. */
 export function ChipButton({
   children,
   onClick,
@@ -89,12 +98,12 @@ export function ChipButton({
   disabled = false,
   pressed,
   selectable = false,
+  variant = 'suggestion',
 }: ChipButtonProps): ReactNode {
   const attributes = {
     className: styles.chipButton,
-    ...(label === undefined ? {} : { 'aria-label': label }),
-    ...(title === undefined ? {} : { title }),
-    ...(pressed === undefined ? {} : { 'aria-pressed': pressed }),
+    'data-variant': variant,
+    ...definedAttributes({ 'aria-label': label, title, 'aria-pressed': pressed }),
   };
   if (!selectable) {
     return (

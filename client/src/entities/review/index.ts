@@ -48,5 +48,6 @@ export { useRenderedPost } from './model/use-rendered-post';
 export { useStatusSync } from './model/use-status-sync';
 export { AlbumCaption, type AlbumCaptionProps } from './ui/album-caption';
 export { PostLengthCounter, type PostLengthCounterProps } from './ui/post-length-counter';
+export { PostText, type PostTextProps } from './ui/post-text';
 export { ReviewListItem, type ReviewListItemProps } from './ui/review-list-item';
 export { ReviewStatusBadge } from './ui/review-status-badge';

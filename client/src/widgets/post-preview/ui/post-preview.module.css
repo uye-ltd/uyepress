@@ -45,45 +45,10 @@
   border-radius: var(--radius);
 }
 
-.text {
-  padding: var(--space-3);
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
 .empty {
   margin: 0;
   padding: var(--space-3);
   opacity: var(--opacity-dim);
-}
-
-.code {
-  color: var(--tg-code);
-  font-family: var(--tg-font-mono);
-}
-
-.link {
-  color: var(--tg-link);
-}
-
-.quote {
-  margin: var(--space-1) 0;
-  padding: var(--space-1) var(--space-2);
-  border-left: var(--border);
-  border-left-color: var(--tg-link);
-  background-color: var(--tg-quote);
-}
-
-.spoiler {
-  border-radius: var(--radius);
-  background-color: var(--tg-spoiler);
-  cursor: pointer;
-  filter: blur(var(--blur-spoiler));
-}
-
-.spoilerRevealed {
-  border-radius: var(--radius);
-  background-color: var(--tg-quote);
 }
 
 .problems {

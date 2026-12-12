@@ -4,7 +4,7 @@ import { fakeServer } from './fake-server';
 import { expect, test } from './fixtures';
 
 async function openReview(page: Page): Promise<Locator> {
-  await page.goto('/');
+  await page.goto('/admin');
   await page
     .getByRole('list', { name: 'Review list' })
     .getByRole('link', { name: /Daniel Crommie/ })
@@ -27,7 +27,7 @@ function readReview(page: Page): Promise<string> {
 }
 
 test('fills in the tech part while the author keeps typing', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/admin');
   const form = page.getByRole('form', { name: 'New review' });
   await form.getByRole('textbox', { name: 'Artist' }).fill('Thomas Köner');
   await form.getByRole('textbox', { name: 'Album' }).fill('Permafrost');

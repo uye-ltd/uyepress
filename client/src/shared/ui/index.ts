@@ -1,5 +1,5 @@
 export { Badge, type BadgeProps, type BadgeTone } from './badge';
-export { Button, type ButtonProps } from './button';
+export { Button, ButtonLink, type ButtonLinkProps, type ButtonProps } from './button';
 export { Cell, CellGrid, type CellGridProps, type CellProps } from './cell-grid';
 export { Chip, ChipButton, type ChipButtonProps, type ChipProps } from './chip';
 export { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog';

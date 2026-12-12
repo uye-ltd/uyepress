@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function openPlayer(page: Page) {
-  await page.goto('/');
+  await page.goto('/admin');
   await page
     .getByRole('list', { name: 'Review list' })
     .getByRole('link', { name: /Daniel Crommie/ })

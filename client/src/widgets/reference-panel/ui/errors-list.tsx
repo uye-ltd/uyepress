@@ -1,18 +1,13 @@
 import type { ReactNode } from 'react';
 
-import { FactList, FactRow } from '@/entities/dossier';
+import { EmptyNote, ExternalLink, FactList, FactRow, humanize } from '@/entities/dossier';
 import type { AdapterError } from '@/entities/dossier';
 import { Badge } from '@/shared/ui';
-
-import { humanize } from '../lib/format';
-
-import { Empty } from './empty';
-import { ExternalLink } from './external-link';
 
 /** Sources that did not answer or answered in part, and why. */
 export function ErrorsList({ errors }: { readonly errors: readonly AdapterError[] }): ReactNode {
   if (errors.length === 0) {
-    return <Empty>Every source answered.</Empty>;
+    return <EmptyNote>Every source answered.</EmptyNote>;
   }
   return (
     <FactList>

@@ -1,9 +1,7 @@
 import type { ReactNode } from 'react';
 
-import { SourceList } from '@/entities/dossier';
+import { humanize, SourceList } from '@/entities/dossier';
 import type { Discrepancy } from '@/entities/dossier';
-
-import { humanize } from '../lib/format';
 
 import styles from './discrepancies.module.css';
 

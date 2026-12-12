@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures';
 
 test('sets up a channel, previews a review, and publishes and updates it', async ({ page }) => {
-  await page.goto('/settings');
+  await page.goto('/admin/settings');
   await page.getByRole('button', { name: 'Add channel', exact: true }).click();
   const channelForm = page.getByRole('form', { name: 'New channel' });
   await channelForm.getByRole('textbox', { name: 'Title' }).fill('Review channel');

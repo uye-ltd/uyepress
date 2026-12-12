@@ -167,7 +167,7 @@ function referenceLines(tech: TechPart): string[] {
   );
 }
 
-function appendTech(builder: TextBuilder, tech: TechPart): void {
+function appendTech(builder: TextBuilder, tech: TechPart, siteUrl: string | null): void {
   const lines = referenceLines(tech);
   if (lines.length > 0) {
     appendSeparator(builder);
@@ -182,6 +182,7 @@ function appendTech(builder: TextBuilder, tech: TechPart): void {
   const links = [
     ...tech.links.map((slot) => ({ name: slot.service, url: slot.url, enabled: slot.enabled })),
     ...(tech.extra_links ?? []),
+    { name: 'uyepress', url: siteUrl, enabled: true },
   ].filter((link) => link.enabled !== false && Boolean(link.url));
   if (links.length > 0) {
     appendSeparator(builder);
@@ -235,13 +236,7 @@ function problemsOf(mode: PostMode, cover: Cover | null, length: number): PostPr
   return problems;
 }
 
-/** Renders a body and tech part as Telegram text and entities, mimicking the server. */
-export function renderPostMock(
-  body: unknown,
-  tech: TechPart,
-  mode: PostMode,
-  cover: Cover | null,
-): RenderedPost {
+function renderText(body: unknown, tech: TechPart | null, siteUrl: string | null) {
   const blocks = children(body ?? {});
   const builder = new TextBuilder();
   blocks
@@ -252,7 +247,9 @@ export function renderPostMock(
       }
       renderBlock(builder, block);
     });
-  appendTech(builder, tech);
+  if (tech !== null) {
+    appendTech(builder, tech, siteUrl);
+  }
   builder.closeAll();
 
   const [text, entities] = trim(builder.text, builder.entities);
@@ -262,6 +259,26 @@ export function renderPostMock(
       b.length - a.length ||
       ENTITY_ORDER.indexOf(a.type) - ENTITY_ORDER.indexOf(b.type),
   );
+  return { text, entities };
+}
+
+/** Renders only the author's text, as the public review shows it. */
+export function renderBodyMock(body: unknown): { text: string; entities: PostEntity[] } {
+  return renderText(body, null, null);
+}
+
+/**
+ * Renders a body and tech part as Telegram text and entities, mimicking the server; `siteUrl` is
+ * the review's public page, linked last.
+ */
+export function renderPostMock(
+  body: unknown,
+  tech: TechPart,
+  mode: PostMode,
+  cover: Cover | null,
+  siteUrl: string | null = null,
+): RenderedPost {
+  const { text, entities } = renderText(body, tech, siteUrl);
   return {
     text,
     entities,

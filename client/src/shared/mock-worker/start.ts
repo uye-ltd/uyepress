@@ -1,16 +1,20 @@
 import { setupWorker } from 'msw/browser';
 
-import { createHandlers, createReviewsDb } from '@/shared/mocks';
+import {
+  createAuthDb,
+  createHandlers,
+  createPublishingDb,
+  createReviewsDb,
+  SAMPLE_REVIEWS,
+} from '@/shared/mocks';
 
-/** Starts the mock service worker with sample reviews; requests without a handler go to the network. */
+/**
+ * Starts the mock service worker with sample reviews; requests without a handler go to the
+ * network. The admin session lasts for the tab, like the cookie until it expires.
+ */
 export async function startMockWorker(baseUrl: string): Promise<void> {
-  const db = createReviewsDb({
-    lookupDelayMs: 2000,
-    seed: [
-      { artist: 'Daniel Crommie', album: 'Animosity', done: true },
-      { artist: 'Lustmord', album: 'Dark Matter', done: true },
-    ],
-  });
-  const worker = setupWorker(...createHandlers(db, baseUrl));
+  const db = createReviewsDb({ lookupDelayMs: 2000, seed: SAMPLE_REVIEWS });
+  const auth = createAuthDb({ storage: sessionStorage });
+  const worker = setupWorker(...createHandlers(db, baseUrl, createPublishingDb(db), auth));
   await worker.start({ onUnhandledFrame: 'bypass', quiet: true });
 }

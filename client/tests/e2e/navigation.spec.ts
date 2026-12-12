@@ -2,11 +2,11 @@ import { APP_NAME } from '../../src/shared/config/app-name.ts';
 
 import { expect, test } from './fixtures';
 
-test('shows the home page', async ({ page }) => {
-  await page.goto('/');
+test('shows the admin start page', async ({ page }) => {
+  await page.goto('/admin');
 
   await expect(page.getByRole('heading', { name: APP_NAME })).toBeVisible();
-  await expect(page).toHaveTitle(APP_NAME);
+  await expect(page).toHaveTitle(`Admin · ${APP_NAME}`);
 });
 
 test('serves deep links and shows not found for unknown URLs', async ({ page }) => {

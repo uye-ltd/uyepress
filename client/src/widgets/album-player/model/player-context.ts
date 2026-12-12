@@ -14,6 +14,10 @@ export interface AlbumPlayerValue {
   readonly compilation: boolean;
   /** Shows another service and stops what plays. */
   readonly selectService: (service: AlbumService) => void;
+  /** Whether the track list can be read again from the service. */
+  readonly refreshable: boolean;
+  /** Runs before the page leaves to sign in; false keeps the page, such as with unsaved edits. */
+  readonly beforeSignIn: () => Promise<boolean>;
 }
 
 const { Provider, useValue } = createRequiredContext<AlbumPlayerValue>('AlbumPlayerContext');

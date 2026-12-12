@@ -3,20 +3,26 @@ import {
   createRoute,
   createRouter,
   lazyRouteComponent,
+  redirect,
 } from '@tanstack/react-router';
 import type { RouterHistory } from '@tanstack/react-router';
 
 import { channelQueries } from '@/entities/channel';
+import { publishedReviewQueries } from '@/entities/published-review';
 import { reviewQueries } from '@/entities/review';
+import { sessionQueries } from '@/entities/session';
 import { HomePage } from '@/pages/home';
+import { loginSearchSchema, nextAdminPath } from '@/pages/login';
 import { NotFoundPage } from '@/pages/not-found';
+import { ReaderPage, readerSearchSchema } from '@/pages/reader';
 import { APP_NAME } from '@/shared/config';
 import { Spinner } from '@/shared/ui';
 
 import type { AppDependencies } from '../composition/dependencies';
+import { AdminLayout } from '../layouts/admin-layout';
 import { RootLayout } from '../layouts/root-layout';
 import { RouteError } from '../layouts/route-error';
-import { WorkspaceLayout } from '../layouts/workspace-layout';
+import { SiteLayout } from '../layouts/site-layout';
 
 /** `head` option that sets the document title; the deepest matched route wins. */
 const title = (page?: string) => () => ({
@@ -34,21 +40,96 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
   head: title(),
 });
 
-// Pathless layout: the review sidebar and draft saver stay mounted while switching reviews.
-const workspaceRoute = createRoute({
+// Pathless layout of the public site: its top bar over the page.
+const siteRoute = createRoute({
   getParentRoute: () => rootRoute,
-  id: 'workspace',
-  component: WorkspaceLayout,
+  id: 'site',
+  component: SiteLayout,
+});
+
+// Pathless: the reader stays mounted, with its list and filters, while reviews switch.
+const readerRoute = createRoute({
+  getParentRoute: () => siteRoute,
+  id: 'reader',
+  validateSearch: readerSearchSchema,
+  component: ReaderPage,
 });
 
 const homeRoute = createRoute({
-  getParentRoute: () => workspaceRoute,
+  getParentRoute: () => readerRoute,
+  path: '/',
+});
+
+const reviewRoute = createRoute({
+  getParentRoute: () => readerRoute,
+  path: '/reviews/$slug',
+  // Starts the request before the reader renders; the reader shows errors itself.
+  loader: ({ context, params }) =>
+    context.queryClient
+      .query(publishedReviewQueries.detail(context.publishedReviewRepository, params.slug))
+      .catch(() => undefined),
+  head: ({ loaderData }) =>
+    title(loaderData === undefined ? 'Review' : `${loaderData.artist} — ${loaderData.title}`)(),
+});
+
+const aboutRoute = createRoute({
+  getParentRoute: () => siteRoute,
+  path: '/about',
+  head: title('About'),
+  component: lazyRouteComponent(() => import('@/pages/about'), 'AboutPage'),
+});
+
+const loginRoute = createRoute({
+  getParentRoute: () => siteRoute,
+  path: '/admin/login',
+  validateSearch: loginSearchSchema,
+  head: title('Sign in'),
+  // A signed-in admin goes straight on.
+  beforeLoad: async ({ context, search }) => {
+    const session = await context.queryClient
+      .query(sessionQueries.me(context.sessionRepository))
+      .catch(() => ({ admin: false }));
+    if (session.admin) {
+      redirect({ href: nextAdminPath(search.next), replace: true, throw: true });
+    }
+  },
+  component: lazyRouteComponent(() => import('@/pages/login'), 'LoginPage'),
+});
+
+const notFoundRoute = createRoute({
+  getParentRoute: () => siteRoute,
+  path: '$',
+  head: title('Page not found'),
+  component: NotFoundPage,
+});
+
+// The workspace; it asks the admin to sign in first, then returns to the page asked for.
+const adminRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin',
+  head: title('Admin'),
+  beforeLoad: async ({ context, location }) => {
+    const session = await context.queryClient.query(sessionQueries.me(context.sessionRepository));
+    if (!session.admin) {
+      redirect({
+        to: '/admin/login',
+        search: { next: location.href },
+        replace: true,
+        throw: true,
+      });
+    }
+  },
+  component: AdminLayout,
+});
+
+const adminHomeRoute = createRoute({
+  getParentRoute: () => adminRoute,
   path: '/',
   component: HomePage,
 });
 
-const reviewRoute = createRoute({
-  getParentRoute: () => workspaceRoute,
+const adminReviewRoute = createRoute({
+  getParentRoute: () => adminRoute,
   path: '/reviews/$reviewId',
   head: title('Review'),
   // Starts the request in parallel with the page chunk; the editor shows errors itself.
@@ -60,8 +141,8 @@ const reviewRoute = createRoute({
   component: lazyRouteComponent(() => import('@/pages/review'), 'ReviewPage'),
 });
 
-const settingsRoute = createRoute({
-  getParentRoute: () => workspaceRoute,
+const adminSettingsRoute = createRoute({
+  getParentRoute: () => adminRoute,
   path: '/settings',
   head: title('Settings'),
   loader: async ({ context }) => {
@@ -72,16 +153,14 @@ const settingsRoute = createRoute({
   component: lazyRouteComponent(() => import('@/pages/settings'), 'SettingsPage'),
 });
 
-const notFoundRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '$',
-  head: title('Page not found'),
-  component: NotFoundPage,
-});
-
 const routeTree = rootRoute.addChildren([
-  workspaceRoute.addChildren([homeRoute, reviewRoute, settingsRoute]),
-  notFoundRoute,
+  siteRoute.addChildren([
+    readerRoute.addChildren([homeRoute, reviewRoute]),
+    aboutRoute,
+    loginRoute,
+    notFoundRoute,
+  ]),
+  adminRoute.addChildren([adminHomeRoute, adminReviewRoute, adminSettingsRoute]),
 ]);
 
 /** Creates the application router; tests pass a memory history. */

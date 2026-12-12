@@ -50,7 +50,7 @@ export function ReviewPage(): ReactNode {
         <ReviewEditor
           reviewId={reviewId}
           onDeleted={() => {
-            void navigate({ to: '/' });
+            void navigate({ to: '/admin' });
           }}
         />
       </section>

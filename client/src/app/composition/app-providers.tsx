@@ -5,7 +5,9 @@ import { ChannelRepositoryProvider } from '@/entities/channel';
 import { CoverRepositoryProvider } from '@/entities/cover';
 import { DossierRepositoryProvider } from '@/entities/dossier';
 import { AlbumRepositoryProvider, PlaybackAdaptersProvider } from '@/entities/playback';
+import { PublishedReviewRepositoryProvider } from '@/entities/published-review';
 import { ReviewRepositoryProvider } from '@/entities/review';
+import { SessionRepositoryProvider } from '@/entities/session';
 import { LoggerProvider } from '@/shared/lib/logger';
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
 
@@ -28,9 +30,15 @@ export function AppProviders({
               <ChannelRepositoryProvider value={dependencies.channelRepository}>
                 <AlbumRepositoryProvider value={dependencies.albumRepository}>
                   <PlaybackAdaptersProvider value={dependencies.playbackAdapters}>
-                    <TooltipProvider>
-                      <ToastProvider>{children}</ToastProvider>
-                    </TooltipProvider>
+                    <SessionRepositoryProvider value={dependencies.sessionRepository}>
+                      <PublishedReviewRepositoryProvider
+                        value={dependencies.publishedReviewRepository}
+                      >
+                        <TooltipProvider>
+                          <ToastProvider>{children}</ToastProvider>
+                        </TooltipProvider>
+                      </PublishedReviewRepositoryProvider>
+                    </SessionRepositoryProvider>
                   </PlaybackAdaptersProvider>
                 </AlbumRepositoryProvider>
               </ChannelRepositoryProvider>

@@ -3,26 +3,16 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ReviewListItem } from '@/entities/review';
-import type { ReviewSummary } from '@/entities/review';
 
-const review: ReviewSummary = {
-  id: 'r1',
-  artist: 'Lustmord',
-  album: 'Heresy',
-  status: 'published',
-  lookup_status: 'done',
-  cover_id: null,
-  updated_at: '2026-01-01T00:00:00Z',
-  year: 1990,
-  label: 'Cold Meat',
-};
+const record = { artist: 'Lustmord', album: 'Heresy', year: 1990, label: 'Cold Meat' };
 
 describe('ReviewListItem', () => {
-  it('shows the review and selects it on a plain click', async () => {
+  it('shows the record under its tab and selects it on a plain click', async () => {
     const onSelect = vi.fn();
     render(
       <ReviewListItem
-        review={review}
+        record={record}
+        tab="Published"
         href="/reviews/r1"
         active
         thumbnail={null}
@@ -36,14 +26,15 @@ describe('ReviewListItem', () => {
     expect(link).toHaveAttribute('aria-current', 'page');
     await userEvent.click(link);
 
-    expect(onSelect).toHaveBeenCalledWith('r1');
+    expect(onSelect).toHaveBeenCalledOnce();
   });
 
   it('leaves modified clicks to the browser', () => {
     const onSelect = vi.fn();
     render(
       <ReviewListItem
-        review={review}
+        record={record}
+        tab="10 Dec 2026"
         href="#r1"
         active={false}
         thumbnail={null}
@@ -59,7 +50,9 @@ describe('ReviewListItem', () => {
   it('shows lookup progress and failures', () => {
     const { rerender } = render(
       <ReviewListItem
-        review={{ ...review, lookup_status: 'running' }}
+        record={record}
+        tab="Draft"
+        lookupStatus="running"
         href="#"
         active={false}
         thumbnail={null}
@@ -70,7 +63,9 @@ describe('ReviewListItem', () => {
 
     rerender(
       <ReviewListItem
-        review={{ ...review, lookup_status: 'failed', status: 'missed' }}
+        record={record}
+        tab="Missed"
+        lookupStatus="failed"
         href="#"
         active={false}
         thumbnail={null}

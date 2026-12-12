@@ -1,0 +1,64 @@
+.text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.text[data-tone='telegram'] {
+  padding: var(--space-3);
+}
+
+.text[data-tone='site'] {
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-text);
+}
+
+.code {
+  color: var(--tg-code);
+  font-family: var(--tg-font-mono);
+}
+
+.text[data-tone='site'] .code {
+  color: inherit;
+  font-family: var(--font-base);
+}
+
+.link {
+  color: var(--tg-link);
+}
+
+.text[data-tone='site'] .link {
+  color: var(--color-link);
+}
+
+.quote {
+  margin: var(--space-1) 0;
+  padding: var(--space-1) var(--space-2);
+  border-left: var(--border);
+  border-left-color: var(--tg-link);
+  background-color: var(--tg-quote);
+}
+
+.text[data-tone='site'] .quote {
+  border-left-color: var(--color-link);
+  background-color: var(--color-hover);
+}
+
+.spoiler {
+  border-radius: var(--radius);
+  background-color: var(--tg-spoiler);
+  cursor: pointer;
+  filter: blur(var(--blur-spoiler));
+}
+
+.text[data-tone='site'] .spoiler {
+  background-color: var(--color-skeleton);
+}
+
+.spoilerRevealed {
+  border-radius: var(--radius);
+  background-color: var(--tg-quote);
+}
+
+.text[data-tone='site'] .spoilerRevealed {
+  background-color: var(--color-hover);
+}

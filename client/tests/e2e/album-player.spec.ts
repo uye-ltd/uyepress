@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
 async function openPlayer(page: Page) {
-  await page.goto('/');
+  await page.goto('/admin');
   await page
     .getByRole('list', { name: 'Review list' })
     .getByRole('link', { name: /Daniel Crommie/ })

@@ -1,0 +1,25 @@
+.link {
+  padding: var(--space-1) 0;
+  border-bottom: var(--border-transparent);
+  color: var(--color-text);
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+}
+
+.link:hover {
+  border-bottom-color: var(--color-border);
+}
+
+.link[data-status='active'],
+.link[data-current] {
+  border-bottom-color: var(--color-border);
+}
+
+.link[data-variant='admin'] {
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-dashed);
+}
+
+.link[data-variant='admin']:hover {
+  background-color: var(--color-hover);
+}

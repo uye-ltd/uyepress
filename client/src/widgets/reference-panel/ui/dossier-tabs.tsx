@@ -1,5 +1,12 @@
 import type { ReactNode } from 'react';
 
+import {
+  CreditsList,
+  LinksList,
+  RelationsList,
+  ReviewLinksList,
+  TextList,
+} from '@/entities/dossier';
 import type { Dossier } from '@/entities/dossier';
 import type { Review } from '@/entities/review';
 import { useReviewDraft } from '@/features/autosave-review';
@@ -7,15 +14,10 @@ import { addHashtag } from '@/features/edit-tech-part';
 import { Tabs } from '@/shared/ui';
 import type { TabItem } from '@/shared/ui';
 
-import { CreditsList } from './credits-list';
 import { ErrorsList } from './errors-list';
-import { LinksList } from './links-list';
 import { MetricsList } from './metrics-list';
 import { OverviewTab } from './overview-tab';
-import { RelationsList } from './relations-list';
-import { ReviewLinksList } from './review-links-list';
 import { TagsTab } from './tags-tab';
-import { TextsTab } from './texts-tab';
 
 import styles from './reference-panel.module.css';
 
@@ -62,7 +64,7 @@ export function DossierTabs({
         />
       ),
     },
-    { value: 'texts', label: count('Texts', texts), content: <TextsTab texts={texts} /> },
+    { value: 'texts', label: count('Texts', texts), content: <TextList texts={texts} /> },
     {
       value: 'credits',
       label: count('Credits', credits),

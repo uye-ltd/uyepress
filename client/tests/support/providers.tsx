@@ -11,8 +11,12 @@ import { DossierRepositoryProvider } from '@/entities/dossier';
 import type { DossierRepository } from '@/entities/dossier';
 import { AlbumRepositoryProvider, PlaybackAdaptersProvider } from '@/entities/playback';
 import type { AlbumRepository, PlaybackAdapter } from '@/entities/playback';
+import { PublishedReviewRepositoryProvider } from '@/entities/published-review';
+import type { PublishedReviewRepository } from '@/entities/published-review';
 import { ReviewRepositoryProvider } from '@/entities/review';
 import type { ReviewRepository } from '@/entities/review';
+import { SessionRepositoryProvider } from '@/entities/session';
+import type { SessionRepository } from '@/entities/session';
 import { ReviewDraftProvider } from '@/features/autosave-review';
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
 
@@ -20,8 +24,10 @@ import { createFakeAlbumRepository } from './album';
 import { createFakeChannelRepository } from './channel';
 import { createFakeCoverRepository } from './cover';
 import { createFakeDossierRepository } from './dossier';
+import { createFakePublishedReviewRepository } from './published-review';
 import { createQueryWrapper, createTestQueryClient } from './query-client';
 import { createFakeReviewRepository } from './review';
+import { createFakeSessionRepository } from './session';
 
 export interface TestDependencies {
   readonly queryClient?: QueryClient;
@@ -31,6 +37,8 @@ export interface TestDependencies {
   readonly channelRepository?: ChannelRepository;
   readonly albumRepository?: AlbumRepository;
   readonly playbackAdapters?: readonly PlaybackAdapter[];
+  readonly sessionRepository?: SessionRepository;
+  readonly publishedReviewRepository?: PublishedReviewRepository;
   /** Autosave debounce; short by default. */
   readonly delayMs?: number;
 }
@@ -44,6 +52,8 @@ function createDefaults(): Required<TestDependencies> {
     channelRepository: createFakeChannelRepository(),
     albumRepository: createFakeAlbumRepository(),
     playbackAdapters: [],
+    sessionRepository: createFakeSessionRepository(),
+    publishedReviewRepository: createFakePublishedReviewRepository(),
     delayMs: 20,
   };
 }
@@ -64,13 +74,19 @@ export function renderWithProviders(
             <ChannelRepositoryProvider value={dependencies.channelRepository}>
               <AlbumRepositoryProvider value={dependencies.albumRepository}>
                 <PlaybackAdaptersProvider value={dependencies.playbackAdapters}>
-                  <TooltipProvider>
-                    <ToastProvider>
-                      <ReviewDraftProvider delayMs={dependencies.delayMs}>
-                        {children}
-                      </ReviewDraftProvider>
-                    </ToastProvider>
-                  </TooltipProvider>
+                  <SessionRepositoryProvider value={dependencies.sessionRepository}>
+                    <PublishedReviewRepositoryProvider
+                      value={dependencies.publishedReviewRepository}
+                    >
+                      <TooltipProvider>
+                        <ToastProvider>
+                          <ReviewDraftProvider delayMs={dependencies.delayMs}>
+                            {children}
+                          </ReviewDraftProvider>
+                        </ToastProvider>
+                      </TooltipProvider>
+                    </PublishedReviewRepositoryProvider>
+                  </SessionRepositoryProvider>
                 </PlaybackAdaptersProvider>
               </AlbumRepositoryProvider>
             </ChannelRepositoryProvider>

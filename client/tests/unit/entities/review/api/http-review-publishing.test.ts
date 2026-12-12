@@ -5,7 +5,6 @@ import { createHttpReviewRepository } from '@/entities/review/api/http-review-re
 import { createApiClient } from '@/shared/api';
 import { createHandlers, createPublishingDb, createReviewsDb } from '@/shared/mocks';
 import { server } from '@tests/support';
-import { makeTech } from '@tests/support/review';
 
 const BODY = {
   type: 'doc' as const,
@@ -107,12 +106,18 @@ describe('createHttpReviewRepository publishing', () => {
 
   it('maps blocked posts to their problems', async () => {
     const { repository, id, channelId } = await setup({ body: false });
+    const long = 'x'.repeat(1100);
 
-    await repository.update(id, { tech: makeTech({ artist: '', title: '' }) });
+    await repository.update(id, {
+      body: {
+        type: 'doc',
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: long }] }],
+      },
+    });
     const error = await failure(repository.publish(id, { channelId, silent: false }));
 
     expect(error.reason).toBe('blocked');
-    expect(error.problems).toEqual([{ code: 'empty_body', message: 'The rendered post is empty' }]);
+    expect(error.problems.map((problem) => problem.code)).toEqual(['too_long']);
   });
 
   it('maps Telegram failures', async () => {

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { createAuthDb, createPublishingDb, MOCK_ADMIN_PASSWORD } from '@/shared/mocks';
 import { createHandlers } from '@/shared/mocks/handlers';
 import { createReviewsDb } from '@/shared/mocks/reviews-db';
 import { server } from '@tests/support';
+import { PUBLISHED_SEED } from '@tests/support/published-review';
 
 function setup(options: Parameters<typeof createReviewsDb>[0] = {}) {
   let now = Date.parse('2026-01-01T00:00:00Z');
@@ -199,5 +201,105 @@ describe('mock handlers', () => {
     expect(db.addCover('missing', { width: 1, height: 1 })).toBeUndefined();
     expect(db.update('missing', {})).toBeUndefined();
     expect(db.lookup('missing')).toBeUndefined();
+  });
+});
+
+describe('mock handlers: session and public routes', () => {
+  function signedOut() {
+    const db = createReviewsDb({ seed: PUBLISHED_SEED });
+    server.use(...createHandlers(db, '', createPublishingDb(db), createAuthDb({ admin: false })));
+    return db;
+  }
+
+  it('refuses admin routes without a session and allows them after signing in', async () => {
+    signedOut();
+
+    const refused = await fetch('/api/v1/reviews');
+    expect(refused.status).toBe(401);
+    await expect(refused.json()).resolves.toMatchObject({
+      type: 'urn:uyepress:problem:admin-required',
+    });
+    expect((await fetch('/api/v1/auth/login', json({ password: 'x' }))).status).toBe(401);
+    expect((await fetch('/api/v1/auth/login', json({}))).status).toBe(422);
+    await fetch('/api/v1/auth/login', json({ password: MOCK_ADMIN_PASSWORD }));
+    expect((await fetch('/api/v1/reviews')).status).toBe(200);
+    await fetch('/api/v1/auth/logout', { method: 'POST' });
+    await expect((await fetch('/api/v1/auth/me')).json()).resolves.toEqual({ admin: false });
+  });
+
+  it('keeps the session in storage across handler sets', () => {
+    const storage = new Map<string, string>();
+    const options = {
+      storage: {
+        getItem: (key: string) => storage.get(key) ?? null,
+        setItem: (key: string, value: string) => storage.set(key, value),
+        removeItem: (key: string) => storage.delete(key),
+      },
+    };
+    createAuthDb(options).signIn(MOCK_ADMIN_PASSWORD);
+
+    expect(createAuthDb(options).admin()).toBe(true);
+  });
+
+  it('serves published reviews, filters, and their parts anonymously', async () => {
+    const db = signedOut();
+    const [herzsprung] = db.all().filter((review) => review.slug === 'gb-herzsprung');
+
+    const page = (await (await fetch('/api/v1/public/reviews?sort=year&limit=1')).json()) as {
+      items: { slug: string }[];
+      next_cursor: string;
+    };
+    expect(page.items.map((item) => item.slug)).toEqual(['gb-herzsprung']);
+    const next = (await (
+      await fetch(
+        `/api/v1/public/reviews?sort=year&cursor=${page.next_cursor}&decade=2020&year=2025`,
+      )
+    ).json()) as { items: { slug: string }[] };
+    expect(next.items).toEqual([]);
+    expect((await fetch('/api/v1/public/reviews?cursor=x')).status).toBe(422);
+    expect((await fetch('/api/v1/public/reviews?q=soar&tags=%23Folk')).ok).toBe(true);
+
+    expect((await fetch(`/api/v1/public/reviews/${herzsprung?.id ?? ''}`)).ok).toBe(true);
+    expect((await fetch('/api/v1/public/reviews/nothing')).status).toBe(404);
+    expect((await fetch('/api/v1/public/reviews/nothing/related')).status).toBe(404);
+    expect((await fetch('/api/v1/public/reviews/nothing/dossier')).status).toBe(404);
+    await expect(
+      (await fetch('/api/v1/public/reviews/gb-herzsprung/related')).json(),
+    ).resolves.toMatchObject({ groups: [{ kind: 'artist' }] });
+
+    const tracks = await fetch('/api/v1/public/reviews/gb-herzsprung/albums/bandcamp/tracks');
+    expect(tracks.ok).toBe(true);
+    expect((await fetch('/api/v1/public/reviews/gb-herzsprung/albums/tidal/tracks')).status).toBe(
+      404,
+    );
+    expect(
+      (await fetch('/api/v1/public/reviews/gb-herzsprung/albums/bandcamp/tracks/1/stream')).ok,
+    ).toBe(true);
+    expect(
+      (await fetch('/api/v1/public/reviews/gb-herzsprung/albums/bandcamp/tracks/3/stream')).status,
+    ).toBe(404);
+    await expect((await fetch('/api/v1/public/spotify-client')).json()).resolves.toEqual({
+      client_id: 'mock-spotify-client',
+    });
+    expect((await fetch(`/api/v1/public/covers/${herzsprung?.cover_id ?? ''}/image`)).ok).toBe(
+      true,
+    );
+    expect((await fetch('/api/v1/public/covers/nothing/image')).status).toBe(404);
+    expect(await (await fetch('/api/v1/public/meta?path=/')).text()).toContain('<title>');
+  });
+
+  it('links the review page at the end of a preview with its ID', async () => {
+    const db = createReviewsDb({ seed: PUBLISHED_SEED });
+    server.use(...createHandlers(db));
+    const [review] = db.all();
+
+    const post = (await (
+      await fetch(
+        '/api/v1/render',
+        json({ body: null, tech: review?.tech, post_mode: 'caption', review_id: review?.id }),
+      )
+    ).json()) as { text: string };
+
+    expect(post.text.endsWith('uyepress')).toBe(true);
   });
 });

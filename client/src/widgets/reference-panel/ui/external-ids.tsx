@@ -1,9 +1,7 @@
 import type { ReactNode } from 'react';
 
-import { FactList, FactRow, SourceList } from '@/entities/dossier';
+import { FactList, FactRow, humanize, SourceList } from '@/entities/dossier';
 import type { ExternalId } from '@/entities/dossier';
-
-import { humanize } from '../lib/format';
 
 import styles from './reference-panel.module.css';
 
