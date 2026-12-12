@@ -1,25 +1,19 @@
-import json
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from http import HTTPStatus
 from importlib.metadata import version
-from pathlib import Path
-from typing import Final, TypedDict, override
+from typing import Final, TypedDict
 
 import structlog
-from fastapi import FastAPI, Response
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.routing import APIRoute
-from fastapi.staticfiles import StaticFiles
-from starlette.exceptions import HTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from starlette.types import Scope
 
 from app.api.errors import register_error_handlers
 from app.api.health import router as health_router
 from app.api.v1 import router as v1_router
-from app.config import Settings, load_frontend_config, load_settings
+from app.config import Settings, load_settings
 from app.container import AppContainer, open_container
 from app.core.logging import configure_logging
 from app.core.middleware import RequestMiddleware
@@ -27,12 +21,6 @@ from app.services.lookup import ReferenceLookup
 from app.services.telegram import TelegramGateway
 
 DISTRIBUTION: Final[str] = "uyepress"
-
-# Built client, copied here by scripts/sync-frontend.sh and packaged into the wheel.
-FRONTEND: Final[Path] = Path(__file__).parent / "frontend"
-
-# Paths that never fall back to the client's index.html.
-NO_FALLBACK_PREFIXES: Final[tuple[str, ...]] = ("api/", "assets/")
 
 
 class State(TypedDict):
@@ -46,50 +34,8 @@ def operation_id(route: APIRoute) -> str:
     return f"{route.tags[0]}-{route.name}" if route.tags else route.name
 
 
-def render_runtime_config(values: Mapping[str, str]) -> str:
-    """Render `/config.js` like client/scripts/runtime-config.ts."""
-    # Escape `<` so a value cannot close the surrounding script element.
-    body = json.dumps(values, separators=(",", ":"), sort_keys=True).replace("<", "\\u003c")
-    return f"window.__APP_CONFIG__ = {body};\n"
-
-
-class FrontendFiles(StaticFiles):
-    """Serve the built client with cache headers and an index.html fallback for client routes."""
-
-    @override
-    async def get_response(self, path: str, scope: Scope) -> Response:
-        try:
-            response = await super().get_response(path, scope)
-        except HTTPException as exc:
-            if exc.status_code != HTTPStatus.NOT_FOUND or path.startswith(NO_FALLBACK_PREFIXES):
-                raise
-            response = await super().get_response("index.html", scope)
-        if response.status_code == HTTPStatus.OK:
-            immutable = path.startswith("assets/")
-            response.headers["Cache-Control"] = (
-                "public, max-age=31536000, immutable" if immutable else "no-cache"
-            )
-        return response
-
-
-def mount_frontend(application: FastAPI, directory: Path) -> None:
-    """Serve the built client and its runtime configuration."""
-    runtime_config = render_runtime_config(load_frontend_config())
-
-    @application.get("/config.js", include_in_schema=False)
-    def config_js() -> Response:
-        return Response(
-            runtime_config,
-            media_type="text/javascript; charset=utf-8",
-            headers={"Cache-Control": "no-store"},
-        )
-
-    application.mount("/", FrontendFiles(directory=directory, html=True), name="frontend")
-
-
 def create_app(
     settings: Settings | None = None,
-    frontend_dir: Path = FRONTEND,
     *,
     reference_lookup: ReferenceLookup | None = None,
     telegram_gateway: TelegramGateway | None = None,
@@ -138,7 +84,5 @@ def create_app(
     register_error_handlers(application)
     application.include_router(health_router)
     application.include_router(v1_router)
-    if (frontend_dir / "index.html").is_file():
-        mount_frontend(application, frontend_dir)
 
     return application

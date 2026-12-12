@@ -61,14 +61,12 @@ def telegram() -> FakeTelegramGateway:
 @pytest.fixture
 def app(
     settings: Settings,
-    tmp_path: Path,
     lookup: FakeLookup,
     telegram: FakeTelegramGateway,
 ) -> FastAPI:
-    """Create an application from the test settings, without a built client, deadwax, or bot."""
+    """Create an application from the test settings, without deadwax or bot."""
     return create_app(
         settings,
-        frontend_dir=tmp_path / "no-frontend",
         reference_lookup=lookup,
         telegram_gateway=telegram,
     )

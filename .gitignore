@@ -24,9 +24,6 @@ dist/
 build/
 *.egg-info/
 
-# Frontend assets packaged into the wheel by scripts/sync-frontend.sh
-server/src/app/frontend/
-
 # Logs, tool caches, and test output (also when a tool runs from the repository root)
 *.log
 .cache/

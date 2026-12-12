@@ -1,5 +1,4 @@
-import os
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Final, Literal
 
@@ -8,14 +7,6 @@ from pydantic.fields import FieldInfo
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_DATA_DIR: Final[Path] = Path("~/Library/Application Support/Uyepress")
-
-# Mirrors appConfigSchema in client/src/shared/config/schema.ts; a test keeps them in sync.
-FRONTEND_CONFIG_KEYS: Final[tuple[str, ...]] = (
-    "API_BASE_URL",
-    "ENABLE_MOCKS",
-    "LOG_FORMAT",
-    "LOG_LEVEL",
-)
 
 
 class TelegramSettings(BaseModel):
@@ -244,9 +235,3 @@ def env_fields(
 def load_settings() -> Settings:
     """Load environment and .env settings for one application instance."""
     return Settings()
-
-
-def load_frontend_config(env: Mapping[str, str] | None = None) -> dict[str, str]:
-    """Read the `APP_*` values published to the client, without the prefix."""
-    source = os.environ if env is None else env
-    return {key: source[f"APP_{key}"] for key in FRONTEND_CONFIG_KEYS if f"APP_{key}" in source}

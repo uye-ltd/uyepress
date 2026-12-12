@@ -1,5 +1,4 @@
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from typing import Final
 
 import pytest
@@ -240,9 +239,9 @@ def test_channels_crud_and_check(client: TestClient, telegram: FakeTelegramGatew
 
 
 @pytest.fixture
-def unconfigured(settings: Settings, tmp_path: Path, lookup: FakeLookup) -> TestClient:
+def unconfigured(settings: Settings, lookup: FakeLookup) -> TestClient:
     return TestClient(
-        create_app(settings, frontend_dir=tmp_path / "none", reference_lookup=lookup),
+        create_app(settings, reference_lookup=lookup),
         base_url="http://localhost",
     )
 

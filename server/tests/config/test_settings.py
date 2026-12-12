@@ -11,18 +11,12 @@ from pydantic import BaseModel, Field, SecretStr
 from app.api.dependencies.config import get_config
 from app.api.dependencies.container import get_container
 from app.config import Settings, load_settings
-from app.config.settings import (
-    FRONTEND_CONFIG_KEYS,
-    SpotifySettings,
-    env_fields,
-    load_frontend_config,
-)
+from app.config.settings import SpotifySettings, env_fields
 from app.container import AppContainer
 from app.main import create_app
 
 SERVER: Final[Path] = Path(__file__).parents[2]
 ENV_EXAMPLE: Final[Path] = SERVER / ".env.example"
-CLIENT_CONFIG_SCHEMA: Final[Path] = SERVER.parent / "client/src/shared/config/schema.ts"
 
 
 class Section(BaseModel):
@@ -87,13 +81,9 @@ def test_env_fields_flatten_nested_sections() -> None:
     assert names == ["X_SECTION__TOKEN", "X_PLAIN"]
 
 
-def test_settings_and_container_are_bound_per_application(tmp_path: Path) -> None:
-    first = create_app(
-        Settings(environment="test", name="First"), frontend_dir=tmp_path / "no-frontend"
-    )
-    second = create_app(
-        Settings(environment="test", name="Second"), frontend_dir=tmp_path / "no-frontend"
-    )
+def test_settings_and_container_are_bound_per_application() -> None:
+    first = create_app(Settings(environment="test", name="First"))
+    second = create_app(Settings(environment="test", name="Second"))
     add_probe(first)
     add_probe(second)
 
@@ -111,8 +101,8 @@ def test_settings_and_container_are_bound_per_application(tmp_path: Path) -> Non
     assert not second.dependency_overrides
 
 
-def test_lifespan_preserves_test_dependency_overrides(tmp_path: Path) -> None:
-    application = create_app(Settings(environment="test"), frontend_dir=tmp_path / "no-frontend")
+def test_lifespan_preserves_test_dependency_overrides() -> None:
+    application = create_app(Settings(environment="test"))
     replacement = Settings(environment="test", name="Overridden")
     application.dependency_overrides[get_config] = lambda: replacement
     add_probe(application)
@@ -176,25 +166,6 @@ def test_settings_start_without_credentials() -> None:
 
     assert settings.telegram.bot_token is None
     assert settings.deadwax.lastfm_api_key is None
-
-
-def test_frontend_config_keys_match_the_client_schema() -> None:
-    schema = CLIENT_CONFIG_SCHEMA.read_text(encoding="utf-8")
-    body = schema.split("export const appConfigSchema = z.object({", 1)[1].split("\n});", 1)[0]
-
-    keys = re.findall(r"^  ([A-Z][A-Z0-9_]*): z\b", body, flags=re.MULTILINE)
-
-    assert sorted(keys) == sorted(FRONTEND_CONFIG_KEYS)
-
-
-def test_frontend_config_publishes_only_schema_keys(monkeypatch: pytest.MonkeyPatch) -> None:
-    values = {"APP_LOG_LEVEL": "debug", "APP_SECRET": "x", "LOG_FORMAT": "json"}
-
-    assert load_frontend_config(values) == {"LOG_LEVEL": "debug"}
-
-    monkeypatch.setenv("APP_ENABLE_MOCKS", "true")
-
-    assert load_frontend_config() == {"ENABLE_MOCKS": "true"}
 
 
 @pytest.mark.parametrize(

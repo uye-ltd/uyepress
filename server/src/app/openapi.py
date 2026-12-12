@@ -10,7 +10,7 @@ from app.main import create_app
 def render_openapi() -> str:
     """Render the OpenAPI document the client is generated from, with stable formatting."""
     settings = Settings(name="uyepress", environment="test", docs_enabled=True)
-    application = create_app(settings, frontend_dir=Path("/nonexistent"))
+    application = create_app(settings)
     return json.dumps(application.openapi(), indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 

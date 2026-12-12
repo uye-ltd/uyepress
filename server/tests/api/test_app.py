@@ -1,4 +1,3 @@
-from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -87,7 +86,7 @@ def test_cors_preflight_allows_configured_origin_and_headers() -> None:
     assert "authorization" in response.headers["Access-Control-Allow-Headers"].lower()
 
 
-def test_docs_follow_environment(client: TestClient, tmp_path: Path) -> None:
+def test_docs_follow_environment(client: TestClient) -> None:
     assert client.get("/docs").status_code == 200
 
     operations = {
@@ -99,7 +98,7 @@ def test_docs_follow_environment(client: TestClient, tmp_path: Path) -> None:
     assert {"health-live", "health-ready"} <= operations
 
     with TestClient(
-        create_app(Settings(environment="production"), frontend_dir=tmp_path / "no-frontend"),
+        create_app(Settings(environment="production")),
         base_url="http://localhost",
     ) as production:
         assert production.get("/docs").status_code == 404

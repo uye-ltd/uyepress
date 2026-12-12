@@ -2,7 +2,7 @@
 
 FastAPI backend of uyepress, a local editor for music reviews that publishes them to Telegram. The Python package is `app` (`src/app`); the distribution is `uyepress`.
 
-Install development dependencies with `uv sync --all-groups`. Run `uv run poe serve` to serve the API on `127.0.0.1:8010` with reload; `GET /live` and `GET /ready` (which checks the database) answer `{"status": "ok", ...}`, and the OpenAPI schema is at `/docs` outside production. When `scripts/sync-frontend.sh` has copied the client build into `src/app/frontend/`, the server also serves it at `/` with its runtime configuration at `/config.js` (from `APP_*` variables, as in `client/scripts/runtime-config.ts`); the wheel includes that directory.
+Install development dependencies with `uv sync --all-groups`. Run `uv run poe serve` to serve the API on `127.0.0.1:8010` with reload; `GET /live` and `GET /ready` (which checks the database) answer `{"status": "ok", ...}`, and the OpenAPI schema is at `/docs` outside production.
 
 ## Data
 
