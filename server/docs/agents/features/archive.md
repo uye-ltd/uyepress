@@ -55,3 +55,33 @@ comes from the UYEBAR VK community: the migration ledger and importer are descri
   serves its tech part, References, and selected cover.
 - Covers, dossiers, related cards, album playback, and link previews use the same visible
   predicate as the list.
+
+## Importer
+
+`app.tools.import_vk_archive` takes explicit `--posts`, `--playlists`, `--ledger`, and
+`--cache` paths (plus optional `--covers-dir`, `--report`, `--database-url`,
+`--release-key`, and `--limit`). It is the only writer of archive cards; the admin and the
+public reader are read-only for them.
+
+- `--dry-run` (the default) verifies both source hashes, every source decision, every
+  TipTap text, the dates, the links, and the conflicts with the target database. It prints
+  the expected created and existing cards and never writes.
+- `--enrich` runs one deadwax lookup per confirmed `release_key` with `artist`, `title`,
+  `year`, and `label`, through the existing adapter with `artwork_min_size` unset. It caches
+  the request, the full result, the deadwax version, the status (`matched`, `no_match`, or
+  `failed`), and the winning cover. Two lookups run at a time; temporary errors are retried
+  with exponential backoff, or with a `Retry-After` found in the error message. Re-running
+  continues unfinished entries; a `failed` entry gets at most three attempts.
+- The cover winner is the unique front-cover candidate with the largest real width ×
+  height after EXIF orientation and before normalization; a tie keeps deadwax order. The
+  winner is stored through `FileCoverStore` as a JPEG up to 2560 px with a thumbnail.
+- `--apply` requires a cached lookup outcome for every selected release that is not already
+  loaded. It writes the review, archive card, source posts, many-to-many links, dossier
+  (only on a confirmed match), technology part, and cover in one transaction per release,
+  under `pg_try_advisory_lock`. Existing `release_key`s are skipped. Files written by a
+  failed release are removed; the cache keeps the prepared review and cover ids between
+  attempts.
+- The canonical VK URL is built from the VK id, so the two posts without a source
+  `post_url` still open. Author hashtags and verified listening links override deadwax;
+  deadwax fills the rest and supplies the references. A card without a match is imported
+  with its ledger metadata and no dossier.

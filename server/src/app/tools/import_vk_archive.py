@@ -1,0 +1,1162 @@
+"""Import the verified UYEBAR archive ledger into Postgres.
+
+Usage:
+    uv run python -m app.tools.import_vk_archive \
+        --posts data/posts.json --playlists data/playlists.json \
+        --ledger var/uyebar-archive/ledger.json --cache var/uyebar-archive/lookup-cache.json
+
+``--dry-run`` is the default and only reads the database. ``--enrich`` performs one deadwax
+lookup per confirmed release and caches the request, result, version, and cover candidate.
+``--apply`` writes the cards from the ledger and cache in one transaction per release.
+"""
+
+import argparse
+import asyncio
+import difflib
+import hashlib
+import json
+import re
+import shutil
+import sys
+import uuid
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Final, Literal, final
+from urllib.parse import urlsplit
+
+import httpx
+from PIL import ImageOps
+from sqlalchemy import create_engine, select, text
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import NullPool
+
+from app.config import Settings, load_settings
+from app.infra.cover_downloader import HttpCoverDownloader
+from app.infra.covers import FileCoverStore, open_image
+from app.infra.db import MIGRATION_DRIVER, with_driver
+from app.infra.deadwax import open_deadwax_lookup
+from app.infra.models import ArchiveCard, ArchiveCardPost, Cover, Dossier, Review, VkPost
+from app.infra.repositories import suggestion_to_json, tech_to_json
+from app.services.body import parse_body
+from app.services.covers import CoverDownloader, CoverDownloadError, InvalidImageError
+from app.services.lookup import CoverCandidate, LinkCandidate, LookupResult, TagCandidate
+from app.services.slugs import slug_base, unique_slug
+from app.services.techpart import (
+    LinkSlot,
+    TechPart,
+    derive_tech,
+    initial_tech,
+    normalize_hashtag,
+    rank_tags,
+)
+
+FORMAT: Final[str] = "uyebar-archive-ledger/1"
+CACHE_VERSION: Final[int] = 1
+IMPORT_LOCK: Final[int] = 728_913_461
+MAX_ATTEMPTS: Final[int] = 3
+LOOKUP_CONCURRENCY: Final[int] = 2
+DOWNLOAD_CONCURRENCY: Final[int] = 3
+MAX_CANDIDATES: Final[int] = 40
+ARCHIVE_LOOKUP_SOURCES: Final[tuple[str, ...]] = (
+    "musicbrainz",
+    "itunes",
+    "odesli",
+    "bandcamp",
+    "discogs",
+    "spotify",
+    "youtube",
+    "deezer",
+)
+RETRY_BASE: Final[float] = 2.0
+RETRY_MAX: Final[float] = 60.0
+RETRY_AFTER: Final[re.Pattern[str]] = re.compile(r"retry[- ]after[:\s]+(\d+)", re.IGNORECASE)
+MATCH_TITLE: Final[float] = 0.55
+MATCH_ARTIST: Final[float] = 0.5
+EMPTY_DOC: Final[dict[str, object]] = {"type": "doc", "content": []}
+
+
+class ImportFailureError(Exception):
+    """The ledger, cache, or target database cannot be imported as requested."""
+
+
+@dataclass(frozen=True, slots=True)
+class Paths:
+    """Explicit input and local cache paths of one import run."""
+
+    posts: Path
+    playlists: Path
+    ledger: Path
+    cache: Path
+    covers: Path
+    report: Path
+
+
+@dataclass(frozen=True, slots=True)
+class SourcePost:
+    """A VK post of a release, with its text body."""
+
+    vk_id: str
+    url: str
+    published_at: datetime | None
+    signature: str | None
+    body: dict[str, object] | None
+
+
+@dataclass(frozen=True, slots=True)
+class PlannedCard:
+    """One release from the ledger, ready for a lookup or an import."""
+
+    release_key: str
+    artist: str
+    title: str
+    year: int | None
+    label: str | None
+    tags: tuple[str, ...]
+    links: tuple[dict[str, str], ...]
+    texts: tuple[SourcePost, ...]
+    published_at: datetime | None
+    date_source: str
+    date_reason: str | None
+    source_playlists: tuple[dict[str, object], ...]
+    primary_post_id: str | None
+
+    @property
+    def body(self) -> dict[str, object] | None:
+        """The first source text, or None for a card without text."""
+        return self.texts[0].body if self.texts else None
+
+
+@dataclass(frozen=True, slots=True)
+class CoverChoice:
+    """The winning cover candidate and its real dimensions before normalization."""
+
+    url: str
+    source: str
+    width: int
+    height: int
+
+
+@dataclass(frozen=True, slots=True)
+class DryRunChecks:
+    """Expected target changes and conflicts of a dry run."""
+
+    existing: list[str]
+    new: list[PlannedCard]
+    slug_suffixes: int
+    post_conflicts: list[str]
+    missing_cache: list[str]
+
+
+@dataclass
+class CacheEntry:
+    """One pinned deadwax outcome of a release."""
+
+    status: Literal["matched", "no_match", "failed"]
+    request: dict[str, object]
+    result: dict[str, object] | None = None
+    reason: str | None = None
+    attempts: int = 1
+    updated_at: str = ""
+    cover: dict[str, object] | None = None
+
+
+@final
+class LookupCache:
+    """JSON cache of lookups, prepared file paths, and committed release keys."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.entries: dict[str, CacheEntry] = {}
+        self.prepared: dict[str, dict[str, object]] = {}
+        self.committed: set[str] = set()
+        self._load()
+
+    def _load(self) -> None:
+        if not self.path.exists():
+            return
+        data = json.loads(self.path.read_text())
+        if data.get("version") != CACHE_VERSION:
+            raise ImportFailureError(f"Cache {self.path} has an unsupported version")
+        for key, raw in data.get("entries", {}).items():
+            self.entries[key] = CacheEntry(
+                status=raw["status"],
+                request=raw.get("request", {}),
+                result=raw.get("result"),
+                reason=raw.get("reason"),
+                attempts=raw.get("attempts", 1),
+                updated_at=raw.get("updated_at", ""),
+                cover=raw.get("cover"),
+            )
+        self.prepared = data.get("prepared", {})
+        self.committed = set(data.get("committed", []))
+
+    def save(self) -> None:
+        """Write the cache atomically at its configured path."""
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        data = {
+            "version": CACHE_VERSION,
+            "entries": {
+                key: {
+                    "status": entry.status,
+                    "request": entry.request,
+                    "result": entry.result,
+                    "reason": entry.reason,
+                    "attempts": entry.attempts,
+                    "updated_at": entry.updated_at,
+                    "cover": entry.cover,
+                }
+                for key, entry in self.entries.items()
+            },
+            "prepared": self.prepared,
+            "committed": sorted(self.committed),
+        }
+        temporary = self.path.with_suffix(f"{self.path.suffix}.tmp")
+        temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2))
+        temporary.replace(self.path)
+
+
+def digest(path: Path) -> str:
+    """Return the SHA-256 hex digest of a file."""
+    value = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            value.update(chunk)
+    return value.hexdigest()
+
+
+def parse_moment(raw: object) -> datetime | None:
+    """Parse an aware ISO 8601 timestamp, or return None."""
+    if not isinstance(raw, str) or not raw:
+        return None
+    moment = datetime.fromisoformat(raw)
+    if moment.tzinfo is None:
+        raise ImportFailureError(f"Date {raw!r} has no time zone")
+    return moment.astimezone(UTC)
+
+
+def validate_ledger(ledger: Mapping[str, object], paths: Paths) -> None:
+    """Check the ledger format and both source hashes."""
+    if ledger.get("format_version") != FORMAT:
+        raise ImportFailureError(
+            f"Ledger format is {ledger.get('format_version')!r}, expected {FORMAT}"
+        )
+    inputs = ledger.get("inputs")
+    if not isinstance(inputs, dict):
+        raise ImportFailureError("Ledger has no inputs")
+    for name, path in (("posts", paths.posts), ("playlists", paths.playlists)):
+        expected = inputs.get(name, {}).get("sha256")
+        actual = digest(path)
+        if expected != actual:
+            raise ImportFailureError(f"{path} has sha256 {actual}, ledger expects {expected}")
+
+
+def ledger_maps(ledger: Mapping[str, object]) -> tuple[dict[str, object], dict[str, object]]:
+    """Return the post and playlist decision maps."""
+    posts = ledger.get("posts")
+    playlists = ledger.get("playlists")
+    if not isinstance(posts, dict) or not isinstance(playlists, dict):
+        raise ImportFailureError("Ledger has no post or playlist decisions")
+    return posts, playlists
+
+
+def optional_int(value: object) -> int | None:
+    """Return an integer, or None for another value."""
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def optional_str(value: object) -> str | None:
+    """Return a non-empty string, or None."""
+    return str(value) if value else None
+
+
+def planned_cards(ledger: Mapping[str, object]) -> list[PlannedCard]:
+    """Build the sorted release plan from the ledger."""
+    posts, playlists = ledger_maps(ledger)
+    texts = ledger.get("texts", {})
+    releases = ledger.get("releases", {})
+    if not isinstance(texts, dict) or not isinstance(releases, dict):
+        raise ImportFailureError("Ledger has no texts or releases")
+    cards: list[PlannedCard] = []
+    for key, release in releases.items():
+        try:
+            card = planned_card(key, release, posts, playlists, texts)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ImportFailureError(f"Release {key} is malformed: {exc}") from exc
+        cards.append(card)
+    return sorted(cards, key=lambda card: card.release_key)
+
+
+def source_posts_for(
+    key: str,
+    post_ids: Sequence[str],
+    posts: Mapping[str, object],
+    texts: Mapping[str, object],
+) -> list[SourcePost]:
+    """Build the source posts of a release, oldest first, and validate their text."""
+    result: list[SourcePost] = []
+    for post_id in post_ids:
+        post = posts.get(post_id)
+        if not isinstance(post, dict):
+            raise ImportFailureError(f"Post {post_id} has no decision")
+        if post.get("outcome") != "included":
+            raise ImportFailureError(f"Post {post_id} is excluded but linked to {key}")
+        text_ids = post.get("text_ids")
+        text = next(
+            (
+                texts[str(text_id)]
+                for text_id in (text_ids if isinstance(text_ids, list) else [])
+                if isinstance(texts.get(str(text_id)), dict)
+            ),
+            None,
+        )
+        body = text.get("body") if isinstance(text, dict) else None
+        if body is not None:
+            parse_body(body)
+        result.append(
+            SourcePost(
+                vk_id=post_id,
+                url=str(post.get("post_url") or f"https://vk.com/wall{post_id}"),
+                published_at=parse_moment(post.get("posted_at")),
+                signature=str(post["signer"]) if post.get("signer") else None,
+                body=body,
+            )
+        )
+    result.sort(
+        key=lambda post: (
+            post.published_at is None,
+            post.published_at or datetime.min.replace(tzinfo=UTC),
+            post.vk_id,
+        )
+    )
+    return result
+
+
+def source_playlists_for(
+    playlist_ids: Sequence[str], playlists: Mapping[str, object]
+) -> tuple[dict[str, object], ...]:
+    """Build the playlist source list recorded on the archive card."""
+    result: list[dict[str, object]] = []
+    for playlist_id in playlist_ids:
+        row = playlists.get(playlist_id)
+        if isinstance(row, dict):
+            result.append(
+                {
+                    "id": playlist_id,
+                    "url": row.get("url"),
+                    "title": row.get("title"),
+                    "updated_at": row.get("updated_at"),
+                }
+            )
+    return tuple(result)
+
+
+def release_identity(release: Mapping[str, object]) -> tuple[str, str]:
+    """Return the confirmed artist and title of a release row."""
+    artists = release.get("artists")
+    title = release.get("title")
+    if not isinstance(artists, list) or not artists:
+        raise ImportFailureError("Every release needs an artist")
+    if not isinstance(title, str) or not title:
+        raise ImportFailureError("Every release needs a title")
+    return str(artists[0]), title
+
+
+def release_sources(release: Mapping[str, object]) -> tuple[list[str], list[str]]:
+    """Return the source post and playlist ids of a release row."""
+    sources = release.get("sources")
+    if not isinstance(sources, dict):
+        raise ImportFailureError("Release has no sources")
+    return (
+        [str(item) for item in sources.get("posts", [])],
+        [str(item) for item in sources.get("playlists", [])],
+    )
+
+
+def planned_card(
+    key: str,
+    release: Mapping[str, object],
+    posts: Mapping[str, object],
+    playlists: Mapping[str, object],
+    texts: Mapping[str, object],
+) -> PlannedCard:
+    """Build one release plan and validate its sources and text."""
+    artist, title = release_identity(release)
+    post_ids, playlist_ids = release_sources(release)
+    source_posts = source_posts_for(key, post_ids, posts, texts)
+    source_playlists = source_playlists_for(playlist_ids, playlists)
+    raw_links = release.get("links")
+    links = tuple(
+        link
+        for link in (raw_links if isinstance(raw_links, list) else [])
+        if isinstance(link, dict) and link.get("url")
+    )
+    raw_tags = release.get("tags")
+    tags = tuple(
+        str(tag) for tag in (raw_tags if isinstance(raw_tags, list) else []) if str(tag).strip()
+    )
+    return PlannedCard(
+        release_key=str(release.get("release_key") or key),
+        artist=artist,
+        title=title,
+        year=optional_int(release.get("year")),
+        label=optional_str(release.get("label")),
+        tags=tags,
+        links=links,
+        texts=tuple(source_posts),
+        published_at=parse_moment(release.get("published_at")),
+        date_source=str(release.get("date_source") or "none"),
+        date_reason=optional_str(release.get("date_reason")),
+        source_playlists=source_playlists,
+        primary_post_id=source_posts[0].vk_id if source_posts else None,
+    )
+
+
+def select_cards(
+    cards: Sequence[PlannedCard], keys: Sequence[str] | None, limit: int | None
+) -> list[PlannedCard]:
+    """Filter the plan by release keys and a limit."""
+    selected = list(cards)
+    if keys:
+        known = {card.release_key for card in cards}
+        missing = sorted(set(keys) - known)
+        if missing:
+            raise ImportFailureError(f"Unknown release keys: {', '.join(missing)}")
+        selected = [card for card in selected if card.release_key in set(keys)]
+    if limit is not None:
+        selected = selected[: max(limit, 0)]
+    return selected
+
+
+def database_url(explicit: str | None) -> str:
+    """Resolve the target database DSN from the argument or settings."""
+    if explicit:
+        return explicit
+    settings = load_settings().database
+    secret = settings.migration_url or settings.url
+    if secret is None:
+        raise ImportFailureError("Pass --database-url or set UYEPRESS_DATABASE__URL")
+    return secret.get_secret_value()
+
+
+def open_session(url: str) -> Session:
+    """Open one synchronous target session without a connection pool."""
+    engine = create_engine(with_driver(url, MIGRATION_DRIVER), poolclass=NullPool)
+    return sessionmaker(engine, expire_on_commit=False)()
+
+
+def result_from_json(data: Mapping[str, object]) -> LookupResult:
+    """Rebuild lookup facts from the cache."""
+    artist = optional_str(data.get("artist"))
+    title = optional_str(data.get("title"))
+    date = optional_str(data.get("date"))
+    raw_labels = data.get("labels")
+    labels = tuple(str(item) for item in (raw_labels if isinstance(raw_labels, list) else []))
+    raw_tags = data.get("tags")
+    tags = tuple(
+        TagCandidate(
+            name=str(item["name"]),
+            kind=str(item["kind"]),
+            weight=item.get("weight") if isinstance(item.get("weight"), int | float) else None,
+            source_count=int(item.get("source_count", 0)),
+        )
+        for item in (raw_tags if isinstance(raw_tags, list) else [])
+        if isinstance(item, dict)
+    )
+    raw_links = data.get("links")
+    links = tuple(
+        LinkCandidate(
+            service=str(item["service"]),
+            url=str(item["url"]),
+            target=str(item.get("target", "album")),
+            source_count=int(item.get("source_count", 0)),
+        )
+        for item in (raw_links if isinstance(raw_links, list) else [])
+        if isinstance(item, dict)
+    )
+    dossier = data.get("dossier_json")
+    raw_covers = data.get("cover_candidates")
+    covers = tuple(
+        CoverCandidate(
+            url=str(item["url"]),
+            width=item.get("width") if isinstance(item.get("width"), int) else None,
+            height=item.get("height") if isinstance(item.get("height"), int) else None,
+            source=str(item.get("source", "deadwax")),
+        )
+        for item in (raw_covers if isinstance(raw_covers, list) else [])
+        if isinstance(item, dict)
+    )
+    return LookupResult(
+        artist=artist,
+        title=title,
+        date=date,
+        labels=labels,
+        tags=tags,
+        links=links,
+        dossier_json=dossier if isinstance(dossier, dict) else {},
+        deadwax_version=str(data.get("deadwax_version", "")),
+        cover_candidates=covers,
+    )
+
+
+def result_to_json(result: LookupResult) -> dict[str, object]:
+    """Serialize lookup facts for the cache."""
+    return {
+        "artist": result.artist,
+        "title": result.title,
+        "date": result.date,
+        "labels": list(result.labels),
+        "tags": [
+            {
+                "name": tag.name,
+                "kind": tag.kind,
+                "weight": tag.weight,
+                "source_count": tag.source_count,
+            }
+            for tag in result.tags
+        ],
+        "links": [
+            {
+                "service": link.service,
+                "url": link.url,
+                "target": link.target,
+                "source_count": link.source_count,
+            }
+            for link in result.links
+        ],
+        "cover_candidates": [
+            {
+                "url": candidate.url,
+                "width": candidate.width,
+                "height": candidate.height,
+                "source": candidate.source,
+            }
+            for candidate in result.cover_candidates
+        ],
+        "dossier_json": result.dossier_json,
+        "deadwax_version": result.deadwax_version,
+    }
+
+
+def normalized(value: str) -> str:
+    """Casefold and strip punctuation for identity matching."""
+    return " ".join(re.sub(r"[^\w\s]", " ", value.casefold()).split())
+
+
+def match_result(card: PlannedCard, result: LookupResult) -> tuple[str, str | None]:
+    """Decide whether a deadwax result is the same release."""
+    if not result.artist or not result.title:
+        return "no_match", "deadwax found no record identity"
+    title = difflib.SequenceMatcher(None, normalized(card.title), normalized(result.title)).ratio()
+    artist = difflib.SequenceMatcher(
+        None, normalized(card.artist), normalized(result.artist)
+    ).ratio()
+    if normalized(card.artist) in {"va", "various artists"}:
+        artist = 1.0
+    if title < MATCH_TITLE or artist < MATCH_ARTIST:
+        return "no_match", f"deadwax returned {result.artist} — {result.title}"
+    if card.year is not None and result.date is not None:
+        found = re.match(r"^(\d{4})", result.date)
+        if found and abs(card.year - int(found.group(1))) > 1:
+            return "no_match", f"deadwax date {result.date} contradicts {card.year}"
+    identity = result.dossier_json.get("identity", {})
+    if isinstance(identity, dict) and identity.get("kind") not in {"record", "album"}:
+        return "no_match", "deadwax identity is not an album"
+    return "matched", None
+
+
+def author_tags(card: PlannedCard) -> tuple[str, ...]:
+    """Normalize the author hashtags, without duplicates."""
+    tags = (normalize_hashtag(tag) for tag in card.tags)
+    return tuple(dict.fromkeys(tag for tag in tags if tag))
+
+
+def service_of(url: str) -> str | None:
+    """Map a listening URL to a tech-part service."""
+    host = (urlsplit(url).hostname or "").casefold()
+    for service, names in (
+        ("bandcamp", ("bandcamp.com",)),
+        ("spotify", ("spotify.com",)),
+        ("apple", ("music.apple.com", "itunes.apple.com")),
+        ("yandex", ("music.yandex.ru", "music.yandex.com")),
+        ("youtube", ("youtube.com", "youtu.be", "music.youtube.com")),
+    ):
+        if any(host == name or host.endswith(f".{name}") for name in names):
+            return service
+    return None
+
+
+def author_links(card: PlannedCard, slots: Sequence[LinkSlot]) -> tuple[LinkSlot, ...]:
+    """Let verified author links override the deadwax slots."""
+    updates: dict[str, str] = {}
+    for link in card.links:
+        if link.get("type") not in {"listen", "external"}:
+            continue
+        url = str(link.get("url", ""))
+        service = service_of(url)
+        if service is not None and service not in updates:
+            updates[service] = url
+    return tuple(
+        replace(slot, url=updates[slot.service]) if slot.service in updates else slot
+        for slot in slots
+    )
+
+
+def build_tech(card: PlannedCard, result: LookupResult | None) -> tuple[TechPart, TechPart]:
+    """Build the edited and dossier-derived tech parts."""
+    auto = (
+        derive_tech(result, card.artist, card.title, card.year, card.label)
+        if result is not None
+        else initial_tech(card.artist, card.title, card.year, card.label)
+    )
+    tags = author_tags(card)
+    tech = replace(auto, tags=tags) if tags else auto
+    tech = replace(tech, links=author_links(card, tech.links))
+    return tech, auto
+
+
+async def measure(
+    candidate: CoverCandidate, downloader: CoverDownloader, gate: asyncio.Semaphore
+) -> tuple[CoverCandidate, int, int] | None:
+    """Download one cover and return its EXIF-aware dimensions."""
+    try:
+        async with gate:
+            data = await downloader.fetch(candidate.url)
+        image = ImageOps.exif_transpose(open_image(data))
+        return candidate, image.width, image.height
+    except CoverDownloadError, InvalidImageError, httpx.HTTPError, OSError:
+        return None
+
+
+async def choose_cover(
+    candidates: Sequence[CoverCandidate], downloader: CoverDownloader
+) -> CoverChoice | None:
+    """Pick the candidate with the largest real area; ties keep deadwax order."""
+    gate = asyncio.Semaphore(DOWNLOAD_CONCURRENCY)
+    measured = await asyncio.gather(
+        *(measure(candidate, downloader, gate) for candidate in candidates[:MAX_CANDIDATES])
+    )
+    ranked = [item for item in measured if item is not None]
+    if not ranked:
+        return None
+    candidate, width, height = max(
+        ranked, key=lambda item: (item[1] * item[2], -ranked.index(item))
+    )
+    return CoverChoice(candidate.url, candidate.source, width, height)
+
+
+def retry_delay(exc: BaseException, attempt: int) -> float:
+    """Back off exponentially, or honor a Retry-After in the message."""
+    match = RETRY_AFTER.search(str(exc))
+    if match:
+        return min(float(match.group(1)), RETRY_MAX)
+    return min(RETRY_BASE**attempt, RETRY_MAX)
+
+
+async def lookup_with_retries(
+    lookup: object, card: PlannedCard, attempts: int
+) -> tuple[LookupResult | None, str | None, int]:
+    """Run one lookup with bounded retries."""
+    for attempt in range(1, attempts + 1):
+        try:
+            result = await lookup.lookup_archive(  # type: ignore[attr-defined]
+                card.artist,
+                card.title,
+                year=card.year,
+                label=card.label,
+            )
+            return result, None, attempt
+        except Exception as exc:  # noqa: BLE001 - retry temporary lookup failures
+            if attempt == attempts:
+                return None, str(exc) or type(exc).__name__, attempt
+            await asyncio.sleep(retry_delay(exc, attempt))
+    return None, "lookup did not run", attempts
+
+
+async def enrich_card(
+    lookup: object, downloader: CoverDownloader, card: PlannedCard, previous: CacheEntry | None
+) -> CacheEntry:
+    """Look up one release, choose its cover, and build a cache entry."""
+    result, error, attempts = await lookup_with_retries(
+        lookup,
+        card,
+        MAX_ATTEMPTS if previous is None else max(1, MAX_ATTEMPTS - previous.attempts + 1),
+    )
+    now = datetime.now(UTC).isoformat()
+    if result is None:
+        return CacheEntry(
+            status="failed",
+            request={
+                "artist": card.artist,
+                "album": card.title,
+                "year": card.year,
+                "label": card.label,
+            },
+            reason=error,
+            attempts=(previous.attempts if previous is not None else 0) + attempts,
+            updated_at=now,
+        )
+    status, reason = match_result(card, result)
+    cover = await choose_cover(result.cover_candidates, downloader) if status == "matched" else None
+    return CacheEntry(
+        status=status,  # type: ignore[arg-type]
+        request={
+            "artist": card.artist,
+            "album": card.title,
+            "year": card.year,
+            "label": card.label,
+        },
+        result=result_to_json(result),
+        reason=reason,
+        attempts=(previous.attempts if previous is not None else 0) + attempts,
+        updated_at=now,
+        cover={
+            "url": cover.url,
+            "source": cover.source,
+            "width": cover.width,
+            "height": cover.height,
+        }
+        if cover is not None
+        else None,
+    )
+
+
+def terminal(entry: CacheEntry | None, retry_failed: bool) -> bool:
+    """Whether a cache entry needs no further enrichment."""
+    if entry is None:
+        return False
+    if entry.status in {"matched", "no_match"}:
+        return True
+    return not retry_failed and entry.attempts >= MAX_ATTEMPTS
+
+
+async def enrich(
+    cards: Sequence[PlannedCard], cache: LookupCache, settings: Settings, *, retry_failed: bool
+) -> None:
+    """Fill the cache for the selected releases, at most two at a time."""
+    pending = [
+        card for card in cards if not terminal(cache.entries.get(card.release_key), retry_failed)
+    ]
+    if not pending:
+        sys.stdout.write("Nothing to enrich\n")
+        return
+    async with (
+        open_deadwax_lookup(settings, include=ARCHIVE_LOOKUP_SOURCES) as lookup,
+        httpx.AsyncClient(follow_redirects=True, timeout=30.0) as client,
+    ):
+        downloader = _downloader(client)
+        gate = asyncio.Semaphore(LOOKUP_CONCURRENCY)
+        lock = asyncio.Lock()
+
+        async def run(card: PlannedCard) -> None:
+            async with gate:
+                entry = await enrich_card(
+                    lookup, downloader, card, cache.entries.get(card.release_key)
+                )
+            async with lock:
+                cache.entries[card.release_key] = entry
+                cache.save()
+            sys.stdout.write(f"{card.release_key}: {entry.status}\n")
+            sys.stdout.flush()
+
+        await asyncio.gather(*(run(card) for card in pending))
+
+
+def _downloader(client: httpx.AsyncClient) -> CoverDownloader:
+    """Build the shared HTTP cover downloader for the import."""
+    return HttpCoverDownloader(client)
+
+
+def cache_ready(cards: Sequence[PlannedCard], cache: LookupCache) -> None:
+    """Refuse apply without a pinned lookup for every release that is not already loaded."""
+    missing = [card.release_key for card in cards if card.release_key not in cache.entries]
+    if missing:
+        raise ImportFailureError(f"Missing lookup entries: {', '.join(missing)}")
+
+
+def check_database(
+    session: Session, cards: Sequence[PlannedCard], cache: LookupCache | None
+) -> DryRunChecks:
+    """Read the target database and report planned conflicts."""
+    existing = set(session.scalars(select(ArchiveCard.release_key)))
+    slugs = set(session.scalars(select(Review.slug)))
+    conflicts: list[str] = []
+    for card in cards:
+        for post in card.texts:
+            row = session.get(VkPost, post.vk_id)
+            if row is not None and row.body != post.body:
+                conflicts.append(post.vk_id)
+    new = [card for card in cards if card.release_key not in existing]
+    return DryRunChecks(
+        existing=sorted(existing),
+        new=new,
+        slug_suffixes=sum(1 for card in new if slug_base(card.artist, card.title) in slugs),
+        post_conflicts=conflicts,
+        missing_cache=[]
+        if cache is None
+        else [card.release_key for card in cards if card.release_key not in cache.entries],
+    )
+
+
+def print_dry_run(cards: Sequence[PlannedCard], checks: DryRunChecks) -> None:
+    """Write the expected created and existing card counts."""
+    lines = [
+        f"Selected releases: {len(cards)}",
+        f"Already present: {len(cards) - len(checks.new)}",
+        f"To create: {len(checks.new)}",
+        f"Slug suffixes needed: {checks.slug_suffixes}",
+        f"VK post conflicts: {len(checks.post_conflicts)}",
+        f"Missing cache entries: {len(checks.missing_cache)}",
+        f"Without text: {sum(1 for card in cards if card.body is None)}",
+        f"Without date: {sum(1 for card in cards if card.published_at is None)}",
+    ]
+    sys.stdout.write("\n".join(lines) + "\n")
+
+
+def stable_id(value: str) -> str:
+    """Return a deterministic UUID for a release card or cover."""
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"uyebar-archive:{value}"))
+
+
+def apply_card_data(  # noqa: PLR0913 - one persisted value per argument
+    session: Session,
+    card: PlannedCard,
+    entry: CacheEntry,
+    *,
+    review_id: str,
+    slug: str,
+    now: datetime,
+) -> None:
+    """Write the review, archive card, source posts, and dossier."""
+    result = result_from_json(entry.result) if entry.result is not None else None
+    matched = entry.status == "matched" and result is not None
+    tech, auto = build_tech(card, result if matched else None)
+    review = Review(
+        id=review_id,
+        slug=slug,
+        artist_query=card.artist,
+        album_query=card.title,
+        status="archive",
+        post_mode="text",
+        body=card.body,
+        tech=tech_to_json(tech),
+        tech_auto=tech_to_json(auto),
+        cover_id=None,
+        year_query=card.year,
+        label_query=card.label,
+        lookup_status="done" if matched else "failed",
+        lookup_error=None if matched else entry.reason,
+        created_at=now,
+        updated_at=now,
+    )
+    session.add(review)
+    session.flush()
+    session.add(
+        ArchiveCard(
+            review_id=review_id,
+            release_key=card.release_key,
+            published_at=card.published_at,
+            date_source=card.date_source,
+            date_reason=card.date_reason,
+            source_playlists=list(card.source_playlists),
+            primary_post_id=card.primary_post_id,
+            created_at=now,
+            updated_at=now,
+        )
+    )
+    session.flush()
+    for post in card.texts:
+        body = post.body or EMPTY_DOC
+        existing = session.get(VkPost, post.vk_id)
+        if existing is None:
+            session.add(
+                VkPost(
+                    vk_id=post.vk_id,
+                    post_url=post.url,
+                    published_at=post.published_at,
+                    signature=post.signature,
+                    body=body,
+                    created_at=now,
+                )
+            )
+            session.flush()
+        elif existing.body != body:
+            raise ImportFailureError(f"VK post {post.vk_id} already has different text")
+        session.add(ArchiveCardPost(review_id=review_id, vk_id=post.vk_id))
+    if matched and result is not None:
+        session.add(
+            Dossier(
+                review_id=review_id,
+                payload=result.dossier_json,
+                deadwax_version=result.deadwax_version,
+                tag_suggestions=[suggestion_to_json(item) for item in rank_tags(result.tags)],
+                generated_at=now,
+            )
+        )
+    session.flush()
+
+
+async def apply(  # noqa: PLR0913 - one import resource per argument
+    session: Session,
+    cards: Sequence[PlannedCard],
+    cache: LookupCache,
+    paths: Paths,
+    *,
+    client: httpx.AsyncClient | None = None,
+    store: FileCoverStore | None = None,
+) -> list[str]:
+    """Import selected releases one transaction at a time."""
+    existing = set(session.scalars(select(ArchiveCard.release_key)))
+    taken = set(session.scalars(select(Review.slug)))
+    session.commit()
+    cache_ready([card for card in cards if card.release_key not in existing], cache)
+    locked = session.execute(
+        text("SELECT pg_try_advisory_lock(:key)"), {"key": IMPORT_LOCK}
+    ).scalar()
+    session.commit()
+    if not locked:
+        raise ImportFailureError("Another archive import holds the import lock")
+    try:
+        if client is not None:
+            return await _apply(
+                session,
+                cards,
+                cache,
+                paths,
+                client,
+                store or FileCoverStore(paths.covers),
+                existing,
+                taken,
+            )
+        async with httpx.AsyncClient(follow_redirects=True, timeout=30.0) as owned:
+            return await _apply(
+                session,
+                cards,
+                cache,
+                paths,
+                owned,
+                store or FileCoverStore(paths.covers),
+                existing,
+                taken,
+            )
+    finally:
+        session.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": IMPORT_LOCK})
+        session.commit()
+
+
+async def _apply(  # noqa: PLR0913, PLR0917 - one import resource per argument
+    session: Session,
+    cards: Sequence[PlannedCard],
+    cache: LookupCache,
+    paths: Paths,
+    client: httpx.AsyncClient,
+    store: FileCoverStore,
+    existing: set[str],
+    taken: set[str],
+) -> list[str]:
+    """Import the selected cards with an open HTTP client and cover store."""
+    created: list[str] = []
+    for card in cards:
+        if card.release_key in existing:
+            continue
+        entry = cache.entries[card.release_key]
+        slug = unique_slug(slug_base(card.artist, card.title), taken)
+        taken.add(slug)
+        review_id = stable_id(f"{card.release_key}:review")
+        cover_id = stable_id(f"{card.release_key}:cover")
+        shutil.rmtree(paths.covers / review_id, ignore_errors=True)
+        cache.prepared[card.release_key] = {
+            "review_id": review_id,
+            "cover_id": cover_id,
+        }
+        cache.save()
+        try:
+            await apply_one(session, card, entry, store, client, review_id, cover_id, slug)
+        except BaseException:
+            shutil.rmtree(paths.covers / review_id, ignore_errors=True)
+            cache.prepared.pop(card.release_key, None)
+            cache.save()
+            raise
+        cache.prepared.pop(card.release_key, None)
+        cache.committed.add(card.release_key)
+        cache.save()
+        created.append(card.release_key)
+    return created
+
+
+async def apply_one(  # noqa: PLR0913, PLR0917 - one persisted value per argument
+    session: Session,
+    card: PlannedCard,
+    entry: CacheEntry,
+    store: FileCoverStore,
+    client: httpx.AsyncClient,
+    review_id: str,
+    cover_id: str,
+    slug: str,
+) -> None:
+    """Write one card and store its cover before committing."""
+    with session.begin():
+        apply_card_data(
+            session,
+            card,
+            entry,
+            review_id=review_id,
+            slug=slug,
+            now=datetime.now(UTC),
+        )
+        if entry.cover is None:
+            return
+        data = await _cover_bytes(client, entry)
+        if data is None:
+            return
+        stored = await store.save(review_id, cover_id, data)
+        session.add(
+            Cover(
+                id=cover_id,
+                review_id=review_id,
+                origin="deadwax",
+                source=str(entry.cover.get("source", "deadwax"))[:64],
+                public_url=str(entry.cover["url"]),
+                path=stored.path,
+                thumbnail_path=stored.thumbnail_path,
+                width=stored.width,
+                height=stored.height,
+                position=0,
+                source_format=stored.source_format,
+                created_at=datetime.now(UTC),
+            )
+        )
+        session.flush()
+        review = session.get(Review, review_id)
+        if review is not None:
+            review.cover_id = cover_id
+
+
+async def _cover_bytes(client: httpx.AsyncClient, entry: CacheEntry) -> bytes | None:
+    """Fetch the cached winner, then any remaining cover candidate."""
+    downloader = HttpCoverDownloader(client)
+    candidates = [entry.cover] if entry.cover is not None else []
+    if entry.result is not None:
+        result = result_from_json(entry.result)
+        candidates += [
+            {"url": candidate.url, "source": candidate.source}
+            for candidate in result.cover_candidates
+        ]
+    for candidate in candidates:
+        if candidate is None:
+            continue
+        try:
+            return await downloader.fetch(str(candidate["url"]))
+        except CoverDownloadError:
+            continue
+    return None
+
+
+def report(
+    paths: Paths, cache: LookupCache, cards: Sequence[PlannedCard], created: Sequence[str]
+) -> None:
+    """Write the import report."""
+    matched = sum(1 for entry in cache.entries.values() if entry.status == "matched")
+    no_match = sum(1 for entry in cache.entries.values() if entry.status == "no_match")
+    failed = sum(1 for entry in cache.entries.values() if entry.status == "failed")
+    no_cover = sum(1 for entry in cache.entries.values() if entry.cover is None)
+    lines = [
+        "# UYEBAR archive import report",
+        "",
+        f"Cards selected: {len(cards)}",
+        f"Cards created: {len(created)}",
+        f"Lookups matched: {matched}",
+        f"Lookups without a match: {no_match}",
+        f"Lookups failed: {failed}",
+        f"Entries without a cover: {no_cover}",
+        f"Cards without a valid date: {sum(1 for card in cards if card.published_at is None)}",
+        f"Cards without text: {sum(1 for card in cards if card.body is None)}",
+        "",
+        "## Created",
+        "",
+        *[f"- `{key}`" for key in created],
+        "",
+        "## Lookup conflicts",
+        "",
+        *[
+            f"- `{key}`: {entry.reason}"
+            for key, entry in sorted(cache.entries.items())
+            if entry.status != "matched" and entry.reason
+        ],
+        "",
+    ]
+    paths.report.parent.mkdir(parents=True, exist_ok=True)
+    paths.report.write_text("\n".join(lines))
+
+
+def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
+    """Parse the CLI arguments."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
+    parser.add_argument("--posts", type=Path, required=True)
+    parser.add_argument("--playlists", type=Path, required=True)
+    parser.add_argument("--ledger", type=Path, required=True)
+    parser.add_argument("--cache", type=Path, required=True)
+    parser.add_argument("--covers-dir", type=Path)
+    parser.add_argument("--report", type=Path)
+    parser.add_argument("--database-url")
+    parser.add_argument("--release-key", action="append")
+    parser.add_argument("--limit", type=int)
+    parser.add_argument("--retry-failed", action="store_true")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--dry-run", action="store_true")
+    modes.add_argument("--enrich", action="store_true")
+    modes.add_argument("--apply", action="store_true")
+    return parser.parse_args(argv)
+
+
+def paths_from(args: argparse.Namespace) -> Paths:
+    """Resolve explicit paths and local defaults."""
+    base = args.cache.parent
+    return Paths(
+        posts=args.posts,
+        playlists=args.playlists,
+        ledger=args.ledger,
+        cache=args.cache,
+        covers=args.covers_dir or base / "covers",
+        report=args.report or base / "import-report.md",
+    )
+
+
+async def main_async(argv: Sequence[str] | None = None) -> int:
+    """Run the selected import mode."""
+    args = parse_args(argv)
+    paths = paths_from(args)
+    ledger = json.loads(paths.ledger.read_text())
+    validate_ledger(ledger, paths)
+    cards = select_cards(planned_cards(ledger), args.release_key, args.limit)
+    cache = LookupCache(paths.cache)
+    if args.enrich:
+        await enrich(cards, cache, load_settings(), retry_failed=args.retry_failed)
+        report(paths, cache, cards, [])
+        return 0
+    session = open_session(database_url(args.database_url))
+    try:
+        if args.apply:
+            created = await apply(session, cards, cache, paths)
+            report(paths, cache, cards, created)
+            sys.stdout.write(f"Created {len(created)} archive cards\n")
+            return 0
+        checks = check_database(session, cards, cache if args.apply else None)
+        print_dry_run(cards, checks)
+        return 0
+    finally:
+        session.close()
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the CLI and turn expected failures into exit code 2."""
+    try:
+        return asyncio.run(main_async(argv))
+    except ImportFailureError as error:
+        sys.stderr.write(f"{error}\n")
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

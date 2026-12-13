@@ -1,0 +1,439 @@
+import hashlib
+import io
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+
+import httpx
+import pytest
+from PIL import Image
+from sqlalchemy import func, select
+
+from app.infra.covers import FileCoverStore
+from app.infra.models import ArchiveCard, ArchiveCardPost, Cover, Dossier, Review, VkPost
+from app.services.covers import InvalidImageError
+from app.services.lookup import CoverCandidate, LinkCandidate, LookupResult, TagCandidate
+from app.tools.import_vk_archive import (
+    CacheEntry,
+    ImportFailureError,
+    LookupCache,
+    Paths,
+    PlannedCard,
+    apply,
+    choose_cover,
+    enrich_card,
+    main_async,
+    match_result,
+    open_session,
+    planned_cards,
+    result_to_json,
+    validate_ledger,
+)
+
+BODY = {
+    "type": "doc",
+    "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Archive text"}]}],
+}
+EMPTY = {"type": "doc", "content": []}
+
+
+def png(width: int, height: int) -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", (width, height), (20, 30, 40)).save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+def result(title: str = "Album") -> LookupResult:
+    return LookupResult(
+        artist="Artist",
+        title=title,
+        date="2000",
+        labels=("Label",),
+        tags=(TagCandidate("techno", "genre", 5.0, 2), TagCandidate("ambient", "style", 1.0, 1)),
+        links=(LinkCandidate("bandcamp", "https://deadwax.bandcamp.com/album/x", "album", 2),),
+        dossier_json={"identity": {"kind": "record"}},
+        deadwax_version="0.6.0",
+        cover_candidates=(
+            CoverCandidate("https://covers.example/a.jpg", 3000, 3000, "discogs"),
+            CoverCandidate("https://covers.example/b.jpg", 2600, 2600, "musicbrainz"),
+        ),
+    )
+
+
+def ledger_files(tmp_path: Path) -> tuple[Paths, dict[str, object]]:
+    posts = {
+        "posts": [
+            {
+                "id": "p1",
+                "post_url": "https://vk.com/wallp1",
+                "timestamp": 1577836800,
+                "text_raw": "Archive text",
+            }
+        ]
+    }
+    playlists = {
+        "playlists": [
+            {
+                "id": "pl1",
+                "url": "https://vk.com/music/playlist/pl1",
+                "title": "Artist - Album",
+                "updated_at": "2020-01-02T00:00:00Z",
+            }
+        ]
+    }
+    posts_path, playlists_path = tmp_path / "posts.json", tmp_path / "playlists.json"
+    posts_path.write_text(json.dumps(posts))
+    playlists_path.write_text(json.dumps(playlists))
+    ledger: dict[str, object] = {
+        "format_version": "uyebar-archive-ledger/1",
+        "inputs": {
+            "posts": {"sha256": hashlib.sha256(posts_path.read_bytes()).hexdigest()},
+            "playlists": {"sha256": hashlib.sha256(playlists_path.read_bytes()).hexdigest()},
+        },
+        "posts": {
+            "p1": {
+                "vk_id": "p1",
+                "post_url": "https://vk.com/wallp1",
+                "posted_at": "2020-01-01T00:00:00Z",
+                "signer": "Автор",
+                "outcome": "included",
+                "text_ids": ["post:p1"],
+            },
+            "p2": {
+                "vk_id": "p2",
+                "post_url": None,
+                "posted_at": "2020-01-02T00:00:00Z",
+                "signer": None,
+                "outcome": "included",
+                "text_ids": [],
+            },
+        },
+        "playlists": {
+            "pl1": {
+                "playlist_id": "pl1",
+                "url": "https://vk.com/music/playlist/pl1",
+                "title": "Artist - Album",
+                "updated_at": "2020-01-02T00:00:00Z",
+                "outcome": "included",
+            }
+        },
+        "texts": {
+            "post:p1": {
+                "text_id": "post:p1",
+                "post_id": "p1",
+                "body": BODY,
+                "plain": "Archive text",
+            }
+        },
+        "releases": {
+            "k1": {
+                "release_key": "k1",
+                "artists": ["Artist"],
+                "title": "Album",
+                "year": 2000,
+                "label": "Label",
+                "tags": ["techno"],
+                "links": [{"type": "listen", "url": "https://artist.bandcamp.com/album/x"}],
+                "sources": {"posts": ["p1"], "playlists": ["pl1"]},
+                "published_at": "2020-01-01T00:00:00Z",
+                "date_source": "post",
+                "date_reason": None,
+            },
+            "k2": {
+                "release_key": "k2",
+                "artists": ["Textless"],
+                "title": "Record",
+                "year": None,
+                "label": None,
+                "tags": [],
+                "links": [],
+                "sources": {"posts": ["p2"], "playlists": []},
+                "published_at": None,
+                "date_source": "none",
+                "date_reason": "No date",
+            },
+        },
+    }
+    paths = Paths(
+        posts=posts_path,
+        playlists=playlists_path,
+        ledger=tmp_path / "ledger.json",
+        cache=tmp_path / "cache.json",
+        covers=tmp_path / "covers",
+        report=tmp_path / "report.md",
+    )
+    paths.ledger.write_text(json.dumps(ledger))
+    return paths, ledger
+
+
+class FakeLookup:
+    def __init__(self, value: LookupResult | None) -> None:
+        self.value = value
+        self.calls: list[tuple[str, str]] = []
+
+    async def lookup_archive(
+        self, artist: str, album: str, *, year: int | None = None, label: str | None = None
+    ) -> LookupResult:
+        self.calls.append((artist, album))
+        assert self.value is not None
+        return self.value
+
+
+class FakeDownloader:
+    def __init__(self, images: dict[str, bytes]) -> None:
+        self.images = images
+        self.calls: list[str] = []
+
+    async def fetch(self, url: str) -> bytes:
+        self.calls.append(url)
+        return self.images[url]
+
+
+class FailingLookup:
+    async def lookup_archive(
+        self, artist: str, album: str, *, year: int | None = None, label: str | None = None
+    ) -> LookupResult:
+        raise RuntimeError("temporary; Retry-After: 0")
+
+
+def cache_with(paths: Paths, *, matched: bool = True) -> LookupCache:
+    cache = LookupCache(paths.cache)
+    cache.entries["k1"] = _entry("matched", result())
+    cache.entries["k2"] = _entry("no_match" if not matched else "matched", result())
+    cache.save()
+    return cache
+
+
+def _entry(status: str, value: LookupResult) -> CacheEntry:
+    return CacheEntry(
+        status=status,  # type: ignore[arg-type]
+        request={"artist": "Artist", "album": "Album"},
+        result=result_to_json(value),
+        reason=None if status == "matched" else "no match",
+        attempts=1,
+        updated_at=datetime.now(UTC).isoformat(),
+        cover={
+            "url": "https://covers.example/a.jpg",
+            "source": "discogs",
+            "width": 3000,
+            "height": 3000,
+        }
+        if status == "matched"
+        else None,
+    )
+
+
+def cover_client() -> httpx.AsyncClient:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=png(3000, 3000), headers={"content-type": "image/png"})
+
+    return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+
+@pytest.fixture
+def planned(tmp_path: Path) -> tuple[Paths, list[PlannedCard]]:
+    paths, ledger = ledger_files(tmp_path)
+    validate_ledger(ledger, paths)
+    return paths, planned_cards(ledger)
+
+
+async def test_apply_creates_cards_texts_dossier_and_cover(
+    planned: tuple[Paths, list[PlannedCard]],
+    database_url: str,
+) -> None:
+    paths, cards = planned
+    cache = cache_with(paths)
+    session = open_session(database_url)
+    try:
+        created = await apply(
+            session,
+            cards,
+            cache,
+            paths,
+            client=cover_client(),
+            store=FileCoverStore(paths.covers),
+        )
+    finally:
+        session.close()
+
+    assert created == ["k1", "k2"]
+    session = open_session(database_url)
+    try:
+        assert session.scalar(select(func.count()).select_from(Review)) == 2
+        assert set(session.scalars(select(ArchiveCard.release_key))) == {"k1", "k2"}
+        review = session.scalar(select(Review).where(Review.album_query == "Album"))
+        assert review is not None
+        assert review.status == "archive"
+        assert review.slug == "artist-album"
+        assert review.tech["tags"] == ["techno"]
+        links = review.tech["links"]
+        assert isinstance(links, list)
+        bandcamp = links[4]
+        assert isinstance(bandcamp, dict)
+        assert bandcamp["url"] == "https://artist.bandcamp.com/album/x"
+        textless = session.scalar(select(Review).where(Review.album_query == "Record"))
+        assert textless is not None
+        assert textless.body is None
+        assert session.get(VkPost, "p2") is not None
+        assert session.get(VkPost, "p2").body == EMPTY  # type: ignore[union-attr]
+        assert session.scalar(select(func.count()).select_from(ArchiveCardPost)) == 2
+        assert session.scalar(select(func.count()).select_from(Dossier)) == 2
+        assert session.scalar(select(func.count()).select_from(Cover)) == 2
+        assert (paths.covers / str(review.id) / f"{review.cover_id}.jpg").is_file()
+    finally:
+        session.close()
+
+
+async def test_second_apply_creates_nothing(
+    planned: tuple[Paths, list[PlannedCard]], database_url: str
+) -> None:
+    paths, cards = planned
+    cache = cache_with(paths)
+    session = open_session(database_url)
+    try:
+        await apply(
+            session,
+            cards,
+            cache,
+            paths,
+            client=cover_client(),
+            store=FileCoverStore(paths.covers),
+        )
+        again = await apply(
+            session,
+            cards,
+            cache,
+            paths,
+            client=cover_client(),
+            store=FileCoverStore(paths.covers),
+        )
+    finally:
+        session.close()
+
+    assert again == []
+
+
+async def test_apply_without_a_lookup_entry_is_refused(
+    planned: tuple[Paths, list[PlannedCard]], database_url: str
+) -> None:
+    paths, cards = planned
+    cache = LookupCache(paths.cache)
+    session = open_session(database_url)
+    try:
+        with pytest.raises(ImportFailureError, match="Missing lookup entries"):
+            await apply(session, cards, cache, paths, client=cover_client())
+    finally:
+        session.close()
+
+
+async def test_bad_cover_rolls_back_the_card_and_files(
+    planned: tuple[Paths, list[PlannedCard]], database_url: str
+) -> None:
+    paths, cards = planned
+    cache = cache_with(paths)
+    cache.entries = {"k1": cache.entries["k1"]}
+    session = open_session(database_url)
+    try:
+        with pytest.raises(InvalidImageError):
+            await apply(
+                session,
+                cards[:1],
+                cache,
+                paths,
+                client=httpx.AsyncClient(
+                    transport=httpx.MockTransport(
+                        lambda request: httpx.Response(
+                            200,
+                            content=b"not an image",
+                            headers={"content-type": "image/jpeg"},
+                        )
+                    )
+                ),
+            )
+    finally:
+        session.close()
+    assert not paths.covers.exists() or not any(paths.covers.iterdir())
+    session = open_session(database_url)
+    try:
+        assert session.scalar(select(func.count()).select_from(Review)) == 0
+    finally:
+        session.close()
+
+
+async def test_cover_choice_uses_real_area_and_keeps_deadwax_order() -> None:
+    candidates = (
+        CoverCandidate("https://a", 3000, 3000, "first"),
+        CoverCandidate("https://b", 2600, 2600, "second"),
+    )
+    downloader = FakeDownloader(
+        {
+            "https://a": png(3000, 3000),
+            "https://b": png(2600, 2600),
+        }
+    )
+    winner = await choose_cover(candidates, downloader)
+    assert winner is not None
+    assert winner.url == "https://a"
+
+    tie = await choose_cover(
+        (
+            CoverCandidate("https://a", 3000, 3000, "first"),
+            CoverCandidate("https://b", 3000, 3000, "second"),
+        ),
+        FakeDownloader({"https://a": png(3000, 3000), "https://b": png(3000, 3000)}),
+    )
+    assert tie is not None
+    assert tie.url == "https://a"
+
+
+async def test_enrich_retries_and_records_a_failed_lookup(
+    planned: tuple[Paths, list[PlannedCard]],
+) -> None:
+    _paths, cards = planned
+    entry = await enrich_card(FailingLookup(), FakeDownloader({}), cards[0], None)
+    assert entry.status == "failed"
+    assert entry.attempts == 3
+    assert entry.cover is None
+
+
+def test_match_result_rejects_another_record(
+    planned: tuple[Paths, list[PlannedCard]],
+) -> None:
+    _, cards = planned
+    assert match_result(cards[0], result("Another"))[0] == "no_match"
+    assert match_result(cards[0], result())[0] == "matched"
+
+
+async def test_dry_run_does_not_write(
+    planned: tuple[Paths, list[PlannedCard]], database_url: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    paths, _ = planned
+    code = await main_async(
+        [
+            "--posts",
+            str(paths.posts),
+            "--playlists",
+            str(paths.playlists),
+            "--ledger",
+            str(paths.ledger),
+            "--cache",
+            str(paths.cache),
+            "--database-url",
+            database_url,
+            "--dry-run",
+        ]
+    )
+    assert code == 0
+    assert "Selected releases: 2" in capsys.readouterr().out
+    session = open_session(database_url)
+    try:
+        assert session.scalar(select(func.count()).select_from(Review)) == 0
+    finally:
+        session.close()
+
+
+def test_ledger_hash_mismatch_is_refused(tmp_path: Path) -> None:
+    paths, ledger = ledger_files(tmp_path)
+    paths.posts.write_text("{}")
+    with pytest.raises(ImportFailureError, match="sha256"):
+        validate_ledger(ledger, paths)

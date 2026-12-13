@@ -132,7 +132,7 @@ Packages are layered; a layer imports only layers below it: `openapi` | `tools` 
 
 | Package | Purpose |
 | --- | --- |
-| `tools` | One-off command-line tools; `migrate_sqlite` copies a legacy SQLite database into Postgres. |
+| `tools` | One-off command-line tools; `migrate_sqlite` copies a legacy SQLite database into Postgres, and `import_vk_archive` imports the verified UYEBAR ledger. |
 | `api` | `/live`, `/ready`, the versioned `/api/v1` router, RFC 9457 error handlers, and dependency wiring. |
 | `container` | `AppContainer`: resources owned by one application lifespan. |
 | `infra` | Postgres engine, unit of work, ORM models, Alembic migrations, repositories, the deadwax lookup, the Spotify and Bandcamp clients, cover files, and the background job runner. |

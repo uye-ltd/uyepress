@@ -164,3 +164,39 @@ Inputs verified: 1 074 unique posts (sha256 `f93c441b…f1d2`) and 2 022 unique 
   archive filter, public References and cover, missing-date sorting and pagination across
   its boundary, 404 for draft/scheduled/missed, and archive send/schedule/test-send 409
   before the Telegram fake is called.
+
+## Stage 3 — implementation and sample run (2026-12-13)
+
+- Added `app.tools.import_vk_archive` with explicit `--posts`, `--playlists`, `--ledger`,
+  `--cache`, `--covers-dir`, and `--report` paths. `--dry-run` is the default and only
+  reads the database; `--enrich` and `--apply` are explicit modes. `--release-key` and
+  `--limit` select subsets.
+- Dry run verifies both hashes, every source decision and TipTap text, dates, source links,
+  post conflicts, existing keys, and expected slug suffixes. On the full ledger it reported
+  2 070 releases, 1 104 without text, 19 without a date, and no post conflicts.
+- Enrich uses the existing deadwax adapter with the archive source subset and
+  `artwork_min_size` unset through `DeadwaxLookup.lookup_archive`. The JSON cache keeps the
+  request, full result, deadwax version, status, cover winner, attempts, prepared ids, and
+  committed keys; it is written atomically after each release. Two releases run at a time;
+  temporary failures retry with exponential backoff or a parsed `Retry-After`.
+- Cover choice downloads unique front candidates, measures the real dimensions after EXIF
+  and before normalization, picks the largest area, and keeps deadwax order on ties. The
+  winner goes through `FileCoverStore` as a JPEG up to 2560 px plus a thumbnail. A unit test
+  covers two candidates that both normalize to 2560 px; the larger original wins.
+- Apply requires a cached outcome for every new release, skips existing `release_key`s,
+  takes `pg_try_advisory_lock`, and writes one release per transaction: review, archive
+  card, VK posts, links, dossier on a confirmed match, tech part, and cover. A failed release
+  removes its cover directory and prepared cache entry; a synthetic bad image test left no
+  card or file. A second apply created zero cards.
+- Separate database `uyepar_archive_stage3` was created and migrated to `0003`. A sample of
+  11 release keys was applied: 10 matched lookups, one no-match (Waffles 001–007), 10
+  dossiers, 10 covers, 8 source posts, and 9 card-post links. The sample includes a
+  post+playlist match, a playlist-only card with an `updated_at` date, the two Sciahri
+  releases sharing one text, Mr. Mitch with two texts, two playlist editions of Dan Bodan,
+  a 7 806-character text, the no-match card, and a card without text. Public list, detail,
+  dossier, and cover endpoints returned 200 on that database.
+- Checks: `uv run poe fmt-check`, `lint`, `lint-imports`, and `typecheck` pass; the full
+  `pytest --cov -n 4` passed 616 tests at 96.42% coverage. `-n auto` remains flaky on the
+  loaded machine (Postgres teardown and a cover-selection race); focused reruns pass.
+- The full-ledger enrich is still running against the resumable cache; the full-ledger apply
+  and target database work remain for Stage 4. No target database was changed.

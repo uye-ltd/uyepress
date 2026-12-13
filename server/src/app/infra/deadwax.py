@@ -139,10 +139,38 @@ class DeadwaxLookup:
         label: str | None = None,
     ) -> LookupResult:
         """Look the album up in the configured deadwax sources; the hints only rank matches."""
+        return await self._lookup(
+            artist,
+            album,
+            year=year,
+            label=label,
+            min_size=self._artwork_min_size,
+        )
+
+    async def lookup_archive(
+        self,
+        artist: str,
+        album: str,
+        *,
+        year: int | None = None,
+        label: str | None = None,
+    ) -> LookupResult:
+        """Look up an archive release, keeping every full-size front cover candidate."""
+        return await self._lookup(artist, album, year=year, label=label, min_size=None)
+
+    async def _lookup(
+        self,
+        artist: str,
+        album: str,
+        *,
+        year: int | None,
+        label: str | None,
+        min_size: int | None,
+    ) -> LookupResult:
         # Unset facets mean every facet, artwork included.
         request = Request(
             query=AlbumQuery(artist=artist, title=album, year=year, label=label),
-            artwork_min_size=self._artwork_min_size,
+            artwork_min_size=min_size,
         )
         dossier = await self._client.lookup(request, include=self._include)
         return to_lookup_result(dossier, self._version)
