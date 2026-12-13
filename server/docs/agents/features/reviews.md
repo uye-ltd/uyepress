@@ -6,7 +6,7 @@ Read alongside the layer guides when changing reviews, reference lookups, the te
 
 | Module | Holds |
 | --- | --- |
-| `src/app/services/reviews.py` | `Review`, `ReviewSummary`, `ReviewChanges` (`UNSET` marks omitted fields), the `ReviewRepository`, `ReviewUnitOfWork`, and `JobQueue` ports, and `ReviewService` with every use case |
+| `src/app/services/reviews.py` | `Review`, `ArchiveMetadata`, `ArchivePost`, `ReviewSummary`, `ReviewChanges` (`UNSET` marks omitted fields), the `ReviewRepository`, `ReviewUnitOfWork`, and `JobQueue` ports, and `ReviewService` with every use case |
 | `src/app/services/techpart.py` | `TechPart`, `LinkSlot`, `ExtraLink`, and the pure rules below |
 | `src/app/services/lookup.py` | `LookupResult` with its candidates, `TagSuggestion`, `StoredDossier`, and the `ReferenceLookup` and `DossierRepository` ports |
 | `src/app/services/covers.py` | `Cover`, `StoredImage`, `InvalidImageError`, and the `CoverRepository`, `CoverStore`, and `CoverDownloader` ports |
@@ -20,7 +20,7 @@ Read alongside the layer guides when changing reviews, reference lookups, the te
 
 ## Lookup lifecycle
 
-- `create` stores a draft with `lookup_status="pending"` and a tech part built from the query, then submits the job. `refresh_lookup` does the same for an existing review and answers 409 while a lookup is pending or running.
+- `create` stores a draft with `lookup_status="pending"` and a tech part built from the query, then submits the job. `refresh_lookup` does the same for an existing review and answers 409 while a lookup is pending or running, and 409 for an archive card, whose lookup is run by the importer.
 - `create` also takes an optional `year` and `label`, stored as `year_query` and `label_query` and not exposed in responses. Every lookup of the review passes them to `ReferenceLookup`.
 - `run_lookup` marks the review `running` and commits, calls `ReferenceLookup` outside any transaction, then in a new transaction stores the dossier with its tag suggestions, merges the tech part, and marks it `done`. A failure marks it `failed` with the message and re-raises so the job runner logs it. A review deleted meanwhile is skipped.
 - On startup, `recover_lookups` marks reviews left `running` by a stopped process as `failed` ("Interrupted by a restart; run the lookup again"), because the run may have been cut off anywhere, and re-submits `pending` ones, which never started.
@@ -45,8 +45,8 @@ Read alongside the layer guides when changing reviews, reference lookups, the te
 
 - `FileCoverStore` verifies and decodes the upload (at most 50 MB), applies EXIF orientation, flattens transparency onto white, rejects an aspect ratio over 20, scales the long side to at most 2560 px, and writes an RGB JPEG of at most 10 MB plus a 320 px thumbnail as `covers/<review_id>/<cover_id>.jpg` and `_thumb.jpg`. Pillow work runs in a worker thread. The detected format before conversion (`JPEG`, `PNG`, `WEBP`, ...) is kept as `source_format` on the cover (NULL for rows that predate it).
 - An upload becomes the selected cover when the review has none; `PATCH cover_id` selects another of the review's covers or clears it. Deleting a review removes its cover directory.
-- `GET /api/v1/covers/{id}/image` and `/thumbnail` serve the files with `Cache-Control: private, max-age=31536000, immutable`: a cover ID always names the same file. Public copies of selected covers of published reviews are in the [public reader guide](reader.md).
-- Each review has a unique `slug` from its artist and title, regenerated until publication; rules in the [public reader guide](reader.md#slugs).
+- `GET /api/v1/covers/{id}/image` and `/thumbnail` serve the files with `Cache-Control: private, max-age=31536000, immutable`: a cover ID always names the same file. Public copies of selected covers of published and archive reviews are in the [public reader guide](reader.md).
+- Each review has a unique `slug` from its artist and title, regenerated until publication; archive slugs are fixed at import. Rules are in the [public reader guide](reader.md#slugs).
 
 ## Tests
 

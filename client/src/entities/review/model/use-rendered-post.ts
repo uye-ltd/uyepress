@@ -14,12 +14,12 @@ const RENDER_DELAY_MS = 250;
  * Renders `draft` on the server once it stops changing for `delayMs`; the last post stays in
  * `data` while the next one renders. Callers with equal drafts share one request.
  */
-export function useRenderedPost(draft: PostDraft, delayMs = RENDER_DELAY_MS) {
+export function useRenderedPost(draft: PostDraft, delayMs = RENDER_DELAY_MS, enabled = true) {
   const repository = useReviewRepository();
   // A string key keeps the debounce from restarting when an equal draft is a new object.
   const key = useDebouncedValue(JSON.stringify(draft), delayMs);
   const debounced = useMemo(() => JSON.parse(key) as PostDraft, [key]);
-  const query = useQuery(reviewQueries.render(repository, debounced));
+  const query = useQuery({ ...reviewQueries.render(repository, debounced), enabled });
   return {
     post: query.data,
     error: query.error,

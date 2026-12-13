@@ -34,7 +34,7 @@ from app.services.techpart import (
 )
 from app.services.unit_of_work import UnitOfWork
 
-type ReviewStatus = Literal["draft", "scheduled", "published", "missed"]
+type ReviewStatus = Literal["draft", "scheduled", "published", "missed", "archive"]
 type LookupStatus = Literal["pending", "running", "done", "failed"]
 
 # Longest file name kept as the source of an uploaded cover.
@@ -50,6 +50,36 @@ class Unset(Enum):
 
 
 UNSET: Final[Unset] = Unset.UNSET
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class ArchivePost:
+    """A source VK post of an archive card, with its own date and text."""
+
+    vk_id: str
+    url: str
+    published_at: datetime | None
+    signature: str | None
+    body: dict[str, object] | None
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class ArchiveMetadata:
+    """Historical metadata of a review imported from the UYEBAR archive."""
+
+    release_key: str
+    published_at: datetime | None
+    date_source: Literal["post", "playlist", "none"]
+    date_reason: str | None
+    posts: tuple[ArchivePost, ...] = ()
+    source_playlists: tuple[dict[str, object], ...] = ()
+
+    @property
+    def vk_url(self) -> str | None:
+        """Canonical VK URL of the first source post."""
+        return self.posts[0].url if self.posts else None
 
 
 @final
@@ -87,6 +117,9 @@ class Review:
     # Hints of the author's query; every lookup of the review ranks matches by them.
     year_query: int | None = None
     label_query: str | None = None
+
+    # Imported archive metadata; None for ordinary reviews.
+    archive: ArchiveMetadata | None = None
 
 
 @final
@@ -227,7 +260,7 @@ def review_slug_base(review: Review) -> str:
 
 async def assign_slug(repository: ReviewRepository, review: Review) -> Review:
     """Give an unpublished review the slug of its current artist and title, unique among all."""
-    if review.status == "published":
+    if review.status in {"published", "archive"}:
         return review
     base = review_slug_base(review)
     if review.slug and belongs_to(review.slug, base):
@@ -349,6 +382,8 @@ class ReviewService:
         """Queue the reference lookup again; the author's tech edits are kept."""
         async with self._unit_of_work() as uow:
             review = await self._require(uow, review_id)
+            if review.status == "archive":
+                raise ConflictError("Archive lookups are run by the importer")
             if review.lookup_status in {"pending", "running"}:
                 raise ConflictError("A lookup of this review is already queued or running")
             review = replace(review, lookup_status="pending", lookup_error=None)
@@ -361,7 +396,7 @@ class ReviewService:
         """Run a queued lookup: store the dossier and merge the tech part, or record the failure."""
         async with self._unit_of_work() as uow:
             review = await uow.reviews.get(review_id)
-            if review is None:
+            if review is None or review.status == "archive":
                 return
             await uow.reviews.save(replace(review, lookup_status="running", lookup_error=None))
             await uow.commit()

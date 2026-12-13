@@ -52,6 +52,25 @@
   background-color: var(--color-surface);
 }
 
+.archivePosts {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.archivePost {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.archiveMeta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
 .tags {
   display: flex;
   flex-wrap: wrap;

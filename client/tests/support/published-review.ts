@@ -31,9 +31,12 @@ export function makePublishedReview(overrides: Partial<PublishedReview> = {}): P
       thumbnail_url: '/api/v1/public/covers/c1/thumbnail',
     },
     published_at: '2026-12-10T09:00:00Z',
+    status: 'published',
+    vk_url: null,
     channel_title: 'uyebar radio',
     telegram_url: 'https://t.me/uyebar/101',
     body: { text: 'A cold record.', entities: [{ type: 'bold', offset: 2, length: 4 }] },
+    posts: [],
     links: [{ name: 'bandcamp', url: 'https://gb.bandcamp.com/album/herzsprung' }],
     albums: [{ service: 'bandcamp', url: 'https://danielcrommie.bandcamp.com/album/animosity' }],
     ...overrides,
@@ -53,6 +56,8 @@ export function toCard(review: PublishedReview): PublishedReviewCard {
     tags: review.tags,
     cover: review.cover,
     published_at: review.published_at,
+    status: review.status,
+    vk_url: review.vk_url,
     channel_title: review.channel_title,
     telegram_url: review.telegram_url,
   };
@@ -109,7 +114,11 @@ export function createFakePublishedReviewRepository(
           .filter((review) =>
             words.every((word) => `${review.artist} ${review.title}`.toLowerCase().includes(word)),
           )
-          .sort((a, b) => b.published_at.localeCompare(a.published_at));
+          .sort((a, b) => {
+            if (a.published_at === null) return 1;
+            if (b.published_at === null) return -1;
+            return b.published_at.localeCompare(a.published_at);
+          });
         const tags = new Map<string, number>();
         items
           .flatMap((item) => item.tags)

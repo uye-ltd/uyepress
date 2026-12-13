@@ -12,7 +12,10 @@ export function PublicPageLink(): ReactNode {
     ...reviewQueries.detail(useReviewRepository(), reviewId ?? ''),
     enabled: reviewId !== undefined,
   });
-  const slug = review.data?.status === 'published' ? review.data.slug : null;
+  const slug =
+    review.data?.status === 'published' || review.data?.status === 'archive'
+      ? review.data.slug
+      : null;
   return typeof slug === 'string' && slug !== '' ? (
     <ButtonLink variant="secondary" render={<Link to="/reviews/$slug" params={{ slug }} />}>
       Open public page

@@ -25,11 +25,12 @@ NAMING_CONVENTION: Final[dict[str, str]] = {
     "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
     "pk": "pk_%(table_name)s",
 }
-REVIEW_STATUSES: Final[tuple[str, ...]] = ("draft", "scheduled", "published", "missed")
+REVIEW_STATUSES: Final[tuple[str, ...]] = ("draft", "scheduled", "published", "missed", "archive")
 POST_MODES: Final[tuple[str, ...]] = ("caption", "text")
 LOOKUP_STATUSES: Final[tuple[str, ...]] = ("pending", "running", "done", "failed")
 COVER_ORIGINS: Final[tuple[str, ...]] = ("upload", "deadwax")
 PUBLICATION_KINDS: Final[tuple[str, ...]] = ("channel", "test")
+ARCHIVE_DATE_SOURCES: Final[tuple[str, ...]] = ("post", "playlist", "none")
 
 
 def new_id() -> str:
@@ -137,6 +138,90 @@ class Review(Base):
         back_populates="review",
         cascade="all, delete-orphan",
         passive_deletes=True,
+    )
+    archive: Mapped[ArchiveCard | None] = relationship(
+        back_populates="review",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class ArchiveCard(Base):
+    """Archive metadata of a review imported from the UYEBAR VK community."""
+
+    __tablename__ = "archive_cards"
+
+    review_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("reviews.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+
+    # Stable key of the release in the migration ledger.
+    release_key: Mapped[str] = mapped_column(String(160), unique=True)
+
+    # Historical date: the latest linked post, else the latest playlist edit time.
+    published_at: Mapped[datetime | None] = mapped_column(UTCDateTime, index=True)
+    date_source: Mapped[str] = mapped_column(
+        status_enum("archive_date_source", ARCHIVE_DATE_SOURCES),
+        default="none",
+    )
+    date_reason: Mapped[str | None] = mapped_column(Text)
+
+    # VK playlists that contained the release: id, url, title, updated_at.
+    source_playlists: Mapped[list[dict[str, object]]] = mapped_column(
+        JSONB,
+        default=list,
+        server_default=text("'[]'::jsonb"),
+    )
+
+    # VK id of the post whose link the public card opens.
+    primary_post_id: Mapped[str | None] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now, index=True)
+
+    review: Mapped[Review] = relationship(back_populates="archive")
+    posts: Mapped[list[VkPost]] = relationship(
+        secondary="archive_card_posts",
+        back_populates="cards",
+        order_by="VkPost.published_at, VkPost.vk_id",
+    )
+
+
+class VkPost(Base):
+    """A source VK post of the archive, kept with its original date and TipTap text."""
+
+    __tablename__ = "vk_posts"
+
+    vk_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+
+    # Canonical https://vk.com/wall<vk_id> URL, also for posts without a source URL.
+    post_url: Mapped[str] = mapped_column(Text)
+    published_at: Mapped[datetime | None] = mapped_column(UTCDateTime, index=True)
+    signature: Mapped[str | None] = mapped_column(String(300))
+    body: Mapped[dict[str, object]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now)
+
+    cards: Mapped[list[ArchiveCard]] = relationship(
+        secondary="archive_card_posts",
+        back_populates="posts",
+    )
+
+
+class ArchiveCardPost(Base):
+    """Many-to-many link between archive cards and their source VK posts."""
+
+    __tablename__ = "archive_card_posts"
+
+    review_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("archive_cards.review_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    vk_id: Mapped[str] = mapped_column(
+        String(32),
+        ForeignKey("vk_posts.vk_id", ondelete="CASCADE"),
+        primary_key=True,
     )
 
 

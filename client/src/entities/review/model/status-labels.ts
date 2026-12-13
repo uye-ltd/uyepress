@@ -6,4 +6,5 @@ export const STATUS_LABELS: Record<ReviewStatus, string> = {
   scheduled: 'Scheduled',
   published: 'Published',
   missed: 'Missed',
+  archive: 'Archive',
 };

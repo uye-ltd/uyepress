@@ -404,11 +404,13 @@ export const zPublicReviewCard = z.object({
   id: z.string(),
   label: z.string().nullable(),
   path: z.string().readonly(),
-  published_at: z.iso.datetime(),
+  published_at: z.iso.datetime().nullable(),
   slug: z.string(),
+  status: z.enum(['published', 'archive']),
   tags: z.array(z.string()),
   telegram_url: z.string().nullable(),
   title: z.string(),
+  vk_url: z.string().nullable(),
   year: z.int().nullable(),
 });
 
@@ -554,7 +556,7 @@ export const zReviewLink = z.object({
   url: z.string(),
 });
 
-export const zReviewStatus = z.enum(['draft', 'scheduled', 'published', 'missed']);
+export const zReviewStatus = z.enum(['draft', 'scheduled', 'published', 'missed', 'archive']);
 
 /**
  * ReviewSummary
@@ -839,29 +841,6 @@ export const zRenderRequest = z.object({
 });
 
 /**
- * Review
- *
- * A review with its tech part, lookup state, and channel publication.
- */
-export const zReview = z.object({
-  album_query: z.string(),
-  artist_query: z.string(),
-  body: z.record(z.string(), zJsonValue).nullable(),
-  cover_id: z.string().nullable(),
-  created_at: z.iso.datetime(),
-  id: z.string(),
-  lookup_error: z.string().nullable(),
-  lookup_status: zLookupStatus,
-  post_mode: zPostMode,
-  publication: zPublication.nullable(),
-  slug: z.string().nullish(),
-  status: zReviewStatus,
-  tech: zTechPart,
-  tech_auto: zTechPart.nullable(),
-  updated_at: z.iso.datetime(),
-});
-
-/**
  * TestSendRequest
  *
  * Channel or chat to send a test post to.
@@ -1088,6 +1067,35 @@ export const zPostEntity = z.object({
 });
 
 /**
+ * AdminArchivePost
+ *
+ * A source VK post of an archive card, with its text for review in the admin.
+ */
+export const zAdminArchivePost = z.object({
+  body: z.record(z.string(), zJsonValue).nullable(),
+  entities: z.array(zPostEntity),
+  published_at: z.iso.datetime().nullable(),
+  signature: z.string().nullable(),
+  text: z.string(),
+  url: z.string(),
+  vk_id: z.string(),
+});
+
+/**
+ * AdminArchive
+ *
+ * Historical metadata of an archive card.
+ */
+export const zAdminArchive = z.object({
+  date_reason: z.string().nullable(),
+  date_source: z.enum(['post', 'playlist', 'none']),
+  posts: z.array(zAdminArchivePost),
+  published_at: z.iso.datetime().nullable(),
+  release_key: z.string(),
+  vk_url: z.string().nullable(),
+});
+
+/**
  * PublicBody
  *
  * The author's text without the tech part, as Telegram text and entities.
@@ -1098,9 +1106,22 @@ export const zPublicBody = z.object({
 });
 
 /**
+ * PublicPostText
+ *
+ * One source VK post of an archive card, rendered for the public page.
+ */
+export const zPublicPostText = z.object({
+  body: zPublicBody,
+  published_at: z.iso.datetime().nullable(),
+  signature: z.string().nullable(),
+  url: z.string(),
+  vk_id: z.string(),
+});
+
+/**
  * PublicReview
  *
- * A published review with its text, links, and playable albums.
+ * A visible review with its text, links, and playable albums.
  */
 export const zPublicReview = z.object({
   albums: z.array(zPublicAlbum),
@@ -1112,11 +1133,14 @@ export const zPublicReview = z.object({
   label: z.string().nullable(),
   links: z.array(zPublicLink),
   path: z.string().readonly(),
-  published_at: z.iso.datetime(),
+  posts: z.array(zPublicPostText).optional(),
+  published_at: z.iso.datetime().nullable(),
   slug: z.string(),
+  status: z.enum(['published', 'archive']),
   tags: z.array(z.string()),
   telegram_url: z.string().nullable(),
   title: z.string(),
+  vk_url: z.string().nullable(),
   year: z.int().nullable(),
 });
 
@@ -1132,6 +1156,30 @@ export const zRenderedPost = z.object({
   mode: zPostMode,
   problems: z.array(zPostProblem),
   text: z.string(),
+});
+
+/**
+ * Review
+ *
+ * A review with its tech part, lookup state, and channel publication.
+ */
+export const zReview = z.object({
+  album_query: z.string(),
+  archive: zAdminArchive.nullish(),
+  artist_query: z.string(),
+  body: z.record(z.string(), zJsonValue).nullable(),
+  cover_id: z.string().nullable(),
+  created_at: z.iso.datetime(),
+  id: z.string(),
+  lookup_error: z.string().nullable(),
+  lookup_status: zLookupStatus,
+  post_mode: zPostMode,
+  publication: zPublication.nullable(),
+  slug: z.string().nullish(),
+  status: zReviewStatus,
+  tech: zTechPart,
+  tech_auto: zTechPart.nullable(),
+  updated_at: z.iso.datetime(),
 });
 
 /**
@@ -1250,7 +1298,7 @@ export const zPublicCoverWritable = z.object({
 /**
  * PublicReview
  *
- * A published review with its text, links, and playable albums.
+ * A visible review with its text, links, and playable albums.
  */
 export const zPublicReviewWritable = z.object({
   albums: z.array(zPublicAlbum),
@@ -1261,11 +1309,14 @@ export const zPublicReviewWritable = z.object({
   id: z.string(),
   label: z.string().nullable(),
   links: z.array(zPublicLink),
-  published_at: z.iso.datetime(),
+  posts: z.array(zPublicPostText).optional(),
+  published_at: z.iso.datetime().nullable(),
   slug: z.string(),
+  status: z.enum(['published', 'archive']),
   tags: z.array(z.string()),
   telegram_url: z.string().nullable(),
   title: z.string(),
+  vk_url: z.string().nullable(),
   year: z.int().nullable(),
 });
 
@@ -1280,11 +1331,13 @@ export const zPublicReviewCardWritable = z.object({
   cover: zPublicCoverWritable.nullable(),
   id: z.string(),
   label: z.string().nullable(),
-  published_at: z.iso.datetime(),
+  published_at: z.iso.datetime().nullable(),
   slug: z.string(),
+  status: z.enum(['published', 'archive']),
   tags: z.array(z.string()),
   telegram_url: z.string().nullable(),
   title: z.string(),
+  vk_url: z.string().nullable(),
   year: z.int().nullable(),
 });
 

@@ -1,6 +1,6 @@
 # Architecture and layer boundaries
 
-The service exposes `/live`, `/ready`, and the `/api/v1` routes; it does not serve the client. Persistence is Postgres (`app/infra/db.py`, models in `app/infra/models.py`, Alembic revisions in `app/infra/migrations/`). The `/api/v1` routes manage reviews, their deadwax dossiers, tech parts, and covers ([reviews feature guide](agents/features/reviews.md)), and render, schedule, and publish posts to Telegram channels ([publishing feature guide](agents/features/publishing.md)). `/api/v1/albums` lists album tracks for the player (complete lists are stored in `album_cache`) ([album player guide](agents/features/albums.md)). Every `/api/v1` route needs the admin session cookie except `/api/v1/auth/*` and the anonymous, cacheable `/api/v1/public/*` reads of published reviews ([public reader guide](agents/features/reader.md)).
+The service exposes `/live`, `/ready`, and the `/api/v1` routes; it does not serve the client. Persistence is Postgres (`app/infra/db.py`, models in `app/infra/models.py`, Alembic revisions in `app/infra/migrations/`). The `/api/v1` routes manage reviews, their deadwax dossiers, tech parts, and covers ([reviews feature guide](agents/features/reviews.md)), and render, schedule, and publish posts to Telegram channels ([publishing feature guide](agents/features/publishing.md)). `/api/v1/albums` lists album tracks for the player (complete lists are stored in `album_cache`) ([album player guide](agents/features/albums.md)). Every `/api/v1` route needs the admin session cookie except `/api/v1/auth/*` and the anonymous, cacheable `/api/v1/public/*` reads of published and archive reviews ([public reader guide](agents/features/reader.md)).
 
 ## Layers
 
@@ -86,11 +86,14 @@ task = asyncio.create_task(worker(), context=contextvars.Context())
 
 | Table | Columns |
 | --- | --- |
-| `reviews` | `id`, `slug` (unique), `artist_query`, `album_query`, `status` (`draft`, `scheduled`, `published`, `missed`), `post_mode` (`caption`, `text`), `body` (ProseMirror JSON), `tech` and `tech_auto` (edited and dossier-derived tech part, JSON), `cover_id` → `covers` (`SET NULL`), `lookup_status` (`pending`, `running`, `done`, `failed`), `lookup_error`, `created_at`, `updated_at` |
+| `reviews` | `id`, `slug` (unique), `artist_query`, `album_query`, `status` (`draft`, `scheduled`, `published`, `missed`, `archive`), `post_mode` (`caption`, `text`), `body` (ProseMirror JSON), `tech` and `tech_auto` (edited and dossier-derived tech part, JSON), `cover_id` → `covers` (`SET NULL`), `lookup_status` (`pending`, `running`, `done`, `failed`), `lookup_error`, `created_at`, `updated_at` |
 | `dossiers` | `review_id` (primary key) → `reviews` (`CASCADE`), `payload` (deadwax dossier JSON), `deadwax_version`, `tag_suggestions` (ranked hashtags, JSON), `generated_at` |
 | `covers` | `id`, `review_id` → `reviews` (`CASCADE`), `origin` (`upload`, `deadwax`), `source`, `public_url`, `path`, `thumbnail_path`, `width`, `height`, `position`, `created_at` |
 | `channels` | `id`, `title`, `chat_id` (numeric or `@username`), `is_test`, `position`, `created_at` |
 | `album_cache` | `url` (canonical album URL, primary key), `tracks` (JSON), `fetched_at` |
+| `archive_cards` | `review_id` → `reviews` (`CASCADE`, primary key), `release_key` (unique), `published_at` (historical, nullable), `date_source` (`post`, `playlist`, `none`), `date_reason`, `source_playlists` (JSON), `primary_post_id`, `created_at`, `updated_at` |
+| `vk_posts` | `vk_id` (primary key), `post_url` (canonical from the VK id), `published_at`, `signature`, `body` (TipTap JSON), `created_at` |
+| `archive_card_posts` | `review_id` → `archive_cards`, `vk_id` → `vk_posts`, primary key on both; many posts per card and cards per post |
 | `publications` | `id`, `review_id` → `reviews` (`CASCADE`), `channel_id` → `channels` (`SET NULL`), `kind` (`channel`, `test`), `mode`, `message_id`, `silent`, `cover_id` (cover sent), `scheduled_at`, `claimed_at` (scheduler send started), `published_at`, `edited_at`, `error`, `created_at` |
 
 IDs are UUID4 strings; timestamps are `timestamptz`, read back in UTC; JSON columns are `jsonb`. Cover file paths are relative to `covers/` in `data_dir`.

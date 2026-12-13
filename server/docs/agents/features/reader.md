@@ -10,7 +10,7 @@ Read alongside the layer guides when changing the public read API, link previews
 | `src/app/services/auth.py` | `AdminAuth` (sign-in, session tokens), `LoginThrottle`, the `PasswordVerifier` port, and the auth errors |
 | `src/app/services/reader.py` | `ReaderService`, the `PublishedReviews` port, cards, filters, facets, cursors, and related groups |
 | `src/app/infra/passwords.py` | `Argon2PasswordVerifier`, `hash_password` |
-| `src/app/infra/reader.py` | `SqlPublishedReviews`: published reviews only |
+| `src/app/infra/reader.py` | `SqlPublishedReviews`: visible reviews (`published` and `archive`) |
 | `src/app/api/dependencies/auth.py` | `require_admin`, `require_same_origin`, `client_address` |
 | `src/app/api/v1/auth.py`, `public.py`, `meta.py` | Routes and the `<head>` fragment |
 | `src/app/tools/hash_password.py` | `python -m app.tools.hash_password` |
@@ -28,35 +28,35 @@ Read alongside the layer guides when changing the public read API, link previews
 ## Slugs
 
 - `reviews.slug` is unique and not null (revision 0002 backfills existing rows, oldest first). The base is `slug_base(tech.artist or artist_query, tech.title or album_query)`: casefold, Cyrillic and a few Latin letters transliterated, other accents stripped by NFKD, `&` → `and`, every other run of characters → `-`, at most 80 characters, `review` when nothing is left (`GB — Herzsprung` → `gb-herzsprung`). A taken base gets the lowest free suffix from `-2`.
-- `assign_slug` runs on create, update, a completed lookup, and a tech reset. It keeps the slug while it still belongs to the base (`x` or `x-<n>`), and never changes the slug of a published review.
+- `assign_slug` runs on create, update, a completed lookup, and a tech reset. It keeps the slug while it still belongs to the base (`x` or `x-<n>`), and never changes the slug of a published or archive review; the importer fixes archive slugs.
 - `app.tools.migrate_sqlite` fills `slug` the same way when it copies the SQLite `0006` schema (`DERIVED` columns are not read from the source).
 
 ## Public read API
 
-Everything under `/api/v1/public/` is anonymous and read-only, and shows `status="published"` reviews only; drafts, scheduled, and missed reviews answer 404 exactly as unknown slugs.
+Everything under `/api/v1/public/` is anonymous and read-only, and shows `status="published"` and `status="archive"` reviews; drafts, scheduled, and missed reviews answer 404 exactly as unknown slugs. Archive cards are described in the [archive guide](archive.md).
 
 | Route | Answer |
 | --- | --- |
 | `GET /public/reviews?q=&tags=&tags=&decade=&year=&sort=newest\|year\|az&cursor=&limit=` | `{items: [card], total, next_cursor, facets: {tags, decades, years}}` |
-| `GET /public/reviews/{slug}` | card + `body {text, entities}` (author's text without the tech part, rendered as for Telegram), `links [{name, url}]` (enabled slots and extras), `albums [{service, url}]`; an old review ID answers 308 to `/api/v1/public/reviews/<slug>` |
+| `GET /public/reviews/{slug}` | card + `body {text, entities}` (author's text without the tech part, rendered as for Telegram), `posts [{vk_id, url, published_at, signature, body}]` for archive cards, `links [{name, url}]` (enabled slots and extras), `albums [{service, url}]`; an old review ID answers 308 to `/api/v1/public/reviews/<slug>` |
 | `GET /public/reviews/{slug}/related` | `{groups: [{kind: artist\|label\|tags, reviews: [card]}]}`, at most 6 per group, no review twice, empty groups left out |
 | `GET /public/reviews/{slug}/dossier` | the deadwax dossier without `errors`, `metrics`, `query`, and identity `external_ids`/`discrepancies` |
 | `GET /public/reviews/{slug}/albums/{spotify\|bandcamp}/tracks` | `AlbumTracks` of the review's own album link (as the admin player finds it); no arbitrary URLs, no `refresh` |
 | `GET /public/reviews/{slug}/albums/{service}/tracks/{track_id}/stream` | `{url}`, `no-store` |
 | `GET /public/spotify-client` | `{client_id}` |
-| `GET /public/covers/{id}/image`, `/thumbnail` | JPEG of a cover that a published review has selected |
+| `GET /public/covers/{id}/image`, `/thumbnail` | JPEG of a cover that a visible review has selected |
 | `GET /public/meta?path=` | `text/html` `<head>` fragment |
 
-- A card: `id, slug, path, artist, title, year, label, tags, cover {id, width, height, image_url, thumbnail_url}, published_at, channel_title, telegram_url`.
+- A card: `id, slug, path, artist, title, year, label, tags, cover {id, width, height, image_url, thumbnail_url}, published_at (nullable for archive), status (published or archive), vk_url, channel_title, telegram_url`.
 - Filters: `q` matches every word against artist, title, and label; `tags` must all match (case-insensitive, `#` optional); `decade` is a multiple of 10. Facets count the filtered list; decades ignore the decade and year filters and years ignore the year filter, so siblings stay selectable.
-- Sorts: `newest` (publication time), `year` (newest year, no year last), `az` (artist, then title). The cursor is the opaque sort key of the last item; a foreign or malformed one answers 422.
-- The list is filtered in memory over all published reviews (one query for reviews and covers, one for publications), which suits a few thousand reviews.
+- Sorts: `newest` (publication time; undated archive cards last), `year` (newest year, no year last), `az` (artist, then title). The cursor is the opaque sort key of the last item, with the id as the secondary key; a foreign or malformed one answers 422.
+- The list is filtered in memory over all visible reviews (one query for reviews, covers, and archive posts, one for publications), which suits a few thousand reviews.
 - Caching: public JSON and the meta fragment send `Cache-Control: public, max-age=60, stale-while-revalidate=300`; public covers `public, max-age=31536000, immutable`; admin covers `private, ...immutable`. `RequestMiddleware` adds `no-store` to every response that sets no policy (admin JSON, errors, 404s, auth).
 
 ## Link previews
 
 - nginx SSI in the client image includes `/api/v1/public/meta?path=$request_uri`. `path` is parsed leniently: anything from `?` or `#` is dropped, extra query parameters are ignored, and the route never answers 4xx or 5xx (a failing database logs `meta_lookup_failed` and returns the defaults).
-- `/reviews/<slug>` (or an old review ID) of a published review: `<title>Artist — Title · uyepress</title>`, the description from the first 200 characters of the text (else artist, title, year, label), canonical and `og:url` `{UYEPRESS_PUBLIC_BASE_URL}/reviews/<slug>`, `og:type=article`, `og:image` (absolute public cover URL, with width and height), `twitter:card=summary_large_image`.
+- `/reviews/<slug>` (or an old review ID) of a visible review: `<title>Artist — Title · uyepress</title>`, the description from the first 200 characters of the text (else artist, title, year, label), canonical and `og:url` `{UYEPRESS_PUBLIC_BASE_URL}/reviews/<slug>`, `og:type=article`, `og:image` (absolute public cover URL, with width and height), `twitter:card=summary_large_image`.
 - Anything else: title `uyepress` (`About · uyepress` for `/about`), `UYEPRESS_SITE_DESCRIPTION`, canonical `/` or `/about`, `og:type=website`, `twitter:card=summary`. Every value is HTML-escaped.
 
 ## Telegram site link

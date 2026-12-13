@@ -83,7 +83,7 @@ describe('ReviewSidebar', () => {
   it('shows every status at first and hides the ones switched off', async () => {
     renderSidebar();
     expect(await screen.findAllByRole('link')).toHaveLength(3);
-    for (const name of [/^Draft/, /^Scheduled/, /^Published/, /^Missed/]) {
+    for (const name of [/^Draft/, /^Scheduled/, /^Published/, /^Missed/, /^Archive/]) {
       expect(screen.getByRole('button', { name, pressed: true })).toBeVisible();
     }
 
@@ -91,7 +91,7 @@ describe('ReviewSidebar', () => {
     expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Draft 2', pressed: false })).toBeVisible();
 
-    for (const name of [/^Scheduled/, /^Published/, /^Missed/]) {
+    for (const name of [/^Scheduled/, /^Published/, /^Missed/, /^Archive/]) {
       await userEvent.click(screen.getByRole('button', { name }));
     }
     expect(screen.getByText('No statuses selected.')).toBeVisible();

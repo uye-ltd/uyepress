@@ -30,6 +30,21 @@ export function ReaderHeader({ review, titleId, actions }: ReaderHeaderProps): R
         <CoverSleeve cover={review.cover} />
         <div className={styles.actions}>
           {actions}
+          {review.vk_url !== null && (
+            <ButtonLink
+              variant="spine"
+              render={
+                <a
+                  href={review.vk_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  title="Open the source post in VK"
+                />
+              }
+            >
+              Open in VK ↗
+            </ButtonLink>
+          )}
           {review.telegram_url !== null && (
             <ButtonLink
               variant="spine"
@@ -57,7 +72,7 @@ export function ReaderHeader({ review, titleId, actions }: ReaderHeaderProps): R
         </div>
       </div>
       <p className={styles.published}>
-        <Badge tone="highlight">Published</Badge>
+        <Badge tone="highlight">{review.status === 'archive' ? 'Archive' : 'Published'}</Badge>
         <span data-selectable>{published}</span>
       </p>
       <h1 id={titleId} className={styles.record} data-selectable>

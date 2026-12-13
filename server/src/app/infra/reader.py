@@ -8,6 +8,7 @@ from app.infra import models
 from app.infra.repositories import (
     SqlDossierRepository,
     SqlPublicationRepository,
+    archive_from_row,
     cover_from_row,
     publication_from_row,
     review_from_row,
@@ -20,7 +21,7 @@ from app.services.reader import PublishedEntry
 
 @final
 class SqlPublishedReviews:
-    """Published reviews in Postgres, read-only; implements `PublishedReviews`."""
+    """Visible reviews (published and archive) in Postgres, read-only."""
 
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
@@ -31,14 +32,17 @@ class SqlPublishedReviews:
             rows = (
                 await session.scalars(
                     select(models.Review)
-                    .options(selectinload(models.Review.cover))
-                    .where(models.Review.status == "published")
+                    .options(
+                        selectinload(models.Review.cover),
+                        selectinload(models.Review.archive).selectinload(models.ArchiveCard.posts),
+                    )
+                    .where(models.Review.status.in_(("published", "archive")))
                 )
             ).all()
             publications = await self._current_publications(session, [row.id for row in rows])
             return [
                 PublishedEntry(
-                    review_from_row(row, publications.get(row.id)),
+                    review_from_row(row, publications.get(row.id), archive_from_row(row.archive)),
                     cover_from_row(row.cover) if row.cover is not None else None,
                 )
                 for row in rows
@@ -47,13 +51,13 @@ class SqlPublishedReviews:
     async def find(self, slug: str) -> PublishedEntry | None:
         """Find a published review by slug."""
         async with self._sessions() as session:
-            row = await self._published(session, slug)
+            row = await self._visible(session, slug)
             if row is None:
                 return None
             publication = await SqlPublicationRepository(session).current(row.id)
             cover = await session.get(models.Cover, row.cover_id) if row.cover_id else None
             return PublishedEntry(
-                review_from_row(row, publication),
+                review_from_row(row, publication, archive_from_row(row.archive)),
                 cover_from_row(cover) if cover is not None else None,
             )
 
@@ -62,14 +66,14 @@ class SqlPublishedReviews:
         async with self._sessions() as session:
             statement = select(models.Review.slug).where(
                 models.Review.id == review_id,
-                models.Review.status == "published",
+                models.Review.status.in_(("published", "archive")),
             )
             return (await session.scalars(statement)).first()
 
     async def dossier(self, slug: str) -> StoredDossier | None:
         """Return the dossier of a published review."""
         async with self._sessions() as session:
-            row = await self._published(session, slug)
+            row = await self._visible(session, slug)
             return await SqlDossierRepository(session).get(row.id) if row is not None else None
 
     async def cover(self, cover_id: str) -> Cover | None:
@@ -78,16 +82,23 @@ class SqlPublishedReviews:
             statement = (
                 select(models.Cover)
                 .join(models.Review, models.Review.cover_id == models.Cover.id)
-                .where(models.Cover.id == cover_id, models.Review.status == "published")
+                .where(
+                    models.Cover.id == cover_id,
+                    models.Review.status.in_(("published", "archive")),
+                )
             )
             row = (await session.scalars(statement)).first()
             return cover_from_row(row) if row is not None else None
 
     @staticmethod
-    async def _published(session: AsyncSession, slug: str) -> models.Review | None:
-        statement = select(models.Review).where(
-            models.Review.slug == slug,
-            models.Review.status == "published",
+    async def _visible(session: AsyncSession, slug: str) -> models.Review | None:
+        statement = (
+            select(models.Review)
+            .options(selectinload(models.Review.archive).selectinload(models.ArchiveCard.posts))
+            .where(
+                models.Review.slug == slug,
+                models.Review.status.in_(("published", "archive")),
+            )
         )
         return (await session.scalars(statement)).first()
 

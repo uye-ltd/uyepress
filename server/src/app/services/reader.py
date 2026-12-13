@@ -3,7 +3,7 @@ import binascii
 import json
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final, Literal, Protocol, assert_never, final
 
@@ -17,6 +17,7 @@ from app.services.reviews import Review
 
 type ReaderSort = Literal["newest", "year", "az"]
 type RelatedKind = Literal["artist", "label", "tags"]
+type PublicStatus = Literal["published", "archive"]
 type SortKey = list[object]
 
 DEFAULT_PAGE_SIZE: Final[int] = 24
@@ -66,7 +67,9 @@ class PublishedCard:
     label: str | None
     tags: tuple[str, ...]
     cover: CoverRef | None
-    published_at: datetime
+    published_at: datetime | None
+    status: PublicStatus
+    vk_url: str | None
     channel_title: str | None
     message_url: str | None
 
@@ -91,6 +94,19 @@ class AlbumRef:
 
 @final
 @dataclass(frozen=True, slots=True)
+class PublishedPost:
+    """One source VK post of an archive card, rendered for the public page."""
+
+    vk_id: str
+    url: str
+    published_at: datetime | None
+    signature: str | None
+    text: str
+    entities: tuple[Entity, ...]
+
+
+@final
+@dataclass(frozen=True, slots=True)
 class PublishedReview:
     """A published review with its rendered text, links, and playable albums."""
 
@@ -99,6 +115,7 @@ class PublishedReview:
     entities: tuple[Entity, ...]
     links: tuple[PublicLink, ...]
     albums: tuple[AlbumRef, ...]
+    posts: tuple[PublishedPost, ...] = ()
 
 
 @final
@@ -189,9 +206,18 @@ class PublishedReviews(Protocol):
 
 
 def card_of(entry: PublishedEntry) -> PublishedCard:
-    """Build the list card of a stored published review."""
+    """Build the list card of a visible review."""
     review, cover, publication = entry.review, entry.cover, entry.review.publication
-    published_at = publication.published_at if publication is not None else None
+    archive = review.archive if review.status == "archive" else None
+    if archive is not None:
+        published_at = archive.published_at
+        channel_title = message_url = None
+    else:
+        published_at = (
+            publication.published_at if publication is not None else None
+        ) or review.updated_at
+        channel_title = publication.channel_title if publication is not None else None
+        message_url = publication.message_url if publication is not None else None
     return PublishedCard(
         id=review.id,
         slug=review.slug,
@@ -201,9 +227,11 @@ def card_of(entry: PublishedEntry) -> PublishedCard:
         label=(review.tech.label or "").strip() or None,
         tags=review.tech.tags,
         cover=CoverRef(cover.id, cover.width, cover.height, cover.has_thumbnail) if cover else None,
-        published_at=published_at or review.updated_at,
-        channel_title=publication.channel_title if publication is not None else None,
-        message_url=publication.message_url if publication is not None else None,
+        published_at=published_at,
+        status="archive" if review.status == "archive" else "published",
+        vk_url=archive.vk_url if archive is not None else None,
+        channel_title=channel_title,
+        message_url=message_url,
     )
 
 
@@ -264,13 +292,14 @@ def in_years(card: PublishedCard, decade: int | None, year: int | None) -> bool:
 
 
 def sort_key(card: PublishedCard, sort: ReaderSort) -> SortKey:
-    """A JSON-friendly key that orders cards ascending."""
-    newest = -int(card.published_at.timestamp() * 1_000_000)
+    """A JSON-friendly key that orders cards ascending; undated cards come last."""
+    undated = card.published_at is None
+    newest = 0 if card.published_at is None else -int(card.published_at.timestamp() * 1_000_000)
     match sort:
         case "newest":
-            return [newest, card.id]
+            return [undated, newest, card.id]
         case "year":
-            return [card.year is None, -(card.year or 0), newest, card.id]
+            return [card.year is None, -(card.year or 0), undated, newest, card.id]
         case "az":
             return [card.artist.casefold(), card.title.casefold(), card.id]
         case _:  # pragma: no cover
@@ -350,7 +379,10 @@ def related_groups(
     """Reviews of the same artist, the same label, and with shared hashtags; no empty groups."""
     candidates = sorted(
         (item for item in others if item.id != card.id),
-        key=lambda item: item.published_at,
+        key=lambda item: (
+            item.published_at is not None,
+            item.published_at or datetime.min.replace(tzinfo=UTC),
+        ),
         reverse=True,
     )
     shown: set[str] = set()
@@ -393,15 +425,32 @@ class ReaderService:
         return build_page([card_of(entry) for entry in await self._reviews.all()], query)
 
     async def get(self, slug: str) -> PublishedReview:
-        """Return a published review by slug."""
+        """Return a visible review by slug, with every archive source text."""
         entry = await self._require(slug)
-        text, entities = render_body(parse_body(entry.review.body))
+        posts: list[PublishedPost] = []
+        for post in entry.review.archive.posts if entry.review.archive is not None else ():
+            post_text, post_entities = render_body(parse_body(post.body))
+            posts.append(
+                PublishedPost(
+                    vk_id=post.vk_id,
+                    url=post.url,
+                    published_at=post.published_at,
+                    signature=post.signature,
+                    text=post_text,
+                    entities=post_entities,
+                )
+            )
+        if posts:
+            text, entities = posts[0].text, posts[0].entities
+        else:
+            text, entities = render_body(parse_body(entry.review.body))
         return PublishedReview(
             card=card_of(entry),
             text=text,
             entities=entities,
             links=public_links(entry.review),
             albums=album_refs(entry.review),
+            posts=tuple(posts),
         )
 
     async def find(self, slug: str) -> PublishedReview | None:

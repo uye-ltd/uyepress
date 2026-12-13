@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Final, Self
+from typing import Final, Literal, Self, cast
 
 from deadwax import Artwork, Credit, Identity, Link, Relation, ReviewLink, Tag, Text
 from pydantic import (
@@ -24,10 +24,11 @@ from app.services import (
     techpart,
 )
 from app.services.albums import AlbumSource
+from app.services.body import parse_body
 from app.services.covers import CoverOrigin
 from app.services.publications import PublicationKind
 from app.services.reader import RelatedKind
-from app.services.render import EntityType, PostMode, ProblemCode
+from app.services.render import EntityType, PostMode, ProblemCode, render_body
 from app.services.reviews import LookupStatus, ReviewStatus
 from app.services.techpart import LinkService, TechField
 
@@ -137,11 +138,40 @@ class Review(Schema):
     publication: Publication | None = Field(
         description="Channel post of the review: scheduled, published, or missed",
     )
+    archive: AdminArchive | None = Field(
+        default=None,
+        description="Source posts and historical date of an archive card",
+    )
 
     @classmethod
     def of(cls, review: reviews.Review) -> Self:
-        """Build from the service type."""
-        return cls.model_validate(review)
+        """Build from the service type, rendering every archive source text."""
+        data = {name: getattr(review, name) for name in cls.model_fields if name != "archive"}
+        archive = None
+        if review.archive is not None:
+            posts: list[AdminArchivePost] = []
+            for post in review.archive.posts:
+                text, entities = render_body(parse_body(post.body))
+                posts.append(
+                    AdminArchivePost(
+                        vk_id=post.vk_id,
+                        url=post.url,
+                        published_at=post.published_at,
+                        signature=post.signature,
+                        body=cast("dict[str, JsonValue] | None", post.body),
+                        text=text,
+                        entities=[PostEntity.model_validate(entity) for entity in entities],
+                    )
+                )
+            archive = AdminArchive(
+                release_key=review.archive.release_key,
+                published_at=review.archive.published_at,
+                date_source=review.archive.date_source,
+                date_reason=review.archive.date_reason,
+                vk_url=review.archive.vk_url,
+                posts=posts,
+            )
+        return cls.model_validate({**data, "archive": archive})
 
 
 class ReviewSummary(Schema):
@@ -254,6 +284,29 @@ class PostEntity(Schema):
     offset: int
     length: int
     url: str | None = None
+
+
+class AdminArchivePost(Schema):
+    """A source VK post of an archive card, with its text for review in the admin."""
+
+    vk_id: str
+    url: str = Field(description="Canonical VK wall URL built from the VK id")
+    published_at: datetime | None
+    signature: str | None
+    body: dict[str, JsonValue] | None = Field(description="ProseMirror document")
+    text: str = Field(description="Rendered text of the post")
+    entities: list[PostEntity]
+
+
+class AdminArchive(Schema):
+    """Historical metadata of an archive card."""
+
+    release_key: str
+    published_at: datetime | None
+    date_source: Literal["post", "playlist", "none"]
+    date_reason: str | None
+    vk_url: str | None = Field(description="VK post the public card opens")
+    posts: list[AdminArchivePost]
 
 
 class PostProblem(Schema):
@@ -472,7 +525,9 @@ class PublicReviewCard(Schema):
     label: str | None
     tags: list[str] = Field(description="Hashtags without `#`")
     cover: PublicCover | None
-    published_at: datetime
+    published_at: datetime | None = Field(description="Publication or historical archive date")
+    status: Literal["published", "archive"]
+    vk_url: str | None = Field(description="Source VK post of an archive card")
     channel_title: str | None = Field(description="Telegram channel of the post")
     telegram_url: str | None = Field(
         description="t.me link of the post, when the channel allows one",
@@ -492,7 +547,19 @@ class PublicReviewCard(Schema):
 
 def card_fields(card: reader.PublishedCard) -> dict[str, object]:
     """Fields of a public card from the service type."""
-    names = ("id", "slug", "artist", "title", "year", "label", "tags", "cover", "published_at")
+    names = (
+        "id",
+        "slug",
+        "artist",
+        "title",
+        "year",
+        "label",
+        "tags",
+        "cover",
+        "published_at",
+        "status",
+        "vk_url",
+    )
     fields = {name: getattr(card, name) for name in names}
     return {**fields, "channel_title": card.channel_title, "telegram_url": card.message_url}
 
@@ -559,10 +626,24 @@ class PublicBody(Schema):
     entities: list[PostEntity]
 
 
+class PublicPostText(Schema):
+    """One source VK post of an archive card, rendered for the public page."""
+
+    vk_id: str
+    url: str = Field(description="Canonical VK wall URL built from the VK id")
+    published_at: datetime | None
+    signature: str | None
+    body: PublicBody
+
+
 class PublicReview(PublicReviewCard):
-    """A published review with its text, links, and playable albums."""
+    """A visible review with its text, links, and playable albums."""
 
     body: PublicBody
+    posts: list[PublicPostText] = Field(
+        default_factory=list,
+        description="Every source post of an archive card, oldest first",
+    )
     links: list[PublicLink]
     albums: list[PublicAlbum] = Field(description="Use with the public album routes")
 
@@ -573,6 +654,16 @@ class PublicReview(PublicReviewCard):
             {
                 **card_fields(review.card),
                 "body": {"text": review.text, "entities": review.entities},
+                "posts": [
+                    {
+                        "vk_id": post.vk_id,
+                        "url": post.url,
+                        "published_at": post.published_at,
+                        "signature": post.signature,
+                        "body": {"text": post.text, "entities": post.entities},
+                    }
+                    for post in review.posts
+                ],
                 "links": review.links,
                 "albums": review.albums,
             },
@@ -624,3 +715,7 @@ class PublicDossier(BaseModel):
         dossier = cls.model_validate(payload)
         identity = dossier.identity.model_copy(update={"external_ids": [], "discrepancies": []})
         return dossier.model_copy(update={"identity": identity})
+
+
+# `Review` refers to the archive schemas defined after `PostEntity`.
+Review.model_rebuild()

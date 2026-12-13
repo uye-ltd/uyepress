@@ -40,6 +40,17 @@ from app.services.slugs import slug_base, unique_slug
 # - BOOLEAN 0/1 becomes `boolean`.
 SOURCE_REVISION: Final[str] = "0006"
 
+# The last SQLite schema. Postgres-only tables added later (archive_cards, vk_posts,
+# archive_card_posts) are neither read nor counted by this copy.
+SQLITE_TABLES: Final[tuple[str, ...]] = (
+    "album_cache",
+    "channels",
+    "covers",
+    "dossiers",
+    "publications",
+    "reviews",
+)
+
 # Columns that Postgres revisions added after the SQLite schema; the copy computes them.
 DERIVED: Final[Mapping[str, frozenset[str]]] = {"reviews": frozenset({"slug"})}
 
@@ -83,7 +94,9 @@ class Copier:
     def __init__(self, source: Connection, target: Connection) -> None:
         self._source = source
         self._target = target
-        self._tables: Sequence[Table] = Base.metadata.sorted_tables
+        self._tables: Sequence[Table] = [
+            table for table in Base.metadata.sorted_tables if table.name in SQLITE_TABLES
+        ]
 
     def check(self, *, force: bool) -> None:
         """Refuse a source of another revision, a target behind head, or a non-empty target."""

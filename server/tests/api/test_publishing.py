@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.main import create_app
 from app.services.telegram import TelegramRateLimitError
+from tests.api.archive import seed_archive
 from tests.api.test_reviews import assert_problem, create, png, settle
 from tests.conftest import admin_token
 from tests.fakes import FakeLookup, FakeTelegramGateway
@@ -263,3 +264,32 @@ def test_without_a_token_publishing_is_unavailable(unconfigured: TestClient) -> 
         assert_problem(check, 503)
         assert client.get("/ready").status_code == 200
         assert client.get(f"/api/v1/reviews/{review_id}/render").status_code == 200
+
+
+def test_archive_send_schedule_and_test_send_are_rejected_before_telegram(
+    client: TestClient,
+    telegram: FakeTelegramGateway,
+    database_url: str,
+) -> None:
+    review_id = ready_review(client)
+    seed_archive(
+        database_url,
+        review_id,
+        posts=[("-109302706_21", "2016-11-25T21:00:00Z", "Archive text", None)],
+        published_at="2016-11-25T21:00:00Z",
+    )
+    channel_id = channel(client)
+
+    responses = [
+        client.post(f"/api/v1/reviews/{review_id}/publish", json={"channel_id": channel_id}),
+        client.post(f"/api/v1/reviews/{review_id}/test-send", json={"channel_id": channel_id}),
+        client.post(
+            f"/api/v1/reviews/{review_id}/schedule",
+            json={"channel_id": channel_id, "at": "2027-01-01T00:00:00Z"},
+        ),
+    ]
+
+    for response in responses:
+        assert_problem(response, 409)
+        assert "Archive cards cannot be sent" in response.json()["detail"]
+    assert telegram.names == []

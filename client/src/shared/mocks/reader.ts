@@ -55,8 +55,11 @@ const tagKey = (tag: string): string => tag.replace(/^#/, '').toLowerCase();
 const given = <T>(value: T | null | undefined): value is T => value !== null && value !== undefined;
 
 function compare(sort: Sort): (a: PublicReviewCard, b: PublicReviewCard) => number {
-  const newest = (a: PublicReviewCard, b: PublicReviewCard): number =>
-    b.published_at.localeCompare(a.published_at);
+  const newest = (a: PublicReviewCard, b: PublicReviewCard): number => {
+    if (a.published_at === null) return 1;
+    if (b.published_at === null) return -1;
+    return b.published_at.localeCompare(a.published_at);
+  };
   if (sort === 'year') {
     return (a, b) => (b.year ?? -1) - (a.year ?? -1) || newest(a, b);
   }
@@ -190,6 +193,8 @@ export function createReader(db: ReviewsDb): Reader {
     id: review.id,
     slug: review.slug ?? '',
     path: `/reviews/${review.slug ?? ''}`,
+    status: 'published',
+    vk_url: null,
     cover: publicCover(review.cover_id === null ? undefined : db.findCover(review.cover_id)),
   });
 

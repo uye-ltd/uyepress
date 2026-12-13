@@ -46,6 +46,151 @@
         "title": "AdapterError",
         "type": "object"
       },
+      "AdminArchive": {
+        "description": "Historical metadata of an archive card.",
+        "properties": {
+          "date_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Reason"
+          },
+          "date_source": {
+            "enum": [
+              "post",
+              "playlist",
+              "none"
+            ],
+            "title": "Date Source",
+            "type": "string"
+          },
+          "posts": {
+            "items": {
+              "$ref": "#/components/schemas/AdminArchivePost"
+            },
+            "title": "Posts",
+            "type": "array"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "release_key": {
+            "title": "Release Key",
+            "type": "string"
+          },
+          "vk_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "VK post the public card opens",
+            "title": "Vk Url"
+          }
+        },
+        "required": [
+          "release_key",
+          "published_at",
+          "date_source",
+          "date_reason",
+          "vk_url",
+          "posts"
+        ],
+        "title": "AdminArchive",
+        "type": "object"
+      },
+      "AdminArchivePost": {
+        "description": "A source VK post of an archive card, with its text for review in the admin.",
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonValue"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ProseMirror document",
+            "title": "Body"
+          },
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/PostEntity"
+            },
+            "title": "Entities",
+            "type": "array"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "signature": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signature"
+          },
+          "text": {
+            "description": "Rendered text of the post",
+            "title": "Text",
+            "type": "string"
+          },
+          "url": {
+            "description": "Canonical VK wall URL built from the VK id",
+            "title": "Url",
+            "type": "string"
+          },
+          "vk_id": {
+            "title": "Vk Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vk_id",
+          "url",
+          "published_at",
+          "signature",
+          "body",
+          "text",
+          "entities"
+        ],
+        "title": "AdminArchivePost",
+        "type": "object"
+      },
       "AlbumQuery": {
         "additionalProperties": false,
         "description": "Album named by artist and title, or the URL of its page.\n\nThe other fields are hints about the release meant. They only rank the records that match\nthe artist and title, from the barcode, the most telling, to the format; a record that\ncontradicts a hint is still found when no better one is.",
@@ -1964,6 +2109,55 @@
         "title": "PublicLink",
         "type": "object"
       },
+      "PublicPostText": {
+        "description": "One source VK post of an archive card, rendered for the public page.",
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/PublicBody"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "signature": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signature"
+          },
+          "url": {
+            "description": "Canonical VK wall URL built from the VK id",
+            "title": "Url",
+            "type": "string"
+          },
+          "vk_id": {
+            "title": "Vk Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vk_id",
+          "url",
+          "published_at",
+          "signature",
+          "body"
+        ],
+        "title": "PublicPostText",
+        "type": "object"
+      },
       "PublicRelated": {
         "description": "Related groups; empty groups are left out.",
         "properties": {
@@ -1982,7 +2176,7 @@
         "type": "object"
       },
       "PublicReview": {
-        "description": "A published review with its text, links, and playable albums.",
+        "description": "A visible review with its text, links, and playable albums.",
         "properties": {
           "albums": {
             "description": "Use with the public album routes",
@@ -2049,13 +2243,37 @@
             "title": "Path",
             "type": "string"
           },
+          "posts": {
+            "description": "Every source post of an archive card, oldest first",
+            "items": {
+              "$ref": "#/components/schemas/PublicPostText"
+            },
+            "title": "Posts",
+            "type": "array"
+          },
           "published_at": {
-            "format": "date-time",
-            "title": "Published At",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Publication or historical archive date",
+            "title": "Published At"
           },
           "slug": {
             "title": "Slug",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "published",
+              "archive"
+            ],
+            "title": "Status",
             "type": "string"
           },
           "tags": {
@@ -2082,6 +2300,18 @@
             "title": "Title",
             "type": "string"
           },
+          "vk_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Source VK post of an archive card",
+            "title": "Vk Url"
+          },
           "year": {
             "anyOf": [
               {
@@ -2104,6 +2334,8 @@
           "tags",
           "cover",
           "published_at",
+          "status",
+          "vk_url",
           "channel_title",
           "telegram_url",
           "body",
@@ -2165,12 +2397,28 @@
             "type": "string"
           },
           "published_at": {
-            "format": "date-time",
-            "title": "Published At",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Publication or historical archive date",
+            "title": "Published At"
           },
           "slug": {
             "title": "Slug",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "published",
+              "archive"
+            ],
+            "title": "Status",
             "type": "string"
           },
           "tags": {
@@ -2197,6 +2445,18 @@
             "title": "Title",
             "type": "string"
           },
+          "vk_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Source VK post of an archive card",
+            "title": "Vk Url"
+          },
           "year": {
             "anyOf": [
               {
@@ -2219,6 +2479,8 @@
           "tags",
           "cover",
           "published_at",
+          "status",
+          "vk_url",
           "channel_title",
           "telegram_url",
           "path"
@@ -2894,6 +3156,17 @@
             "title": "Album Query",
             "type": "string"
           },
+          "archive": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminArchive"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Source posts and historical date of an archive card"
+          },
           "artist_query": {
             "title": "Artist Query",
             "type": "string"
@@ -3054,7 +3327,8 @@
           "draft",
           "scheduled",
           "published",
-          "missed"
+          "missed",
+          "archive"
         ],
         "type": "string"
       },

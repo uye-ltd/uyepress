@@ -128,3 +128,39 @@ Inputs verified: 1 074 unique posts (sha256 `f93c441b…f1d2`) and 2 022 unique 
 - Report source rows, cards with and without reviews, merged sources, exclusions, releases
   without confirmed References, without a cover, and without a valid date. The verified
   ledger fixes the final volume. No planning run performs a lookup or changes the database.
+
+## Stage 2 — result (2026-12-13)
+
+- Alembic `0003` adds `archive` to the review status CHECK and the Postgres-only
+  `archive_cards`, `vk_posts`, and `archive_card_posts` tables. The revision was applied
+  to the local database, checked on a fresh database (`test_upgrade_matches_the_orm_metadata`)
+  and from `0002` (`test_archive_revision_upgrades_from_0002_and_accepts_the_status`), and
+  the full downgrade still returns to `base`.
+- `app.tools.migrate_sqlite` now copies only `SQLITE_TABLES` from a SQLite `0006` database;
+  the archive tables are neither read nor counted.
+- Public reads include `archive`: list, search, facets, related, slug and old-id lookup,
+  covers, dossier, album playback, and link previews use one visible predicate
+  (`published` or `archive`). Cards expose `status`, `vk_url`, and a nullable
+  `published_at`; details expose every source post with its date, signature, VK URL, and
+  rendered text/entities. `newest` sorts undated cards last with the id as the secondary
+  key; the list cursor pages across that boundary.
+- Admin responses include the release key, historical date, date source and reason, the
+  primary VK URL, and read-only source posts with their rendered entities. The admin marks
+  archive cards, filters by the new status, fixes the slug, hides the body editor, cover
+  picker, and Telegram controls, and keeps the tech part editable.
+- `publish`, `test_send`, and `schedule` answer 409 for archive cards before Telegram;
+  opening the card no longer starts an automatic lookup, `POST /reviews/{id}/lookup`
+  answers 409, and a queued `run_lookup` returns without touching the imported dossier.
+- `pnpm api:generate` refreshed `client/openapi/openapi.json` and the typed client. The
+  reader shows `Archive` with the Moscow source date and `Open in VK`, every source text
+  with its own date and link, and `Undated` when the date is missing. The list tab shows
+  `Archive · <date>` or `Archive · Undated`.
+- Checks: `uv run poe fmt-check`, `lint`, `lint-imports`, `typecheck` and the full
+  `pytest --cov -n 4` passed (607 tests, 99.25% coverage). The `-n auto` run hit transient
+  Postgres teardown timeouts on the loaded machine; focused reruns passed. `pnpm check`
+  passed (727 tests, API client up to date, lint/typecheck/CSS/architecture/dead code).
+  FastAPI on `:8010/live` and Vite on `:8011/` answered 200.
+- Acceptance covered by tests: public card with text and playlist-only card without text,
+  archive filter, public References and cover, missing-date sorting and pagination across
+  its boundary, 404 for draft/scheduled/missed, and archive send/schedule/test-send 409
+  before the Telegram fake is called.

@@ -20,6 +20,8 @@ export function PublishedReviewItem({
   href,
   onSelect,
 }: PublishedReviewItemProps): ReactNode {
+  const date = formatPublishedDate(review.published_at);
+  const tab = review.status === 'archive' ? `Archive · ${date}` : date;
   return (
     <ReviewListItem
       record={{
@@ -28,7 +30,7 @@ export function PublishedReviewItem({
         year: review.year,
         label: review.label,
       }}
-      tab={formatPublishedDate(review.published_at)}
+      tab={tab}
       href={href}
       active={active}
       onSelect={onSelect}

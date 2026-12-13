@@ -23,3 +23,39 @@ describe('PublishedReviewItem', () => {
     expect(onSelect).toHaveBeenCalledOnce();
   });
 });
+
+it('marks an archive card with its source date', () => {
+  render(
+    <PublishedReviewItem
+      review={toCard(
+        makePublishedReview({
+          status: 'archive',
+          published_at: '2016-11-25T21:00:00Z',
+          channel_title: null,
+          telegram_url: null,
+          vk_url: 'https://vk.com/wall-109302706_1',
+        }),
+      )}
+      active={false}
+      href="/reviews/gb-herzsprung"
+      onSelect={vi.fn()}
+    />,
+  );
+
+  expect(
+    screen.getByRole('link', { name: /Archive · 26 Nov 2016.*GB.*Herzsprung/s }),
+  ).toBeVisible();
+});
+
+it('marks an undated archive card', () => {
+  render(
+    <PublishedReviewItem
+      review={toCard(makePublishedReview({ status: 'archive', published_at: null }))}
+      active={false}
+      href="/reviews/gb-herzsprung"
+      onSelect={vi.fn()}
+    />,
+  );
+
+  expect(screen.getByRole('link', { name: /Archive · Undated/ })).toBeVisible();
+});

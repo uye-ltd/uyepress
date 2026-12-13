@@ -24,6 +24,7 @@ from app.services.telegram import TelegramGateway, TelegramNotConfiguredError
 INTERRUPTED_SEND: Final[str] = (
     "Interrupted while sending; check the channel before publishing again"
 )
+ARCHIVE_SEND_BLOCKED: Final[str] = "Archive cards cannot be sent to Telegram"
 
 
 @final
@@ -127,6 +128,7 @@ class PublishingService:
         async with self._lock:
             async with self._unit_of_work() as uow:
                 review = await self._require(uow, review_id)
+                self._reject_archive(review)
                 if review.status == "published":
                     raise ConflictError("The review is already published; update the post instead")
                 sendable = await self._prepare(uow, review, channel_id)
@@ -141,6 +143,7 @@ class PublishingService:
         async with self._lock:
             async with self._unit_of_work() as uow:
                 review = await self._require(uow, review_id)
+                self._reject_archive(review)
                 sendable = await self._prepare(uow, review, channel_id)
 
             message_id = await self._send(gateway, sendable, silent=False)
@@ -217,6 +220,7 @@ class PublishingService:
             raise InvalidInputError("The scheduled time must be in the future")
         async with self._lock, self._unit_of_work() as uow:
             review = await self._require(uow, review_id)
+            self._reject_archive(review)
             if review.status == "published":
                 raise ConflictError("The review is already published")
             sendable = await self._prepare(uow, review, channel_id)
@@ -307,6 +311,7 @@ class PublishingService:
         return DueOutcome(publication.review_id, publication.id, "missed", message)
 
     async def _prepare(self, uow: ReviewUnitOfWork, review: Review, channel_id: str) -> Sendable:
+        self._reject_archive(review)
         channel = await uow.channels.get(channel_id)
         if channel is None:
             raise ChannelNotFoundError(channel_id)
@@ -388,6 +393,11 @@ class PublishingService:
                 await uow.publications.add(publication)
             await uow.reviews.save(replace(review, status="published"))
             await uow.commit()
+
+    @staticmethod
+    def _reject_archive(review: Review) -> None:
+        if review.status == "archive":
+            raise ConflictError(ARCHIVE_SEND_BLOCKED)
 
     def _require_gateway(self) -> TelegramGateway:
         if self._gateway is None:

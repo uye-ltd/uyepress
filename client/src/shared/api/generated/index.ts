@@ -48,6 +48,8 @@ export {
 } from './sdk.gen';
 export type {
   AdapterError,
+  AdminArchive,
+  AdminArchivePost,
   AlbumQuery,
   AlbumSource,
   AlbumsSpotifyClientData,
@@ -209,6 +211,7 @@ export type {
   PublicMetaErrors,
   PublicMetaResponse,
   PublicMetaResponses,
+  PublicPostText,
   PublicReadData,
   PublicReadError,
   PublicReadErrors,

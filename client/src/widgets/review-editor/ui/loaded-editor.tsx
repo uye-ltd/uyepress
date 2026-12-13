@@ -7,7 +7,7 @@ import {
   useReviewRepository,
   useStatusSync,
 } from '@/entities/review';
-import type { Review } from '@/entities/review';
+import type { RenderedPost, Review } from '@/entities/review';
 import { useReviewDraft } from '@/features/autosave-review';
 import { ReviewBodyEditor } from '@/features/edit-review-body';
 import { PublishControls } from '@/features/publish-review';
@@ -16,6 +16,7 @@ import { Panel } from '@/shared/ui';
 
 import { isPostModeLocked } from '../model/post-modes';
 
+import { ArchiveTexts } from './archive-texts';
 import { PostModeControl } from './post-mode-control';
 import { ReviewCover } from './review-cover';
 import { ReviewHeader } from './review-header';
@@ -23,6 +24,14 @@ import { ReviewMeta } from './review-meta';
 import { TechSection } from './tech-section';
 
 import styles from './review-editor.module.css';
+
+function isSaving(status: string): boolean {
+  return status === 'pending' || status === 'saving' || status === 'error';
+}
+
+function readyPost(rendered: ReturnType<typeof useRenderedPost>): RenderedPost | undefined {
+  return rendered.stale || rendered.error !== null ? undefined : rendered.post;
+}
 
 /** The editor of a loaded review: header, publishing, post, and tech part over one draft. */
 export function LoadedEditor({
@@ -34,6 +43,7 @@ export function LoadedEditor({
 }): ReactNode {
   const repository = useReviewRepository();
   const draft = useReviewDraft(review);
+  const archived = review.status === 'archive';
   const suggestions = useQuery({
     ...reviewQueries.tagSuggestions(repository, review.id),
     enabled: review.lookup_status === 'done',
@@ -41,13 +51,17 @@ export function LoadedEditor({
   useLookupSync(review.id, review.lookup_status);
   useStatusSync(review.id, review.status);
   useAutoLookup(review);
-  const rendered = useRenderedPost({
-    body: draft.body,
-    tech: draft.tech,
-    post_mode: draft.postMode,
-    cover_id: review.cover_id,
-    review_id: review.id,
-  });
+  const rendered = useRenderedPost(
+    {
+      body: draft.body,
+      tech: draft.tech,
+      post_mode: draft.postMode,
+      cover_id: review.cover_id,
+      review_id: review.id,
+    },
+    undefined,
+    !archived,
+  );
   const titleId = `review-title-${review.id}`;
 
   return (
@@ -56,7 +70,7 @@ export function LoadedEditor({
         review={review}
         tech={draft.tech}
         titleId={titleId}
-        cover={<ReviewCover review={review} tech={draft.tech} />}
+        cover={<ReviewCover review={review} tech={draft.tech} readOnly={archived} />}
       >
         <ReviewMeta
           review={review}
@@ -74,29 +88,33 @@ export function LoadedEditor({
         />
       </ReviewHeader>
 
-      <PublishControls
-        review={review}
-        post={rendered.stale || rendered.error !== null ? undefined : rendered.post}
-        hasPendingEdits={
-          draft.status === 'pending' || draft.status === 'saving' || draft.status === 'error'
-        }
-        saveDraft={draft.flush}
-      />
-
-      <Panel label="Review post">
-        <ReviewBodyEditor
-          key={draft.bodyKey}
-          initialBody={draft.body}
-          onChange={draft.setBody}
-          toolbarEnd={
-            <PostModeControl
-              value={draft.postMode}
-              onChange={draft.setPostMode}
-              disabled={isPostModeLocked(review, draft.postMode)}
-            />
-          }
+      {!archived && (
+        <PublishControls
+          review={review}
+          post={readyPost(rendered)}
+          hasPendingEdits={isSaving(draft.status)}
+          saveDraft={draft.flush}
         />
-      </Panel>
+      )}
+
+      {archived ? (
+        <ArchiveTexts review={review} />
+      ) : (
+        <Panel label="Review post">
+          <ReviewBodyEditor
+            key={draft.bodyKey}
+            initialBody={draft.body}
+            onChange={draft.setBody}
+            toolbarEnd={
+              <PostModeControl
+                value={draft.postMode}
+                onChange={draft.setPostMode}
+                disabled={isPostModeLocked(review, draft.postMode)}
+              />
+            }
+          />
+        </Panel>
+      )}
 
       <TechSection
         review={review}

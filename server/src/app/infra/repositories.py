@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 from datetime import datetime
 from types import TracebackType
-from typing import TYPE_CHECKING, Final, Self, cast, final
+from typing import TYPE_CHECKING, Final, Literal, Self, cast, final
 
 from sqlalchemy import CursorResult, Select, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -13,7 +13,14 @@ from app.services.covers import Cover, CoverOrigin
 from app.services.lookup import StoredDossier, TagSuggestion
 from app.services.publications import Channel, Publication, PublicationKind
 from app.services.render import PostMode
-from app.services.reviews import LookupStatus, Review, ReviewStatus, ReviewSummary
+from app.services.reviews import (
+    ArchiveMetadata,
+    ArchivePost,
+    LookupStatus,
+    Review,
+    ReviewStatus,
+    ReviewSummary,
+)
 from app.services.slugs import belongs_to
 from app.services.techpart import LINK_SERVICES, ExtraLink, LinkService, LinkSlot, TechPart
 
@@ -87,7 +94,35 @@ def tech_to_json(tech: TechPart) -> dict[str, object]:
     }
 
 
-def review_from_row(row: models.Review, publication: Publication | None = None) -> Review:
+def archive_from_row(row: models.ArchiveCard | None) -> ArchiveMetadata | None:
+    """Map archive metadata and its source posts to the service type."""
+    if row is None:
+        return None
+    posts = tuple(
+        ArchivePost(
+            vk_id=post.vk_id,
+            url=post.post_url or f"https://vk.com/wall{post.vk_id}",
+            published_at=post.published_at,
+            signature=post.signature,
+            body=post.body,
+        )
+        for post in row.posts
+    )
+    return ArchiveMetadata(
+        release_key=row.release_key,
+        published_at=row.published_at,
+        date_source=cast("Literal['post', 'playlist', 'none']", row.date_source),
+        date_reason=row.date_reason,
+        posts=posts,
+        source_playlists=tuple(row.source_playlists),
+    )
+
+
+def review_from_row(
+    row: models.Review,
+    publication: Publication | None = None,
+    archive: ArchiveMetadata | None = None,
+) -> Review:
     """Map a review row to the service type."""
     return Review(
         id=row.id,
@@ -97,6 +132,7 @@ def review_from_row(row: models.Review, publication: Publication | None = None) 
         year_query=row.year_query,
         label_query=row.label_query,
         status=cast("ReviewStatus", row.status),
+        archive=archive,
         post_mode=cast("PostMode", row.post_mode),
         body=row.body,
         tech=tech_from_json(row.tech),
@@ -186,10 +222,18 @@ class SqlReviewRepository:
 
     async def get(self, review_id: str) -> Review | None:
         """Find a review by ID, with its channel publication."""
-        row = await self._session.get(models.Review, review_id)
+        row = await self._session.get(
+            models.Review,
+            review_id,
+            options=[selectinload(models.Review.archive).selectinload(models.ArchiveCard.posts)],
+        )
         if row is None:
             return None
-        return review_from_row(row, await SqlPublicationRepository(self._session).current(row.id))
+        return review_from_row(
+            row,
+            await SqlPublicationRepository(self._session).current(row.id),
+            archive_from_row(row.archive),
+        )
 
     async def save(self, review: Review) -> None:
         """Overwrite a stored review with these values."""

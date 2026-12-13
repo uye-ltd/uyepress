@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { formatPublishedDate } from '@/entities/published-review';
 import type { PublishedReview } from '@/entities/published-review';
 import { PostText } from '@/entities/review';
 import { ChipButton } from '@/shared/ui';
@@ -17,7 +18,24 @@ export interface ReviewBodyProps {
 export function ReviewBody({ review, selectedTags, onToggleTag }: ReviewBodyProps): ReactNode {
   return (
     <section className={styles.body} aria-label="Review">
-      {review.body.text === '' ? (
+      {(review.posts ?? []).length > 0 ? (
+        <div className={styles.archivePosts}>
+          {(review.posts ?? []).map((post) => (
+            <article key={post.vk_id} className={styles.archivePost}>
+              <p className={styles.archiveMeta}>
+                <span data-selectable>
+                  {formatPublishedDate(post.published_at, 'long')}
+                  {post.signature === null ? '' : ` · ${post.signature}`}
+                </span>
+                <a href={post.url} target="_blank" rel="noreferrer" className={styles.link}>
+                  Open in VK ↗
+                </a>
+              </p>
+              <PostText text={post.body.text} entities={post.body.entities} tone="site" />
+            </article>
+          ))}
+        </div>
+      ) : review.body.text === '' ? (
         <p className={styles.muted}>The review has no text.</p>
       ) : (
         <PostText text={review.body.text} entities={review.body.entities} tone="site" />

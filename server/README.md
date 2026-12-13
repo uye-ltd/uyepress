@@ -27,7 +27,7 @@ All routes are under `/api/v1`; errors are RFC 9457 `application/problem+json`. 
 | Route | Purpose |
 | --- | --- |
 | `POST /reviews` `{artist, album}` | Create a draft (201) and queue its deadwax lookup. |
-| `GET /reviews?status=&q=` | List reviews, newest change first; `q` matches every word against artist and album. |
+| `GET /reviews?status=&q=` | List reviews, newest change first; `status` includes `archive`; `q` matches every word against artist and album. |
 | `GET`, `PATCH`, `DELETE /reviews/{id}` | Read, partially update (`body`, `tech`, `post_mode`, `cover_id`), or delete a review with its covers. |
 | `POST /reviews/{id}/lookup` | Queue the lookup again (202); 409 while one is queued or running. |
 | `GET /reviews/{id}/dossier` | The deadwax `Dossier`; 404 until a lookup has completed. |
@@ -37,10 +37,10 @@ All routes are under `/api/v1`; errors are RFC 9457 `application/problem+json`. 
 | `GET /covers/{id}/image`, `/thumbnail` | The normalized JPEG and its 320 px thumbnail, cached as immutable. |
 | `POST /render` `{body, tech, post_mode, cover_id, review_id?}` | Render an unsaved post: Telegram text, entities, UTF-16 length, limit, and problems; with `review_id`, the site link is added as in the sent post. |
 | `GET /reviews/{id}/render` | Render the stored review the same way. |
-| `POST /reviews/{id}/publish` `{channel_id, silent}` | Publish now (also from `scheduled` or `missed`); 422 lists blocking problems, 409 if already published. |
+| `POST /reviews/{id}/publish` `{channel_id, silent}` | Publish now (also from `scheduled` or `missed`); 422 lists blocking problems, 409 if already published or archived. |
 | `POST /reviews/{id}/update-post` | Edit the published message to match the review; 409 if the post mode changed. |
-| `POST /reviews/{id}/test-send` `{channel_id}` | Send a test copy in any status; the review stays unchanged. |
-| `POST`, `DELETE /reviews/{id}/schedule` `{channel_id, at, silent}` | Schedule (or move, or reschedule a missed one) at a future aware time; cancel back to a draft. |
+| `POST /reviews/{id}/test-send` `{channel_id}` | Send a test copy; the review stays unchanged. Archive cards answer 409. |
+| `POST`, `DELETE /reviews/{id}/schedule` `{channel_id, at, silent}` | Schedule (or move, or reschedule a missed one) at a future aware time; cancel back to a draft. Archive cards answer 409. |
 | `GET /albums/tracks?url=` | Tracks of a Spotify or Bandcamp album for the player; 422 for other URLs, 503 without Spotify credentials. |
 | `GET /albums/tracks/{id}/stream?url=` | A fresh, short-lived audio URL of a Bandcamp track. |
 | `GET /albums/spotify-client` | The public Spotify client ID for browser sign-in; `null` when unset. |
@@ -54,13 +54,13 @@ Sign-in and public reads ([public reader guide](docs/agents/features/reader.md))
 | `POST /auth/login` `{password}` | Check the admin password and set the `HttpOnly`, `SameSite=Strict` session cookie; 401 for a wrong password or disabled sign-in, 429 with `Retry-After` after repeated failures. |
 | `POST /auth/logout`, `GET /auth/me` | Remove the cookie; report `{admin}` (never 401). |
 | `GET /public/reviews?q=&tags=&decade=&year=&sort=&cursor=&limit=` | Published reviews with tag, decade, and year facets and a cursor. |
-| `GET /public/reviews/{slug}` | A published review with its rendered text, links, and albums; an old ID answers 308 to the slug path. |
+| `GET /public/reviews/{slug}` | A published or archive review with its rendered text, source posts, links, and albums; an old ID answers 308 to the slug path. |
 | `GET /public/reviews/{slug}/related`, `/dossier` | Same artist, label, and hashtags; the dossier without errors, metrics, discrepancies, and external IDs. |
 | `GET /public/reviews/{slug}/albums/{service}/tracks`, `.../tracks/{id}/stream`, `GET /public/spotify-client` | The album player for the review's own album. |
-| `GET /public/covers/{id}/image`, `/thumbnail` | Selected covers of published reviews. |
+| `GET /public/covers/{id}/image`, `/thumbnail` | Selected covers of published and archive reviews. |
 | `GET /public/meta?path=` | `<head>` tags (title, description, canonical, Open Graph) for nginx SSI; never an error. |
 
-Public reads answer 404 for drafts and send `Cache-Control: public, max-age=60, stale-while-revalidate=300`.
+Public reads show `published` and `archive` reviews, answer 404 for drafts, scheduled, and missed ones, and send `Cache-Control: public, max-age=60, stale-while-revalidate=300`.
 
 Sending endpoints answer 503 without a bot token, 502 when Telegram rejects a request or is unreachable, 409 when the bot lost access to the chat, and 429 with `Retry-After` under flood control. Problem `type`s of these errors are `urn:uyepress:problem:<name>`.
 

@@ -27,6 +27,84 @@ export type AdapterError = {
 };
 
 /**
+ * AdminArchive
+ *
+ * Historical metadata of an archive card.
+ */
+export type AdminArchive = {
+  /**
+   * Date Reason
+   */
+  date_reason: string | null;
+  /**
+   * Date Source
+   */
+  date_source: 'post' | 'playlist' | 'none';
+  /**
+   * Posts
+   */
+  posts: Array<AdminArchivePost>;
+  /**
+   * Published At
+   */
+  published_at: string | null;
+  /**
+   * Release Key
+   */
+  release_key: string;
+  /**
+   * Vk Url
+   *
+   * VK post the public card opens
+   */
+  vk_url: string | null;
+};
+
+/**
+ * AdminArchivePost
+ *
+ * A source VK post of an archive card, with its text for review in the admin.
+ */
+export type AdminArchivePost = {
+  /**
+   * Body
+   *
+   * ProseMirror document
+   */
+  body: {
+    [key: string]: JsonValue;
+  } | null;
+  /**
+   * Entities
+   */
+  entities: Array<PostEntity>;
+  /**
+   * Published At
+   */
+  published_at: string | null;
+  /**
+   * Signature
+   */
+  signature: string | null;
+  /**
+   * Text
+   *
+   * Rendered text of the post
+   */
+  text: string;
+  /**
+   * Url
+   *
+   * Canonical VK wall URL built from the VK id
+   */
+  url: string;
+  /**
+   * Vk Id
+   */
+  vk_id: string;
+};
+
+/**
  * AlbumQuery
  *
  * Album named by artist and title, or the URL of its page.
@@ -1149,6 +1227,33 @@ export type PublicLink = {
 };
 
 /**
+ * PublicPostText
+ *
+ * One source VK post of an archive card, rendered for the public page.
+ */
+export type PublicPostText = {
+  body: PublicBody;
+  /**
+   * Published At
+   */
+  published_at: string | null;
+  /**
+   * Signature
+   */
+  signature: string | null;
+  /**
+   * Url
+   *
+   * Canonical VK wall URL built from the VK id
+   */
+  url: string;
+  /**
+   * Vk Id
+   */
+  vk_id: string;
+};
+
+/**
  * PublicRelated
  *
  * Related groups; empty groups are left out.
@@ -1163,7 +1268,7 @@ export type PublicRelated = {
 /**
  * PublicReview
  *
- * A published review with its text, links, and playable albums.
+ * A visible review with its text, links, and playable albums.
  */
 export type PublicReview = {
   /**
@@ -1203,13 +1308,25 @@ export type PublicReview = {
    */
   readonly path: string;
   /**
-   * Published At
+   * Posts
+   *
+   * Every source post of an archive card, oldest first
    */
-  published_at: string;
+  posts?: Array<PublicPostText>;
+  /**
+   * Published At
+   *
+   * Publication or historical archive date
+   */
+  published_at: string | null;
   /**
    * Slug
    */
   slug: string;
+  /**
+   * Status
+   */
+  status: 'published' | 'archive';
   /**
    * Tags
    *
@@ -1226,6 +1343,12 @@ export type PublicReview = {
    * Title
    */
   title: string;
+  /**
+   * Vk Url
+   *
+   * Source VK post of an archive card
+   */
+  vk_url: string | null;
   /**
    * Year
    */
@@ -1265,12 +1388,18 @@ export type PublicReviewCard = {
   readonly path: string;
   /**
    * Published At
+   *
+   * Publication or historical archive date
    */
-  published_at: string;
+  published_at: string | null;
   /**
    * Slug
    */
   slug: string;
+  /**
+   * Status
+   */
+  status: 'published' | 'archive';
   /**
    * Tags
    *
@@ -1287,6 +1416,12 @@ export type PublicReviewCard = {
    * Title
    */
   title: string;
+  /**
+   * Vk Url
+   *
+   * Source VK post of an archive card
+   */
+  vk_url: string | null;
   /**
    * Year
    */
@@ -1650,6 +1785,10 @@ export type Review = {
    */
   album_query: string;
   /**
+   * Source posts and historical date of an archive card
+   */
+  archive?: AdminArchive | null;
+  /**
    * Artist Query
    */
   artist_query: string;
@@ -1721,7 +1860,7 @@ export type ReviewLink = {
   url: string;
 };
 
-export type ReviewStatus = 'draft' | 'scheduled' | 'published' | 'missed';
+export type ReviewStatus = 'draft' | 'scheduled' | 'published' | 'missed' | 'archive';
 
 /**
  * ReviewSummary
@@ -2368,7 +2507,7 @@ export type PublicRelatedWritable = {
 /**
  * PublicReview
  *
- * A published review with its text, links, and playable albums.
+ * A visible review with its text, links, and playable albums.
  */
 export type PublicReviewWritable = {
   /**
@@ -2402,13 +2541,25 @@ export type PublicReviewWritable = {
    */
   links: Array<PublicLink>;
   /**
-   * Published At
+   * Posts
+   *
+   * Every source post of an archive card, oldest first
    */
-  published_at: string;
+  posts?: Array<PublicPostText>;
+  /**
+   * Published At
+   *
+   * Publication or historical archive date
+   */
+  published_at: string | null;
   /**
    * Slug
    */
   slug: string;
+  /**
+   * Status
+   */
+  status: 'published' | 'archive';
   /**
    * Tags
    *
@@ -2425,6 +2576,12 @@ export type PublicReviewWritable = {
    * Title
    */
   title: string;
+  /**
+   * Vk Url
+   *
+   * Source VK post of an archive card
+   */
+  vk_url: string | null;
   /**
    * Year
    */
@@ -2458,12 +2615,18 @@ export type PublicReviewCardWritable = {
   label: string | null;
   /**
    * Published At
+   *
+   * Publication or historical archive date
    */
-  published_at: string;
+  published_at: string | null;
   /**
    * Slug
    */
   slug: string;
+  /**
+   * Status
+   */
+  status: 'published' | 'archive';
   /**
    * Tags
    *
@@ -2480,6 +2643,12 @@ export type PublicReviewCardWritable = {
    * Title
    */
   title: string;
+  /**
+   * Vk Url
+   *
+   * Source VK post of an archive card
+   */
+  vk_url: string | null;
   /**
    * Year
    */

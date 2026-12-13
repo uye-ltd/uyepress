@@ -144,3 +144,38 @@ def test_slug_revision_backfills_unique_slugs(create_database: DatabaseFactory) 
         ("r1", "gb-herzsprung-2"),
         ("r2", "gr-herzsprung"),
     ]
+
+
+def test_archive_revision_upgrades_from_0002_and_accepts_the_status(
+    create_database: DatabaseFactory,
+) -> None:
+    url = create_database()
+    config = alembic_config(url)
+    command.upgrade(config, "0002")
+    engine = create_engine(with_driver(url, MIGRATION_DRIVER))
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO reviews (id, slug, artist_query, album_query, status, post_mode,"
+                " tech, tech_auto, lookup_status, created_at, updated_at) VALUES"
+                " ('r1', 'artist-album', 'Artist', 'Album', 'draft', 'caption', '{}', '{}',"
+                " 'done', now(), now())"
+            )
+        )
+    engine.dispose()
+
+    command.upgrade(config, "head")
+
+    engine = create_engine(with_driver(url, MIGRATION_DRIVER))
+    with engine.begin() as connection:
+        connection.execute(text("UPDATE reviews SET status = 'archive' WHERE id = 'r1'"))
+        status = connection.execute(text("SELECT status FROM reviews WHERE id = 'r1'")).scalar()
+        constraints = {
+            row["name"]: row["sqltext"]
+            for row in inspect(connection).get_check_constraints("reviews")
+        }
+    engine.dispose()
+
+    assert status == "archive"
+    assert "archive" in constraints["ck_reviews_review_status"]
+    assert {"archive_cards", "vk_posts", "archive_card_posts"} <= table_names(url)

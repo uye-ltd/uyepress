@@ -169,3 +169,45 @@ describe('ReviewReader', () => {
     expect(screen.queryByRole('link', { name: /Telegram/ })).not.toBeInTheDocument();
   });
 });
+
+describe('ReviewReader archive', () => {
+  it('shows the archive status, source date, VK link, and every text', async () => {
+    const archived = makePublishedReview({
+      status: 'archive',
+      published_at: '2017-01-01T21:00:00Z',
+      channel_title: null,
+      telegram_url: null,
+      vk_url: 'https://vk.com/wall-109302706_1',
+      body: { text: 'First archive text', entities: [] },
+      posts: [
+        {
+          vk_id: '-109302706_1',
+          url: 'https://vk.com/wall-109302706_1',
+          published_at: '2016-11-25T21:00:00Z',
+          signature: 'Игорь',
+          body: { text: 'First archive text', entities: [] },
+        },
+        {
+          vk_id: '-109302706_2',
+          url: 'https://vk.com/wall-109302706_2',
+          published_at: '2017-01-01T21:00:00Z',
+          signature: null,
+          body: { text: 'Second archive text', entities: [] },
+        },
+      ],
+    });
+    renderReader({}, [archived]);
+
+    expect(await screen.findByText('Archive')).toBeVisible();
+    expect(screen.getAllByText('2 January 2017')).toHaveLength(2);
+    expect(screen.getAllByRole('link', { name: 'Open in VK ↗' })[0]).toHaveAttribute(
+      'href',
+      'https://vk.com/wall-109302706_1',
+    );
+    expect(screen.getByText('First archive text')).toBeVisible();
+    expect(screen.getByText('Second archive text')).toBeVisible();
+    expect(screen.getByText(/26 November 2016/)).toBeVisible();
+    expect(screen.getByText(/· Игорь/)).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Open in Telegram ↗' })).toBeNull();
+  });
+});

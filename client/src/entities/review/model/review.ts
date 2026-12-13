@@ -86,6 +86,7 @@ export const REVIEW_STATUSES: readonly ReviewStatus[] = [
   'scheduled',
   'published',
   'missed',
+  'archive',
 ];
 
 /** Whether a lookup is queued or running, so its result is still to come. */

@@ -487,3 +487,25 @@ async def test_lookup_renames_the_slug_of_a_draft(world: World) -> None:
     await world.service.run_lookup(review.id)
 
     assert world.stored(review.id).slug == "daniel-crommie-animosity-remaster"
+
+
+async def test_archive_slug_is_fixed_and_its_lookup_is_importer_only(world: World) -> None:
+    review = await world.service.create("Artist", "Album")
+    archived = replace(
+        review,
+        status="archive",
+        slug="archive-kept",
+        tech=replace(review.tech, title="Changed"),
+    )
+    world.database.tables.reviews[review.id] = archived
+
+    updated = await world.service.update(
+        review.id,
+        ReviewChanges(tech=replace(review.tech, title="Renamed")),
+    )
+
+    assert updated.slug == "archive-kept"
+    with pytest.raises(ConflictError, match="importer"):
+        await world.service.refresh_lookup(review.id)
+    await world.service.run_lookup(review.id)
+    assert world.lookup.hints == []
