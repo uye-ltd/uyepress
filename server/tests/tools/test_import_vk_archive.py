@@ -68,7 +68,9 @@ def ledger_files(tmp_path: Path) -> tuple[Paths, dict[str, object]]:
                 "post_url": "https://vk.com/wallp1",
                 "timestamp": 1577836800,
                 "text_raw": "Archive text",
-            }
+            },
+            {"id": "p2"},
+            {"id": "p3"},
         ]
     }
     playlists = {
@@ -77,7 +79,7 @@ def ledger_files(tmp_path: Path) -> tuple[Paths, dict[str, object]]:
                 "id": "pl1",
                 "url": "https://vk.com/music/playlist/pl1",
                 "title": "Artist - Album",
-                "updated_at": "2020-01-02T00:00:00Z",
+                "update_time": 1577923200,
             }
         ]
     }
@@ -97,16 +99,19 @@ def ledger_files(tmp_path: Path) -> tuple[Paths, dict[str, object]]:
                 "posted_at": "2020-01-01T00:00:00Z",
                 "signer": "Автор",
                 "outcome": "included",
+                "release_keys": ["k1"],
                 "text_ids": ["post:p1"],
             },
             "p2": {
                 "vk_id": "p2",
                 "post_url": None,
-                "posted_at": "2020-01-02T00:00:00Z",
+                "posted_at": None,
                 "signer": None,
                 "outcome": "included",
+                "release_keys": ["k2"],
                 "text_ids": [],
             },
+            "p3": {"outcome": "excluded", "reason_code": "empty", "release_keys": []},
         },
         "playlists": {
             "pl1": {
@@ -115,6 +120,7 @@ def ledger_files(tmp_path: Path) -> tuple[Paths, dict[str, object]]:
                 "title": "Artist - Album",
                 "updated_at": "2020-01-02T00:00:00Z",
                 "outcome": "included",
+                "release_keys": ["k1"],
             }
         },
         "texts": {
@@ -424,7 +430,9 @@ async def test_dry_run_does_not_write(
         ]
     )
     assert code == 0
-    assert "Selected releases: 2" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "Selected releases: 2" in output
+    assert "Missing cache entries: 2" in output
     session = open_session(database_url)
     try:
         assert session.scalar(select(func.count()).select_from(Review)) == 0
@@ -436,4 +444,13 @@ def test_ledger_hash_mismatch_is_refused(tmp_path: Path) -> None:
     paths, ledger = ledger_files(tmp_path)
     paths.posts.write_text("{}")
     with pytest.raises(ImportFailureError, match="sha256"):
+        validate_ledger(ledger, paths)
+
+
+def test_missing_source_decision_is_refused(tmp_path: Path) -> None:
+    paths, ledger = ledger_files(tmp_path)
+    posts = ledger["posts"]
+    assert isinstance(posts, dict)
+    del posts["p3"]
+    with pytest.raises(ImportFailureError, match="source IDs"):
         validate_ledger(ledger, paths)

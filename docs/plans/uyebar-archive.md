@@ -6,7 +6,7 @@ Turn the UYEBAR VK community into one Archive card per confirmed release, readab
 admin and in the public reader. Posts and playlists are merged; the author's post text wins
 where both exist. Every release gets a deadwax lookup, stored References, and the front
 cover with the largest real resolution. The card date comes from the latest linked post,
-else from the latest playlist `updated_at`; a card without either keeps `published_at`
+else from the latest VK playlist `update_time`; a card without either keeps `published_at`
 empty and sorts last under Newest.
 
 ## Inputs and local artifacts
@@ -66,8 +66,8 @@ Inputs verified: 1 074 unique posts (sha256 `f93c441b…f1d2`) and 2 022 unique 
   Alembic. Add archive card metadata with a unique `release_key`, the historical date, and
   playlist sources; add VK posts with a unique VK id, source date, signature, and TipTap
   text; link cards and posts many-to-many. Source text stays on the post.
-- Historical dates: latest linked post for post cards, latest valid playlist `updated_at`
-  for playlist-only cards. Accept ISO 8601 with a timezone and Unix seconds; store UTC and
+- Historical dates: latest linked post for post cards, latest valid VK playlist `update_time`
+  when no post has a usable date. Convert Unix seconds to UTC and
   show the Moscow calendar date. A missing date stays `NULL` and sorts last under Newest.
 - Public reads: include archive in lists, search, facets, slug/ID lookup, related releases,
   public covers, dossier, album player, and link previews. The shared visibility predicate
@@ -250,3 +250,21 @@ Inputs verified: 1 074 unique posts (sha256 `f93c441b…f1d2`) and 2 022 unique 
   returns both Mr. Mitch texts with dates, signatures, TipTap bodies, and the canonical VK
   URL.
 - The target `uyepress` database still has zero `archive_cards`. Stage 4 was not started.
+
+## Audit follow-up — Stage 1 verified (2026-12-14)
+
+- Rebuilt the local ledger and report from the two pinned source exports. VK playlist
+  `update_time` supplies 1,999 source dates. The latest valid post timestamp takes
+  precedence. Nineteen cards remain undated.
+- Restored the original listening URLs in all 66 flagged posts, including PC Music
+  Volume 2. Import tech mapping keeps supported listening services in their slots and
+  preserves other original URLs as extra links.
+- An in-memory rebuild reproduced all 2,070 release keys. Import validation reconciles
+  source IDs, decisions, release links, historical dates and source texts. The read-only
+  dry run found all 2,070 cards on the separate verification database and identified all
+  2,070 enrichment cache entries as stale against deadwax v0.8.0.
+- Full server `poe check` passed with four workers, 617 tests and 95.34% coverage.
+  FastAPI was restarted and both `:8010/live` and `:8011/` returned 200. Client code
+  did not change in this stage.
+- Next audit stage is the Archive source-link and shared-text fix. The importer
+  concurrency, matching and offline cover work follow in Stage 3.

@@ -35,9 +35,9 @@ comes from the UYEBAR VK community: the migration ledger and importer are descri
 ## Dates
 
 - A card with posts uses the latest linked post date.
-- A playlist-only card uses the latest valid linked playlist `updated_at`.
-- ISO 8601 with a timezone and Unix seconds are accepted; times are stored in UTC and
-  rendered as Moscow calendar dates.
+- When a card has no usable post timestamp, its date comes from the latest valid
+  linked VK playlist `update_time` in Unix seconds. The ledger records the date in
+  ISO 8601 UTC and the reader displays it as a Moscow calendar date.
 - A missing date is allowed, recorded in `date_reason`, and shown as `Undated`.
 
 ## Admin and public behavior
@@ -65,7 +65,8 @@ public reader are read-only for them.
 
 - `--dry-run` (the default) verifies both source hashes, every source decision, every
   TipTap text, the dates, the links, and the conflicts with the target database. It prints
-  the expected created and existing cards and never writes.
+  the expected created and existing cards, plus missing and stale lookup cache entries.
+  Original listening links outside the fixed service slots are kept as extra links.
 - `--enrich` runs one deadwax lookup per confirmed `release_key` with `artist`, `title`,
   `year`, and `label`, through the existing adapter with `artwork_min_size` unset. It caches
   the request, the full result, the deadwax version, the status (`matched`, `no_match`, or

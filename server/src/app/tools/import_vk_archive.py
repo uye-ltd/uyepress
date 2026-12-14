@@ -20,9 +20,11 @@ import re
 import shutil
 import sys
 import uuid
+from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from importlib.metadata import version
 from pathlib import Path
 from typing import Final, Literal, final
 from urllib.parse import urlsplit
@@ -42,14 +44,18 @@ from app.infra.models import ArchiveCard, ArchiveCardPost, Cover, Dossier, Revie
 from app.infra.repositories import suggestion_to_json, tech_to_json
 from app.services.body import parse_body
 from app.services.covers import CoverDownloader, CoverDownloadError, InvalidImageError
+from app.services.errors import InvalidInputError
 from app.services.lookup import CoverCandidate, LinkCandidate, LookupResult, TagCandidate
 from app.services.slugs import slug_base, unique_slug
 from app.services.techpart import (
+    MAX_URL,
+    ExtraLink,
     LinkSlot,
     TechPart,
     derive_tech,
     initial_tech,
     normalize_hashtag,
+    normalize_tech,
     rank_tags,
 )
 
@@ -157,6 +163,7 @@ class DryRunChecks:
     slug_suffixes: int
     post_conflicts: list[str]
     missing_cache: list[str]
+    stale_cache: list[str]
 
 
 @dataclass
@@ -246,8 +253,8 @@ def parse_moment(raw: object) -> datetime | None:
     return moment.astimezone(UTC)
 
 
-def validate_ledger(ledger: Mapping[str, object], paths: Paths) -> None:
-    """Check the ledger format and both source hashes."""
+def validate_ledger(ledger: Mapping[str, object], paths: Paths) -> list[PlannedCard]:
+    """Reconcile the ledger with both source files and validate every card."""
     if ledger.get("format_version") != FORMAT:
         raise ImportFailureError(
             f"Ledger format is {ledger.get('format_version')!r}, expected {FORMAT}"
@@ -255,11 +262,97 @@ def validate_ledger(ledger: Mapping[str, object], paths: Paths) -> None:
     inputs = ledger.get("inputs")
     if not isinstance(inputs, dict):
         raise ImportFailureError("Ledger has no inputs")
+    decisions = dict(zip(("posts", "playlists"), ledger_maps(ledger), strict=True))
+    sources: dict[str, list[dict[str, object]]] = {}
     for name, path in (("posts", paths.posts), ("playlists", paths.playlists)):
         expected = inputs.get(name, {}).get("sha256")
         actual = digest(path)
         if expected != actual:
             raise ImportFailureError(f"{path} has sha256 {actual}, ledger expects {expected}")
+        sources[name] = json.loads(path.read_bytes())[name]
+    cards = planned_cards(ledger)
+    if len({card.release_key for card in cards}) != len(cards):
+        raise ImportFailureError("Duplicate release keys")
+    for name, rows in sources.items():
+        validate_decisions(name, rows, decisions[name], cards)
+    validate_texts(ledger.get("texts"), decisions["posts"])
+    return cards
+
+
+def vk_moment(raw: object) -> datetime | None:
+    """Read VK Unix seconds, treating invalid values as undated."""
+    seconds = optional_int(raw)
+    if seconds is None or seconds <= 0:
+        return None
+    try:
+        return datetime.fromtimestamp(seconds, UTC)
+    except OverflowError, OSError, ValueError:
+        return None
+
+
+def validate_decisions(
+    name: str,
+    rows: Sequence[Mapping[str, object]],
+    decisions: Mapping[str, object],
+    cards: Sequence[PlannedCard],
+) -> None:
+    """Check source coverage, reverse links, and historical timestamps."""
+    ids = {str(row["id"]) for row in rows}
+    if len(ids) != len(rows) or ids != decisions.keys():
+        raise ImportFailureError(f"{name}: source IDs do not match ledger decisions")
+    links: dict[str, set[str]] = defaultdict(set)
+    is_post = name == "posts"
+    for card in cards:
+        source_ids = (
+            [post.vk_id for post in card.texts]
+            if is_post
+            else [str(playlist["id"]) for playlist in card.source_playlists]
+        )
+        for source_id in source_ids:
+            links[source_id].add(card.release_key)
+    for row in rows:
+        source_id = str(row["id"])
+        decision = decisions[source_id]
+        if not isinstance(decision, dict):
+            raise ImportFailureError(f"{name}: malformed decision for {source_id}")
+        validate_outcome(source_id, decision, links[source_id])
+        date = decision.get("posted_at" if is_post else "updated_at")
+        try:
+            parsed = parse_moment(date)
+        except ValueError as exc:
+            raise ImportFailureError(f"{name}: invalid date for {source_id}") from exc
+        if parsed != vk_moment(row.get("timestamp" if is_post else "update_time")):
+            raise ImportFailureError(f"{name}: date disagrees with VK export for {source_id}")
+
+
+def validate_outcome(source_id: str, decision: Mapping[str, object], linked: set[str]) -> None:
+    """Check that the decision agrees with the release links."""
+    if decision.get("release_keys") != sorted(linked):
+        raise ImportFailureError(f"Inconsistent release links for {source_id}")
+    if decision.get("outcome") != ("included" if linked else "excluded") or (
+        not linked and not decision.get("reason_code")
+    ):
+        raise ImportFailureError(f"Incomplete decision for {source_id}")
+
+
+def validate_texts(raw: object, posts: Mapping[str, object]) -> None:
+    """Require one valid text per referenced source post."""
+    if not isinstance(raw, dict):
+        raise ImportFailureError("Ledger has no text map")
+    expected: set[str] = set()
+    for post_id, post in posts.items():
+        ids = post.get("text_ids", []) if isinstance(post, dict) else []
+        if not ids:
+            continue
+        text_id = f"post:{post_id}"
+        entry = raw.get(text_id)
+        if ids != [text_id] or not isinstance(entry, dict) or entry.get("post_id") != post_id:
+            raise ImportFailureError(f"Inconsistent source text for {post_id}")
+        if not isinstance(entry.get("body"), dict):
+            raise ImportFailureError(f"Missing body for source text {text_id}")
+        expected.add(text_id)
+    if expected != raw.keys():
+        raise ImportFailureError("Ledger contains unlinked source texts")
 
 
 def ledger_maps(ledger: Mapping[str, object]) -> tuple[dict[str, object], dict[str, object]]:
@@ -292,7 +385,7 @@ def planned_cards(ledger: Mapping[str, object]) -> list[PlannedCard]:
     for key, release in releases.items():
         try:
             card = planned_card(key, release, posts, playlists, texts)
-        except (KeyError, TypeError, ValueError) as exc:
+        except (KeyError, TypeError, ValueError, InvalidInputError) as exc:
             raise ImportFailureError(f"Release {key} is malformed: {exc}") from exc
         cards.append(card)
     return sorted(cards, key=lambda card: card.release_key)
@@ -350,15 +443,16 @@ def source_playlists_for(
     result: list[dict[str, object]] = []
     for playlist_id in playlist_ids:
         row = playlists.get(playlist_id)
-        if isinstance(row, dict):
-            result.append(
-                {
-                    "id": playlist_id,
-                    "url": row.get("url"),
-                    "title": row.get("title"),
-                    "updated_at": row.get("updated_at"),
-                }
-            )
+        if not isinstance(row, dict) or row.get("outcome") != "included":
+            raise ImportFailureError(f"Playlist {playlist_id} has no included decision")
+        result.append(
+            {
+                "id": playlist_id,
+                "url": row.get("url"),
+                "title": row.get("title"),
+                "updated_at": row.get("updated_at"),
+            }
+        )
     return tuple(result)
 
 
@@ -406,7 +500,7 @@ def planned_card(
     tags = tuple(
         str(tag) for tag in (raw_tags if isinstance(raw_tags, list) else []) if str(tag).strip()
     )
-    return PlannedCard(
+    card = PlannedCard(
         release_key=str(release.get("release_key") or key),
         artist=artist,
         title=title,
@@ -421,6 +515,19 @@ def planned_card(
         source_playlists=source_playlists,
         primary_post_id=source_posts[0].vk_id if source_posts else None,
     )
+    post_date = max((post.published_at for post in source_posts if post.published_at), default=None)
+    dates = [parse_moment(playlist["updated_at"]) for playlist in source_playlists]
+    playlist_date = max((date for date in dates if date is not None), default=None)
+    date_source = "post" if post_date else "playlist" if playlist_date else "none"
+    if card.published_at != (post_date or playlist_date) or card.date_source != date_source:
+        raise ImportFailureError(f"Release {key} has an inconsistent historical date")
+    if not (card.artist.strip() and card.title.strip() and (source_posts or source_playlists)):
+        raise ImportFailureError(f"Release {key} is missing its identity or sources")
+    try:
+        build_tech(card, None)
+    except InvalidInputError as exc:
+        raise ImportFailureError(f"Release {key} has invalid tech metadata: {exc}") from exc
+    return card
 
 
 def select_cards(
@@ -614,20 +721,29 @@ def service_of(url: str) -> str | None:
     return None
 
 
-def author_links(card: PlannedCard, slots: Sequence[LinkSlot]) -> tuple[LinkSlot, ...]:
+def author_links(
+    card: PlannedCard, slots: Sequence[LinkSlot]
+) -> tuple[tuple[LinkSlot, ...], tuple[ExtraLink, ...]]:
     """Let verified author links override the deadwax slots."""
     updates: dict[str, str] = {}
+    extras: list[ExtraLink] = []
     for link in card.links:
         if link.get("type") not in {"listen", "external"}:
             continue
         url = str(link.get("url", ""))
+        parts = urlsplit(url)
+        if parts.scheme not in {"https", "http"} or not parts.hostname or len(url) > MAX_URL:
+            raise InvalidInputError(f"Invalid source URL: {url}")
         service = service_of(url)
         if service is not None and service not in updates:
             updates[service] = url
-    return tuple(
+        elif url not in updates.values() and all(item.url != url for item in extras):
+            extras.append(ExtraLink(f"Original link {len(extras) + 1}", url))
+    ordered = tuple(
         replace(slot, url=updates[slot.service]) if slot.service in updates else slot
         for slot in slots
     )
+    return ordered, tuple(extras)
 
 
 def build_tech(card: PlannedCard, result: LookupResult | None) -> tuple[TechPart, TechPart]:
@@ -639,8 +755,8 @@ def build_tech(card: PlannedCard, result: LookupResult | None) -> tuple[TechPart
     )
     tags = author_tags(card)
     tech = replace(auto, tags=tags) if tags else auto
-    tech = replace(tech, links=author_links(card, tech.links))
-    return tech, auto
+    links, extras = author_links(card, tech.links)
+    return normalize_tech(replace(tech, links=links, extra_links=extras)), auto
 
 
 async def measure(
@@ -812,7 +928,7 @@ def cache_ready(cards: Sequence[PlannedCard], cache: LookupCache) -> None:
 
 
 def check_database(
-    session: Session, cards: Sequence[PlannedCard], cache: LookupCache | None
+    session: Session, cards: Sequence[PlannedCard], cache: LookupCache
 ) -> DryRunChecks:
     """Read the target database and report planned conflicts."""
     existing = set(session.scalars(select(ArchiveCard.release_key)))
@@ -824,14 +940,28 @@ def check_database(
             if row is not None and row.body != (post.body or EMPTY_DOC):
                 conflicts.append(post.vk_id)
     new = [card for card in cards if card.release_key not in existing]
+    installed = version("deadwax")
     return DryRunChecks(
         existing=sorted(existing),
         new=new,
         slug_suffixes=sum(1 for card in new if slug_base(card.artist, card.title) in slugs),
         post_conflicts=conflicts,
-        missing_cache=[]
-        if cache is None
-        else [card.release_key for card in cards if card.release_key not in cache.entries],
+        missing_cache=[card.release_key for card in cards if card.release_key not in cache.entries],
+        stale_cache=[
+            card.release_key
+            for card in cards
+            if (entry := cache.entries.get(card.release_key)) is not None
+            and (
+                (entry.result or {}).get("deadwax_version") != installed
+                or entry.request
+                != {
+                    "artist": card.artist,
+                    "album": card.title,
+                    "year": card.year,
+                    "label": card.label,
+                }
+            )
+        ],
     )
 
 
@@ -844,6 +974,7 @@ def print_dry_run(cards: Sequence[PlannedCard], checks: DryRunChecks) -> None:
         f"Slug suffixes needed: {checks.slug_suffixes}",
         f"VK post conflicts: {len(checks.post_conflicts)}",
         f"Missing cache entries: {len(checks.missing_cache)}",
+        f"Stale cache entries: {len(checks.stale_cache)}",
         f"Without text: {sum(1 for card in cards if card.body is None)}",
         f"Without date: {sum(1 for card in cards if card.published_at is None)}",
     ]
@@ -1232,8 +1363,7 @@ async def main_async(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     paths = paths_from(args)
     ledger = json.loads(paths.ledger.read_text())
-    validate_ledger(ledger, paths)
-    cards = select_cards(planned_cards(ledger), args.release_key, args.limit)
+    cards = select_cards(validate_ledger(ledger, paths), args.release_key, args.limit)
     cache = LookupCache(paths.cache)
     if args.enrich:
         await enrich(
@@ -1252,7 +1382,7 @@ async def main_async(argv: Sequence[str] | None = None) -> int:
             report(paths, cache, cards, created)
             sys.stdout.write(f"Created {len(created)} archive cards\n")
             return 0
-        checks = check_database(session, cards, cache if args.apply else None)
+        checks = check_database(session, cards, cache)
         print_dry_run(cards, checks)
         return 0
     finally:
