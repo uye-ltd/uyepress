@@ -65,12 +65,12 @@ def source_count(sources: Iterable[Provenance]) -> int:
     return len({provenance.source for provenance in sources})
 
 
-def unready_album_sources(settings: Settings) -> dict[str, str]:
-    """List album adapters that need attention before a complete lookup."""
+def album_source_states(settings: Settings) -> dict[str, str]:
+    """List the current state of every adapter that supports albums."""
     return {
         source.source: source.status.state.value
         for source in describe_sources(lookup_config(settings))
-        if EntityKind.ALBUM in source.kinds and not source.status.ready
+        if EntityKind.ALBUM in source.kinds
     }
 
 

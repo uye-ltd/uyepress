@@ -37,7 +37,7 @@ from app.config import Settings, load_settings
 from app.infra.cover_downloader import HttpCoverDownloader
 from app.infra.covers import FileCoverStore, normalize, open_image
 from app.infra.db import MIGRATION_DRIVER, with_driver
-from app.infra.deadwax import open_deadwax_lookup, unready_album_sources
+from app.infra.deadwax import album_source_states, open_deadwax_lookup
 from app.infra.models import ArchiveCard, ArchiveCardPost, Cover, Dossier, Review, VkPost
 from app.infra.repositories import suggestion_to_json, tech_to_json
 from app.services.body import parse_body
@@ -58,7 +58,8 @@ from app.services.techpart import (
 )
 
 FORMAT: Final[str] = "uyebar-archive-ledger/1"
-CACHE_VERSION: Final[int] = 3
+CACHE_VERSION: Final[int] = 4
+ARCHIVE_EXCLUDED_SOURCES: Final[frozenset[str]] = frozenset({"lastfm"})
 IMPORT_LOCK: Final[int] = 728_913_461
 MAX_ATTEMPTS: Final[int] = 3
 LOOKUP_CONCURRENCY: Final[int] = 2
@@ -909,12 +910,17 @@ async def enrich(
     if not pending:
         sys.stdout.write("Nothing to enrich\n")
         return []
-    unready = unready_album_sources(settings)
+    sources = {
+        name: status
+        for name, status in album_source_states(settings).items()
+        if name not in ARCHIVE_EXCLUDED_SOURCES
+    }
+    unready = {name: status for name, status in sources.items() if status != "ready"}
     if unready:
         details = ", ".join(f"{name} ({status})" for name, status in sorted(unready.items()))
         raise ImportFailureError(f"Album sources are not ready: {details}")
     async with (
-        open_deadwax_lookup(settings, include=("all",)) as lookup,
+        open_deadwax_lookup(settings, include=tuple(sources)) as lookup,
         httpx.AsyncClient(follow_redirects=True, timeout=30.0) as client,
     ):
         downloader = _downloader(client)

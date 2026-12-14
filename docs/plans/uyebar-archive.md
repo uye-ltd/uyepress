@@ -293,3 +293,8 @@ Inputs verified: 1 074 unique posts (sha256 `f93c441b…f1d2`) and 2 022 unique 
 - The strict preflight identified missing Last.fm and SoundCloud credentials. Configure
   them in the server environment and use a new cache path for the full rerun. The earlier
   background trial was stopped. Stage 4 is pending.
+
+- Last.fm is excluded from archive enrichment and SoundCloud is configured. Preflight
+  verified all 27 selected album adapters are ready. The one-shot rerun uses the
+  configured-sources cache and applies only to the separate
+  `uyepress_archive_sources_20261214` database after successful enrichment.

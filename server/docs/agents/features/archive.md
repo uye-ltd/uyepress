@@ -74,8 +74,8 @@ public reader are read-only for them.
   the request, the full result, the deadwax version, the status (`matched`, `no_match`, or
   `failed`), and the winning cover with its SHA-256. Two lookups run at a time; temporary errors are retried
   with exponential backoff, or with a `Retry-After` found in the error message. The
-  importer selects all deadwax adapters applicable to albums and verifies their
-  configuration before lookup. Start [TRAWL](../../../../docs/agents/local-dev.md#trawl)
+  importer selects all deadwax adapters applicable to albums except Last.fm and verifies
+  their configuration before lookup. Start [TRAWL](../../../../docs/agents/local-dev.md#trawl)
   before enrichment. Deadwax uses it when an adapter needs browser-backed access.
   An adapter reporting an absent record is a completed search. Failed, blocked,
   rate-limited, timed-out, or skipped adapters leave their release incomplete even when

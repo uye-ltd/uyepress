@@ -1,6 +1,8 @@
 import hashlib
 import io
 import json
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -9,10 +11,12 @@ import pytest
 from PIL import Image
 from sqlalchemy import func, select, text
 
+from app.config import Settings
 from app.infra.covers import FileCoverStore
 from app.infra.models import ArchiveCard, ArchiveCardPost, Cover, Dossier, Review, VkPost
 from app.services.covers import InvalidImageError, StoredImage
 from app.services.lookup import CoverCandidate, LinkCandidate, LookupResult, TagCandidate
+from app.tools import import_vk_archive
 from app.tools.import_vk_archive import (
     IMPORT_LOCK,
     CacheEntry,
@@ -427,6 +431,26 @@ async def test_apply_refuses_incomplete_sources(
         with pytest.raises(ImportFailureError, match="Incomplete deadwax source coverage"):
             await apply(session, cards, cache, paths)
         assert session.scalar(select(func.count()).select_from(Review)) == 0
+
+
+async def test_archive_omits_lastfm_from_preflight_and_lookup(
+    planned: tuple[Paths, list[PlannedCard]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths, cards = planned
+    states = {"lastfm": "missing_credential", "soundcloud": "ready", "discogs": "ready"}
+    monkeypatch.setattr(import_vk_archive, "album_source_states", lambda _settings: states)
+
+    @asynccontextmanager
+    async def open_lookup(
+        _settings: Settings, *, include: tuple[str, ...]
+    ) -> AsyncIterator[FakeLookup]:
+        assert include == ("soundcloud", "discogs")
+        yield FakeLookup(replace(result(), cover_candidates=()))
+
+    monkeypatch.setattr(import_vk_archive, "open_deadwax_lookup", open_lookup)
+    cache = LookupCache(paths.cache)
+    assert await import_vk_archive.enrich(cards[:1], cache, Settings(), retry_no_match=False) == []
+    assert cache.entries["k1"].status == "matched"
 
 
 def test_match_result_rejects_another_record(
