@@ -15,6 +15,7 @@ from sqlalchemy import func, select, text
 
 from app.config import Settings
 from app.infra.covers import FileCoverStore
+from app.infra.deadwax import ALBUM_LOOKUP_SOURCES
 from app.infra.models import ArchiveCard, ArchiveCardPost, Cover, Dossier, Review, VkPost
 from app.services.covers import StoredImage
 from app.services.lookup import CoverCandidate, LinkCandidate, LookupResult, TagCandidate
@@ -181,7 +182,7 @@ def ledger_files(tmp_path: Path) -> tuple[Paths, dict[str, object]]:
     return paths, ledger
 
 
-SOURCES = ("soundcloud", "discogs")
+SOURCES = ALBUM_LOOKUP_SOURCES
 
 
 class FakeLookup:
@@ -426,7 +427,10 @@ def test_missing_record_is_a_normal_source_response() -> None:
         result(),
         dossier_json={"errors": [{"source": "discogs", "kind": "not_found"}]},
     )
-    assert source_outcomes(SOURCES, found, frozenset({"discogs"})) == {
+
+    outcomes = source_outcomes(("discogs", "soundcloud"), found, frozenset({"discogs"}))
+
+    assert outcomes == {
         "discogs": {"status": "absent", "reason": "not_found"},
         "soundcloud": {"status": "failed", "reason": "no adapter completion event"},
     }
@@ -471,7 +475,7 @@ def install_lookup(monkeypatch: pytest.MonkeyPatch, lookup: RoutingLookup) -> No
         yield lookup
 
     states = dict.fromkeys(SOURCES, "ready")
-    monkeypatch.setattr(import_vk_archive, "album_source_states", lambda _settings=None: states)
+    monkeypatch.setattr(import_vk_archive, "album_source_states", lambda _settings: states)
     monkeypatch.setattr(import_vk_archive, "open_archive_lookup", open_lookup)
 
 
@@ -559,6 +563,7 @@ def test_cache_pins_query_version_and_source_set(planned: tuple[Paths, list[Plan
     cache_with(paths, cards)
     cache = LookupCache(paths.cache)
     card = cards[0]
+    assert cache.sources == SOURCES
     assert import_vk_archive.current_entry(card, cache)
     assert not import_vk_archive.current_entry(replace(card, label="Other"), cache)
     entry = cache.entries[card.release_key]
@@ -568,32 +573,64 @@ def test_cache_pins_query_version_and_source_set(planned: tuple[Paths, list[Plan
     entry.lookup_version = saved_version
     del entry.source_outcomes["soundcloud"]
     assert not import_vk_archive.current_entry(card, cache)
+    entry.source_outcomes["soundcloud"] = {"status": "ok", "reason": None}
+    assert import_vk_archive.current_entry(card, cache)
+    for name in ("musicbrainz", "youtube", "listenbrainz"):
+        entry.source_outcomes[name] = {"status": "ok", "reason": None}
+    assert not import_vk_archive.current_entry(card, cache)
 
 
-async def test_archive_omits_excluded_sources_from_preflight_and_lookup(
+async def test_archive_preflight_ignores_adapters_outside_the_shared_set(
     planned: tuple[Paths, list[PlannedCard]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     paths, cards = planned
     states = {
+        **dict.fromkeys(SOURCES, "ready"),
+        "musicbrainz": "disabled",
+        "youtube": "missing_credential",
+        "listenbrainz": "disabled",
         "lastfm": "missing_credential",
-        "phonica": "ready",
-        "rateyourmusic": "ready",
-        "soundcloud": "ready",
-        "discogs": "ready",
+        "phonica": "disabled",
+        "rateyourmusic": "disabled",
     }
-    monkeypatch.setattr(import_vk_archive, "album_source_states", lambda _settings=None: states)
+    monkeypatch.setattr(import_vk_archive, "album_source_states", lambda _settings: states)
 
     @asynccontextmanager
     async def open_lookup(
         _settings: Settings, *, include: tuple[str, ...]
     ) -> AsyncIterator[FakeLookup]:
-        assert include == ("soundcloud", "discogs")
+        assert include == SOURCES
         yield FakeLookup(replace(result(), cover_candidates=()))
 
     monkeypatch.setattr(import_vk_archive, "open_archive_lookup", open_lookup)
     cache = LookupCache(paths.cache)
     assert await import_vk_archive.enrich(cards[:1], cache, Settings(), retry_no_match=False) == []
     assert cache.entries["k1"].status == "matched"
+    assert set(cache.entries["k1"].source_outcomes) == set(SOURCES)
+
+
+async def test_enrichment_preflight_requires_every_shared_source(
+    planned: tuple[Paths, list[PlannedCard]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths, cards = planned
+    states = {**dict.fromkeys(SOURCES, "ready"), "discogs": "missing_credential"}
+    opened = False
+
+    @asynccontextmanager
+    async def open_lookup(
+        _settings: Settings, *, include: tuple[str, ...]
+    ) -> AsyncIterator[FakeLookup]:
+        nonlocal opened
+        opened = True
+        yield FakeLookup(replace(result(), cover_candidates=()))
+
+    monkeypatch.setattr(import_vk_archive, "album_source_states", lambda _settings: states)
+    monkeypatch.setattr(import_vk_archive, "open_archive_lookup", open_lookup)
+    cache = LookupCache(paths.cache)
+    queue = await import_vk_archive.enrich(cards[:1], cache, Settings(), retry_no_match=False)
+    assert ("k1", "discogs", "missing_credential") in queue
+    assert not opened
+    assert not cache.entries
 
 
 def test_match_result_rejects_another_record(

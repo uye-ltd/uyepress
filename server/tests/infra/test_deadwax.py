@@ -12,6 +12,7 @@ from deadwax import (
     Artwork,
     ArtworkKind,
     Dossier,
+    EntityKind,
     LabelRef,
     Link,
     LinkTarget,
@@ -21,12 +22,14 @@ from deadwax import (
     Sourced,
     Tag,
     TagKind,
+    describe_sources,
 )
 from pydantic import SecretStr
 
 from app.config import Settings
 from app.config.settings import DeadwaxSettings, SpotifySettings
 from app.infra.deadwax import (
+    ALBUM_LOOKUP_SOURCES,
     DeadwaxLookup,
     lookup_config,
     open_archive_lookup,
@@ -78,6 +81,40 @@ def test_lookup_config_uses_settings(tmp_path: Path) -> None:
     assert config.sources.lastfm.api_key == SecretStr("lastfm")
     assert config.sources.spotify.client_id == SecretStr("id")
     assert config.sources.discogs.token is None
+
+
+def test_lookup_config_pins_the_shared_album_sources(tmp_path: Path) -> None:
+    expected = (
+        "spotify",
+        "odesli",
+        "itunes",
+        "deezer",
+        "discogs",
+        "bandcamp",
+        "wikipedia",
+        "kexp",
+        "soundcloud",
+        "beatport",
+        "hardwax",
+        "soundohm",
+        "juno",
+        "forcedexposure",
+        "bleep",
+        "boomkat",
+        "norman",
+        "allmusic",
+        "albumoftheyear",
+        "pitchfork",
+        "quietus",
+        "ra",
+    )
+
+    config = lookup_config(Settings(data_dir=tmp_path))
+
+    assert config.default_sources == ALBUM_LOOKUP_SOURCES == expected
+    adapters = {source.source: source for source in describe_sources(config)}
+    for name in ALBUM_LOOKUP_SOURCES:
+        assert EntityKind.ALBUM in adapters[name].kinds
 
 
 def test_dossier_maps_to_lookup_result() -> None:

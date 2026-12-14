@@ -39,7 +39,7 @@ from app.config import Settings, load_settings
 from app.infra.cover_downloader import HttpCoverDownloader
 from app.infra.covers import FileCoverStore, normalize, open_image
 from app.infra.db import MIGRATION_DRIVER, with_driver
-from app.infra.deadwax import album_source_states, open_archive_lookup
+from app.infra.deadwax import ALBUM_LOOKUP_SOURCES, album_source_states, open_archive_lookup
 from app.infra.models import ArchiveCard, ArchiveCardPost, Cover, Dossier, Review, VkPost
 from app.infra.repositories import suggestion_to_json, tech_to_json
 from app.services.body import parse_body
@@ -61,7 +61,6 @@ from app.services.techpart import (
 
 FORMAT: Final[str] = "uyebar-archive-ledger/1"
 CACHE_VERSION: Final[int] = 5
-ARCHIVE_EXCLUDED_SOURCES: Final[frozenset[str]] = frozenset({"lastfm", "phonica", "rateyourmusic"})
 IMPORT_LOCK: Final[int] = 728_913_461
 MAX_ATTEMPTS: Final[int] = 3
 LOOKUP_CONCURRENCY: Final[int] = 2
@@ -189,9 +188,7 @@ class LookupCache:
 
     def __init__(self, path: Path) -> None:
         self.path = path
-        self.sources = tuple(
-            name for name in album_source_states() if name not in ARCHIVE_EXCLUDED_SOURCES
-        )
+        self.sources = ALBUM_LOOKUP_SOURCES
         self.entries: dict[str, CacheEntry] = {}
         self.prepared: dict[str, dict[str, object]] = {}
         self.committed: set[str] = set()

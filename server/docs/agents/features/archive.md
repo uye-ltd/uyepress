@@ -70,8 +70,11 @@ public reader are read-only for them.
   the expected created and existing cards, plus missing and stale lookup cache entries.
   Original listening links outside the fixed service slots are kept as extra links.
 - `--enrich` looks up each release with `artist`, `title`, `year`, and `label`, with
-  `artwork_min_size` unset. It checks the configuration of all album adapters, including
-  SoundCloud and excluding Last.fm, Phonica, and Rate Your Music. Start [TRAWL](../../../../docs/agents/local-dev.md#trawl)
+  `artwork_min_size` unset. It runs exactly the shared `ALBUM_LOOKUP_SOURCES` set from
+  `app.infra.deadwax` (see [deadwax](../../../../docs/agents/deadwax.md)) and requires
+  every one of its 22 adapters to be ready before the first lookup. Adapters outside the
+  set — MusicBrainz, YouTube, ListenBrainz, Last.fm, Phonica, Rate Your Music — never run,
+  and their configuration does not block the preflight. Start [TRAWL](../../../../docs/agents/local-dev.md#trawl)
   before enrichment for browser-backed requests.
 - Two releases run concurrently with up to three lookup attempts per release per run.
   Retries use exponential backoff or a `Retry-After` from the error message, capped at
@@ -82,8 +85,11 @@ public reader are read-only for them.
   the outcome of every selected source. A source must emit a completion event to count
   as successful or absent. Failed, blocked, rate-limited, timed-out, skipped, and
   unconfirmed adapters keep the release queued. Cache v4 entries lack this evidence and
-  require a fresh lookup. The full dossier is saved once coverage is complete, before
-  downloading the cover. The cover winner is recorded with its SHA-256.
+  require a fresh lookup, and so do entries recorded with the former 25-adapter archive
+  set: the exact source-set check marks them stale, and the affected releases must
+  complete `--enrich` with the shared set before the next `--apply`. The full dossier is
+  saved once coverage is complete, before downloading the cover. The cover winner is
+  recorded with its SHA-256.
 - Restart with the same cache path to reuse completed releases and finished lookups
   awaiting cover selection. For a release with unfinished sources, deadwax v0.8.0
   reruns the full pipeline. See [deadwax](../../../../docs/agents/deadwax.md#archive-resume)

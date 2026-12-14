@@ -33,6 +33,33 @@ from app.services.lookup import CoverCandidate, LinkCandidate, LookupResult, Tag
 
 DISTRIBUTION: Final[str] = "deadwax"
 
+# Album adapters shared by review lookups and the archive importer, in the deadwax
+# registry order. Pinned explicitly so a deadwax upgrade never adds adapters on its own.
+ALBUM_LOOKUP_SOURCES: Final[tuple[str, ...]] = (
+    "spotify",
+    "odesli",
+    "itunes",
+    "deezer",
+    "discogs",
+    "bandcamp",
+    "wikipedia",
+    "kexp",
+    "soundcloud",
+    "beatport",
+    "hardwax",
+    "soundohm",
+    "juno",
+    "forcedexposure",
+    "bleep",
+    "boomkat",
+    "norman",
+    "allmusic",
+    "albumoftheyear",
+    "pitchfork",
+    "quietus",
+    "ra",
+)
+
 # Artwork scopes that depict the album itself, not its artist or label.
 ALBUM_SCOPES: Final[frozenset[Scope]] = frozenset({Scope.RELEASE, Scope.RELEASE_GROUP})
 
@@ -81,6 +108,7 @@ def lookup_config(settings: Settings) -> LookupConfig:
         cache=CacheSettings(path=settings.deadwax_cache_path),
         adapter_timeout=credentials.adapter_timeout,
         concurrency=credentials.concurrency,
+        default_sources=ALBUM_LOOKUP_SOURCES,
         sources=sources,
     )
 
@@ -90,11 +118,11 @@ def source_count(sources: Iterable[Provenance]) -> int:
     return len({provenance.source for provenance in sources})
 
 
-def album_source_states(settings: Settings | None = None) -> dict[str, str]:
+def album_source_states(settings: Settings) -> dict[str, str]:
     """List the current state of every adapter that supports albums."""
     return {
         source.source: source.status.state.value
-        for source in describe_sources(lookup_config(settings) if settings is not None else None)
+        for source in describe_sources(lookup_config(settings))
         if EntityKind.ALBUM in source.kinds
     }
 
