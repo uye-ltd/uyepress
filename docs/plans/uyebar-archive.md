@@ -200,3 +200,49 @@ Inputs verified: 1 074 unique posts (sha256 `f93c441b…f1d2`) and 2 022 unique 
   loaded machine (Postgres teardown and a cover-selection race); focused reruns pass.
 - The full-ledger enrich is still running against the resumable cache; the full-ledger apply
   and target database work remain for Stage 4. No target database was changed.
+
+### Source expansion and no-match retry (2026-12-14)
+
+- The archive lookup set is now the credential-free core plus Wikipedia, ListenBrainz,
+  SecondHandSongs, KEXP, NTS, Hardwax, Soundohm, WFMU, PressReviews, RA, and YouTube (18
+  sources). Sources that need extra credentials (`genius`, `soundcloud`, `lastfm`) and the
+  browser-only shops/catalogues are deliberately left out of the bulk pass.
+- Matching now accepts edition subtitles, features, and prefix/suffix variants of the artist
+  and title; a year difference alone is recorded as a date note, not a no-match. The first
+  full pass had 301 no-match entries, 34 of them only because of a reissue/compilation year
+  and 16 because the source added a subtitle or feature credit. Those 301 are being
+  re-evaluated with the expanded source set before the final apply.
+
+### Full enrich result (2026-12-14)
+
+- All 2 070 releases have a cached lookup: 1 862 matched, 208 no_match, 0 failed.
+- The no-match retry converted 93 entries, including the reissue/compilation year cases and
+  the edition/feature-title cases; 28 matched cards keep a date note in the report.
+- 99 matched cards have no downloadable front cover; 208 no-match cards have no dossier or
+  cover and will import with the ledger tech part.
+- The full apply on the separate `uyepar_archive_stage3` database completed from this
+  cache; the target database is still untouched.
+
+
+### Full apply result (2026-12-14)
+
+- Database `uyepar_archive_stage3` (recreated from `0001` to `0003`, no target data):
+  2 070 reviews and 2 070 archive cards, 1 862 dossiers, 1 763 covers, 957 source VK
+  posts, and 983 card-post links.
+- Without a cover: 307 cards (208 no-match and 99 matched releases with no downloadable
+  front cover). Without a valid date: 19. Without text: 1 104. Shared source texts: 22
+  posts on more than one card; 2 cards have two independent texts.
+- Cover winners by source: iTunes 708, Bandcamp 567, Deezer 200, MusicBrainz 140, Discogs
+  137, Spotify 11. Original winning sizes run from 240 px to 7 270 px; stored files are
+  capped at 2 560 px. Every stored cover file exists.
+- A second `--apply` created zero cards; a full `--dry-run` reported 2 070 already present,
+  zero to create, zero slug suffixes, and zero VK post conflicts. Duplicate slugs: zero.
+- Public checks on the separate database: 2 070 cards across 21 cursor pages with no
+  duplicate; undated cards sort last; detail, posts with dates/signatures, dossier, cover
+  image and thumbnail, meta tags, filters, and related all answer 200. The no-text
+  playlist-only card serves its tech part, dossier, and cover; the no-match Waffles card
+  serves its text but answers 404 for the dossier and has no cover.
+- Admin checks on the same database: the archive status filter finds the card; detail
+  returns both Mr. Mitch texts with dates, signatures, TipTap bodies, and the canonical VK
+  URL.
+- The target `uyepress` database still has zero `archive_cards`. Stage 4 was not started.

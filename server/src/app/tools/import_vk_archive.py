@@ -12,6 +12,7 @@ lookup per confirmed release and caches the request, result, version, and cover 
 
 import argparse
 import asyncio
+import csv
 import difflib
 import hashlib
 import json
@@ -66,14 +67,25 @@ ARCHIVE_LOOKUP_SOURCES: Final[tuple[str, ...]] = (
     "bandcamp",
     "discogs",
     "spotify",
-    "youtube",
     "deezer",
+    "wikipedia",
+    "listenbrainz",
+    "secondhandsongs",
+    "kexp",
+    "nts",
+    "hardwax",
+    "soundohm",
+    "wfmu",
+    "pressreviews",
+    "ra",
+    "youtube",
 )
 RETRY_BASE: Final[float] = 2.0
 RETRY_MAX: Final[float] = 60.0
 RETRY_AFTER: Final[re.Pattern[str]] = re.compile(r"retry[- ]after[:\s]+(\d+)", re.IGNORECASE)
 MATCH_TITLE: Final[float] = 0.55
 MATCH_ARTIST: Final[float] = 0.5
+MIN_CONTAINED_TITLE: Final[int] = 4
 EMPTY_DOC: Final[dict[str, object]] = {"type": "doc", "content": []}
 
 
@@ -544,26 +556,43 @@ def normalized(value: str) -> str:
     return " ".join(re.sub(r"[^\w\s]", " ", value.casefold()).split())
 
 
+def title_matches(left: str, right: str) -> bool:
+    """Whether two titles name the same release, allowing edition subtitles."""
+    left, right = normalized(left), normalized(right)
+    if left == right or set(left.split()) == set(right.split()):
+        return True
+    if (left in right or right in left) and min(len(left), len(right)) >= MIN_CONTAINED_TITLE:
+        return True
+    return difflib.SequenceMatcher(None, left, right).ratio() >= MATCH_TITLE
+
+
+def artist_matches(left: str, right: str) -> bool:
+    """Whether two artist credits name the same act, allowing features and aliases."""
+    left, right = normalized(left), normalized(right)
+    if left in {"va", "various artists"} or right in {"va", "various artists"}:
+        return True
+    if left in right or right in left:
+        return True
+    return difflib.SequenceMatcher(None, left, right).ratio() >= MATCH_ARTIST
+
+
 def match_result(card: PlannedCard, result: LookupResult) -> tuple[str, str | None]:
     """Decide whether a deadwax result is the same release."""
     if not result.artist or not result.title:
         return "no_match", "deadwax found no record identity"
-    title = difflib.SequenceMatcher(None, normalized(card.title), normalized(result.title)).ratio()
-    artist = difflib.SequenceMatcher(
-        None, normalized(card.artist), normalized(result.artist)
-    ).ratio()
-    if normalized(card.artist) in {"va", "various artists"}:
-        artist = 1.0
-    if title < MATCH_TITLE or artist < MATCH_ARTIST:
+    if not title_matches(card.title, result.title) or not artist_matches(
+        card.artist, result.artist
+    ):
         return "no_match", f"deadwax returned {result.artist} — {result.title}"
+    note = None
     if card.year is not None and result.date is not None:
         found = re.match(r"^(\d{4})", result.date)
         if found and abs(card.year - int(found.group(1))) > 1:
-            return "no_match", f"deadwax date {result.date} contradicts {card.year}"
+            note = f"deadwax date {result.date} differs from ledger year {card.year}"
     identity = result.dossier_json.get("identity", {})
     if isinstance(identity, dict) and identity.get("kind") not in {"record", "album"}:
         return "no_match", "deadwax identity is not an album"
-    return "matched", None
+    return "matched", note
 
 
 def author_tags(card: PlannedCard) -> tuple[str, ...]:
@@ -722,21 +751,30 @@ async def enrich_card(
     )
 
 
-def terminal(entry: CacheEntry | None, retry_failed: bool) -> bool:
+def terminal(entry: CacheEntry | None, retry_failed: bool, retry_no_match: bool) -> bool:
     """Whether a cache entry needs no further enrichment."""
     if entry is None:
         return False
-    if entry.status in {"matched", "no_match"}:
+    if entry.status == "matched":
         return True
+    if entry.status == "no_match":
+        return not retry_no_match
     return not retry_failed and entry.attempts >= MAX_ATTEMPTS
 
 
 async def enrich(
-    cards: Sequence[PlannedCard], cache: LookupCache, settings: Settings, *, retry_failed: bool
+    cards: Sequence[PlannedCard],
+    cache: LookupCache,
+    settings: Settings,
+    *,
+    retry_failed: bool,
+    retry_no_match: bool,
 ) -> None:
     """Fill the cache for the selected releases, at most two at a time."""
     pending = [
-        card for card in cards if not terminal(cache.entries.get(card.release_key), retry_failed)
+        card
+        for card in cards
+        if not terminal(cache.entries.get(card.release_key), retry_failed, retry_no_match)
     ]
     if not pending:
         sys.stdout.write("Nothing to enrich\n")
@@ -785,7 +823,7 @@ def check_database(
     for card in cards:
         for post in card.texts:
             row = session.get(VkPost, post.vk_id)
-            if row is not None and row.body != post.body:
+            if row is not None and row.body != (post.body or EMPTY_DOC):
                 conflicts.append(post.vk_id)
     new = [card for card in cards if card.release_key not in existing]
     return DryRunChecks(
@@ -1053,14 +1091,72 @@ async def _cover_bytes(client: httpx.AsyncClient, entry: CacheEntry) -> bytes | 
     return None
 
 
+def write_covers_csv(paths: Paths, cards: Sequence[PlannedCard], cache: LookupCache) -> Path:
+    """Write one row per selected release with its cover URL, size, or absence reason."""
+    target = paths.report.with_suffix(".covers.csv")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("w", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(
+            [
+                "release_key",
+                "lookup_status",
+                "cover_status",
+                "url",
+                "source",
+                "width",
+                "height",
+                "reason",
+            ]
+        )
+        for card in cards:
+            entry = cache.entries.get(card.release_key)
+            if entry is None:
+                writer.writerow(
+                    [card.release_key, "missing", "missing", "", "", "", "", "no lookup"]
+                )
+                continue
+            if entry.cover is not None:
+                writer.writerow(
+                    [
+                        card.release_key,
+                        entry.status,
+                        "stored",
+                        entry.cover.get("url", ""),
+                        entry.cover.get("source", ""),
+                        entry.cover.get("width", ""),
+                        entry.cover.get("height", ""),
+                        "",
+                    ]
+                )
+                continue
+            reason = entry.reason or (
+                "no downloadable front cover"
+                if entry.status == "matched"
+                else "no confirmed deadwax match"
+            )
+            writer.writerow([card.release_key, entry.status, "missing", "", "", "", "", reason])
+    return target
+
+
 def report(
     paths: Paths, cache: LookupCache, cards: Sequence[PlannedCard], created: Sequence[str]
 ) -> None:
-    """Write the import report."""
-    matched = sum(1 for entry in cache.entries.values() if entry.status == "matched")
-    no_match = sum(1 for entry in cache.entries.values() if entry.status == "no_match")
-    failed = sum(1 for entry in cache.entries.values() if entry.status == "failed")
-    no_cover = sum(1 for entry in cache.entries.values() if entry.cover is None)
+    """Write the import report and its per-release cover table."""
+    selected_entries = {
+        card.release_key: cache.entries[card.release_key]
+        for card in cards
+        if card.release_key in cache.entries
+    }
+    matched = sum(1 for entry in selected_entries.values() if entry.status == "matched")
+    no_match = sum(1 for entry in selected_entries.values() if entry.status == "no_match")
+    failed = sum(1 for entry in selected_entries.values() if entry.status == "failed")
+    no_cover = sum(1 for entry in selected_entries.values() if entry.cover is None)
+    date_notes = [
+        (key, entry.reason)
+        for key, entry in selected_entries.items()
+        if entry.status == "matched" and entry.reason
+    ]
     lines = [
         "# UYEBAR archive import report",
         "",
@@ -1077,11 +1173,20 @@ def report(
         "",
         *[f"- `{key}`" for key in created],
         "",
+        "## Matched with a date difference",
+        "",
+        *[f"- `{key}`: {reason}" for key, reason in sorted(date_notes)],
+        "",
+        "## Cover table",
+        "",
+        f"Every selected release is listed in `{write_covers_csv(paths, cards, cache).name}`"
+        " with its source URL, source, original dimensions, or the reason it has no cover.",
+        "",
         "## Lookup conflicts",
         "",
         *[
             f"- `{key}`: {entry.reason}"
-            for key, entry in sorted(cache.entries.items())
+            for key, entry in sorted(selected_entries.items())
             if entry.status != "matched" and entry.reason
         ],
         "",
@@ -1103,6 +1208,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--release-key", action="append")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--retry-failed", action="store_true")
+    parser.add_argument("--retry-no-match", action="store_true")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--dry-run", action="store_true")
     modes.add_argument("--enrich", action="store_true")
@@ -1132,7 +1238,13 @@ async def main_async(argv: Sequence[str] | None = None) -> int:
     cards = select_cards(planned_cards(ledger), args.release_key, args.limit)
     cache = LookupCache(paths.cache)
     if args.enrich:
-        await enrich(cards, cache, load_settings(), retry_failed=args.retry_failed)
+        await enrich(
+            cards,
+            cache,
+            load_settings(),
+            retry_failed=args.retry_failed,
+            retry_no_match=args.retry_no_match,
+        )
         report(paths, cache, cards, [])
         return 0
     session = open_session(database_url(args.database_url))

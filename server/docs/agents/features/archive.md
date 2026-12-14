@@ -71,7 +71,14 @@ public reader are read-only for them.
   the request, the full result, the deadwax version, the status (`matched`, `no_match`, or
   `failed`), and the winning cover. Two lookups run at a time; temporary errors are retried
   with exponential backoff, or with a `Retry-After` found in the error message. Re-running
-  continues unfinished entries; a `failed` entry gets at most three attempts.
+  continues unfinished entries; a `failed` entry gets at most three attempts, and
+  `--retry-no-match` re-evaluates an earlier absence after the source list or matcher changes.
+  The archive source set is the credential-free core plus Wikipedia, ListenBrainz,
+  SecondHandSongs, KEXP, NTS, Hardwax, Soundohm, WFMU, PressReviews, RA, and YouTube.
+- A title or artist that contains the other, or a title with the same token set, counts as
+  the same release (edition subtitles and features are common). A year difference alone is
+  recorded as a date note, not as an identity conflict; the authorial ledger year stays on
+  the card.
 - The cover winner is the unique front-cover candidate with the largest real width ×
   height after EXIF orientation and before normalization; a tie keeps deadwax order. The
   winner is stored through `FileCoverStore` as a JPEG up to 2560 px with a thumbnail.
