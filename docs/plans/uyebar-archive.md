@@ -280,3 +280,16 @@ Inputs verified: 1 074 unique posts (sha256 `f93c441b…f1d2`) and 2 022 unique 
   and zero duplicated review bodies. All 12 focused importer tests passed.
 - Full v0.8.0 enrichment and offline apply are still in progress against the separate
   verification database. Stage 4 is pending.
+
+### Complete source coverage (2026-12-14)
+
+- The earlier real pilot verified persistence and cover files in a scratch database. Its
+  lookup cache predates the complete-source requirement and is excluded from production.
+- Enrichment now selects all deadwax album adapters, checks their availability before
+  lookup, and treats adapter errors as incomplete even if other sources returned a match.
+  A completed absence is valid. Unresolved errors stop enrichment after the current batch.
+  The cache is saved per release and resumes unfinished work. Apply uses the versioned
+  cache offline and refuses incomplete source coverage before writing.
+- The strict preflight identified missing Last.fm and SoundCloud credentials. Configure
+  them in the server environment and use a new cache path for the full rerun. The earlier
+  background trial was stopped. Stage 4 is pending.

@@ -29,6 +29,7 @@ from app.tools.import_vk_archive import (
     open_session,
     planned_cards,
     result_to_json,
+    source_problems,
     validate_ledger,
 )
 
@@ -386,6 +387,46 @@ async def test_enrich_retries_and_records_a_failed_lookup(
     assert entry.status == "failed"
     assert entry.attempts == 3
     assert entry.cover is None
+
+
+async def test_partial_deadwax_match_is_incomplete(
+    planned: tuple[Paths, list[PlannedCard]],
+) -> None:
+    paths, cards = planned
+    broken = replace(
+        result(),
+        dossier_json={
+            "identity": {"kind": "record"},
+            "errors": [{"source": "discogs", "kind": "timeout", "reason": "Retry-After: 0"}],
+        },
+    )
+    lookup = FakeLookup(broken)
+    entry = await enrich_card(lookup, FakeDownloader({}), cards[0], None, LookupCache(paths.cache))
+    assert entry.status == "failed"
+    assert entry.reason is not None
+    assert "discogs" in entry.reason
+    assert len(lookup.calls) == 3
+    assert entry.cover is None
+
+
+def test_missing_record_is_a_normal_source_response() -> None:
+    found = replace(
+        result(),
+        dossier_json={"errors": [{"source": "discogs", "kind": "not_found"}]},
+    )
+    assert source_problems(found) is None
+
+
+async def test_apply_refuses_incomplete_sources(
+    planned: tuple[Paths, list[PlannedCard]], database_url: str
+) -> None:
+    paths, cards = planned
+    cache = cache_with(paths, cards)
+    cache.entries["k2"].status = "failed"
+    with open_session(database_url) as session:
+        with pytest.raises(ImportFailureError, match="Incomplete deadwax source coverage"):
+            await apply(session, cards, cache, paths)
+        assert session.scalar(select(func.count()).select_from(Review)) == 0
 
 
 def test_match_result_rejects_another_record(

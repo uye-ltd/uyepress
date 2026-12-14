@@ -73,13 +73,16 @@ public reader are read-only for them.
   `year`, and `label`, through the existing adapter with `artwork_min_size` unset. It caches
   the request, the full result, the deadwax version, the status (`matched`, `no_match`, or
   `failed`), and the winning cover with its SHA-256. Two lookups run at a time; temporary errors are retried
-  with exponential backoff, or with a `Retry-After` found in the error message. Re-running
-  continues unfinished entries; a `failed` entry gets at most three attempts, and
-  `--retry-no-match` re-evaluates an earlier absence after the source list or matcher changes.
-  Start [TRAWL](../../../../docs/agents/local-dev.md#trawl) before enrichment and keep
-  `UYEPRESS_DEADWAX__BROWSER_BACKEND=trawl`. The archive source set is `itunes`, `odesli`,
-  `bandcamp`, `discogs`, `wikipedia`, `genius`, `albumoftheyear`, `bleep`, `boomkat`,
-  `allmusic`, `pitchfork`, `quietus`, `ra`, `spotify`, `youtube`, and `soundcloud`.
+  with exponential backoff, or with a `Retry-After` found in the error message. The
+  importer selects all deadwax adapters applicable to albums and verifies their
+  configuration before lookup. Start [TRAWL](../../../../docs/agents/local-dev.md#trawl)
+  before enrichment. Deadwax uses it when an adapter needs browser-backed access.
+  An adapter reporting an absent record is a completed search. Failed, blocked,
+  rate-limited, timed-out, or skipped adapters leave their release incomplete even when
+  another adapter found a match. After three attempts, save the incomplete result and
+  stop after the current batch. Re-running resumes unfinished releases and reuses the
+  completed entries. `--retry-no-match` also rechecks earlier completed searches with
+  no confirmed match.
 - Confirm a matching normalized artist and title with compatible edition metadata, or
   use a verified listening link shared by the ledger and the deadwax album result.
   Keep the curated artist and title on the card. Record unconfirmed editions in the
@@ -89,7 +92,8 @@ public reader are read-only for them.
   winner is cached locally and stored through `FileCoverStore` as a JPEG up to 2560 px
   with a thumbnail.
 - `--apply` requires a cached lookup outcome for every selected release that is not already
-  loaded. It writes the review, archive card, source posts, many-to-many links, dossier
+  loaded and rejects the whole batch before writing if a release has incomplete source
+  coverage. It writes the review, archive card, source posts, many-to-many links, dossier
   (only on a confirmed match), technology part, and cover in one transaction per release,
   under `pg_try_advisory_lock` on a dedicated connection. Apply reads and verifies the
   cached cover files locally. Existing `release_key`s are skipped. The cache keeps the

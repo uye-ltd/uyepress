@@ -11,6 +11,7 @@ from deadwax import (
     CacheSettings,
     Deadwax,
     Dossier,
+    EntityKind,
     HttpSettings,
     Link,
     LookupConfig,
@@ -20,6 +21,7 @@ from deadwax import (
     Request,
     Scope,
     Tag,
+    describe_sources,
 )
 
 from app.config import Settings
@@ -61,6 +63,15 @@ def lookup_config(settings: Settings) -> LookupConfig:
 def source_count(sources: Iterable[Provenance]) -> int:
     """Count the distinct adapters behind a fact."""
     return len({provenance.source for provenance in sources})
+
+
+def unready_album_sources(settings: Settings) -> dict[str, str]:
+    """List album adapters that need attention before a complete lookup."""
+    return {
+        source.source: source.status.state.value
+        for source in describe_sources(lookup_config(settings))
+        if EntityKind.ALBUM in source.kinds and not source.status.ready
+    }
 
 
 def tag_candidate(tag: Tag) -> TagCandidate:
