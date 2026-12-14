@@ -27,8 +27,8 @@ comes from the UYEBAR VK community: the migration ledger and importer are descri
   source date, signature, and TipTap body. `archive_card_posts` links a card to every post
   and a post to every card, so one post can describe several releases and one release can
   have several texts.
-- The author's `reviews.body` is the first source text, so the existing editor and render
-  paths keep working; the full set of texts comes from `vk_posts`.
+- Archive reviews store authorial text in `vk_posts`; the reader and admin use the
+  linked posts for their text.
 - The three archive tables are Postgres-only. `app.tools.migrate_sqlite` copies only the
   tables that existed at SQLite `0006`.
 
@@ -53,6 +53,8 @@ comes from the UYEBAR VK community: the migration ledger and importer are descri
   `vk_url`, and a nullable `published_at`; the detail returns `posts` with the date,
   signature, canonical VK URL, and rendered text and entities. A card without text still
   serves its tech part, References, and selected cover.
+- The main VK link points to the latest linked post, or to the latest linked playlist
+  on a playlist-only card.
 - Covers, dossiers, related cards, album playback, and link previews use the same visible
   predicate as the list.
 

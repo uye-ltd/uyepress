@@ -141,7 +141,7 @@ class PlannedCard:
     @property
     def body(self) -> dict[str, object] | None:
         """The first source text, or None for a card without text."""
-        return self.texts[0].body if self.texts else None
+        return next((post.body for post in self.texts if post.body), None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -513,7 +513,12 @@ def planned_card(
         date_source=str(release.get("date_source") or "none"),
         date_reason=optional_str(release.get("date_reason")),
         source_playlists=source_playlists,
-        primary_post_id=source_posts[0].vk_id if source_posts else None,
+        primary_post_id=max(
+            source_posts,
+            key=lambda post: (post.published_at or datetime.min.replace(tzinfo=UTC), post.vk_id),
+        ).vk_id
+        if source_posts
+        else None,
     )
     post_date = max((post.published_at for post in source_posts if post.published_at), default=None)
     dates = [parse_moment(playlist["updated_at"]) for playlist in source_playlists]
@@ -1006,7 +1011,7 @@ def apply_card_data(  # noqa: PLR0913 - one persisted value per argument
         album_query=card.title,
         status="archive",
         post_mode="text",
-        body=card.body,
+        body=None,
         tech=tech_to_json(tech),
         tech_auto=tech_to_json(auto),
         cover_id=None,

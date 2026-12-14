@@ -270,6 +270,7 @@ async def test_apply_creates_cards_texts_dossier_and_cover(
         review = session.scalar(select(Review).where(Review.album_query == "Album"))
         assert review is not None
         assert review.status == "archive"
+        assert review.body is None
         assert review.slug == "artist-album"
         assert review.tech["tags"] == ["techno"]
         links = review.tech["links"]

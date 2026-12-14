@@ -439,7 +439,7 @@ def test_archive_card_is_public_with_every_source_text(
 
     assert item["status"] == "archive"
     assert item["published_at"] == "2017-01-01T21:00:00Z"
-    assert item["vk_url"] == "https://vk.com/wall-109302706_1"
+    assert item["vk_url"] == "https://vk.com/wall-109302706_2"
     assert item["channel_title"] is None
     assert item["telegram_url"] is None
     assert detail["body"]["text"] == "First archive text"
@@ -479,7 +479,7 @@ def test_archive_card_without_text_keeps_tech_part_and_references(
     assert review["status"] == "archive"
     assert review["body"] == {"text": "", "entities": []}
     assert review["posts"] == []
-    assert review["vk_url"] is None
+    assert review["vk_url"] == "https://vk.com/music/playlist/-109302706_1"
     assert review["cover"] is not None
     assert review["links"][0] == {"name": "apple", "url": "https://music.apple.com/x"}
     assert client.get(f"/api/v1/public/reviews/{slug}/dossier").status_code == 200
@@ -578,7 +578,7 @@ def test_admin_archive_review_returns_source_texts_and_keeps_the_slug(
     assert before["archive"]["release_key"] == f"key-{review_id}"
     assert before["archive"]["published_at"] == "2017-01-01T21:00:00Z"
     assert before["archive"]["date_source"] == "post"
-    assert before["archive"]["vk_url"] == "https://vk.com/wall-109302706_11"
+    assert before["archive"]["vk_url"] == "https://vk.com/wall-109302706_12"
     assert [post["vk_id"] for post in before["archive"]["posts"]] == [
         "-109302706_11",
         "-109302706_12",

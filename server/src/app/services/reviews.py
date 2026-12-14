@@ -1,7 +1,7 @@
 import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import Enum
 from pathlib import Path
 from typing import Final, Literal, Protocol, final
@@ -78,8 +78,25 @@ class ArchiveMetadata:
 
     @property
     def vk_url(self) -> str | None:
-        """Canonical VK URL of the first source post."""
-        return self.posts[0].url if self.posts else None
+        """Return the latest source post URL or the source playlist URL."""
+        if self.posts:
+            return max(
+                self.posts,
+                key=lambda post: (
+                    post.published_at or datetime.min.replace(tzinfo=UTC),
+                    post.vk_id,
+                ),
+            ).url
+        playlists = sorted(self.source_playlists, key=lambda source: str(source.get("id", "")))
+        urls = [
+            (source.get("updated_at"), url)
+            for source in playlists
+            if isinstance(url := source.get("url"), str) and url
+        ]
+        if urls:
+            _, url = max(urls, key=lambda item: str(item[0] or ""))
+            return url
+        return None
 
 
 @final

@@ -171,6 +171,21 @@ describe('ReviewReader', () => {
 });
 
 describe('ReviewReader archive', () => {
+  it('shows the playlist link without an empty review message', async () => {
+    const url = 'https://vk.com/music/playlist/-109302706_1';
+    renderReader({}, [
+      makePublishedReview({
+        status: 'archive',
+        vk_url: url,
+        telegram_url: null,
+        posts: [],
+        body: { text: '', entities: [] },
+      }),
+    ]);
+    expect(await screen.findByRole('link', { name: 'Open in VK ↗' })).toHaveAttribute('href', url);
+    expect(screen.queryByText('The review has no text.')).not.toBeInTheDocument();
+  });
+
   it('shows the archive status, source date, VK link, and every text', async () => {
     const archived = makePublishedReview({
       status: 'archive',

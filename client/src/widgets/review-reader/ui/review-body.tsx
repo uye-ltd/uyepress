@@ -16,11 +16,14 @@ export interface ReviewBodyProps {
 
 /** The author's text, the hashtags that filter the list, and the links of the post. */
 export function ReviewBody({ review, selectedTags, onToggleTag }: ReviewBodyProps): ReactNode {
+  const posts = (review.posts ?? []).filter((post) => post.body.text !== '');
+  const archived = review.status === 'archive';
+
   return (
     <section className={styles.body} aria-label="Review">
-      {(review.posts ?? []).length > 0 ? (
+      {posts.length > 0 ? (
         <div className={styles.archivePosts}>
-          {(review.posts ?? []).map((post) => (
+          {posts.map((post) => (
             <article key={post.vk_id} className={styles.archivePost}>
               <p className={styles.archiveMeta}>
                 <span data-selectable>
@@ -35,7 +38,7 @@ export function ReviewBody({ review, selectedTags, onToggleTag }: ReviewBodyProp
             </article>
           ))}
         </div>
-      ) : review.body.text === '' ? (
+      ) : archived ? null : review.body.text === '' ? (
         <p className={styles.muted}>The review has no text.</p>
       ) : (
         <PostText text={review.body.text} entities={review.body.entities} tone="site" />
