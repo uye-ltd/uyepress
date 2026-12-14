@@ -68,8 +68,15 @@ def lookup_config(settings: Settings) -> LookupConfig:
         },
     )
     return LookupConfig(
+        # The per-request timeout also caps TRAWL's scrape deadline (two seconds
+        # below it), so it must follow the adapter timeout instead of deadwax's
+        # 15-second default, or a longer adapter timeout never reaches TRAWL.
         http=HttpSettings.model_validate(
-            {"browser_backend": credentials.browser_backend, "trawl_url": credentials.trawl_url}
+            {
+                "browser_backend": credentials.browser_backend,
+                "trawl_url": credentials.trawl_url,
+                "timeout": credentials.adapter_timeout,
+            }
         ),
         cache=CacheSettings(path=settings.deadwax_cache_path),
         adapter_timeout=credentials.adapter_timeout,
