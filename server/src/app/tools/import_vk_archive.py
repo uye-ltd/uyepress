@@ -1363,7 +1363,7 @@ def check_database(
 
 
 def print_dry_run(cards: Sequence[PlannedCard], checks: DryRunChecks) -> None:
-    """Write the expected created and existing card counts."""
+    """Write the expected import counts and identify blocked bundle parts."""
     lines = [
         f"Selected releases: {len(cards)}",
         f"Already present: {len(cards) - len(checks.new)}",
@@ -1377,6 +1377,14 @@ def print_dry_run(cards: Sequence[PlannedCard], checks: DryRunChecks) -> None:
         f"Without text: {sum(1 for card in cards if card.body is None)}",
         f"Without date: {sum(1 for card in cards if card.published_at is None)}",
     ]
+    bundle_keys = {part.key for card in cards if len(card.parts) > 1 for part in card.lookup_parts}
+    for reason, keys in (
+        ("Missing lookup", checks.missing_cache),
+        ("Stale lookup", checks.stale_cache),
+        ("Invalid cached cover", checks.invalid_covers),
+        ("Incomplete deadwax source coverage", checks.incomplete_sources),
+    ):
+        lines.extend(f"{reason} — {key}" for key in keys if key in bundle_keys)
     sys.stdout.write("\n".join(lines) + "\n")
 
 

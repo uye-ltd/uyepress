@@ -32,13 +32,15 @@ export function ReaderHeader({ review, titleId, actions }: ReaderHeaderProps): R
           <ul className={styles.partCovers} aria-label="Release covers">
             {parts.map((part) => (
               <li key={part.part_index} className={styles.partCover}>
-                <CoverThumbnail
-                  src={part.cover?.thumbnail_url ?? part.cover?.image_url ?? null}
-                  alt={
-                    part.cover === null ? `No cover for ${part.title}` : `Cover of ${part.title}`
-                  }
-                  size="fill"
-                />
+                <div className={styles.partSleeve}>
+                  <CoverThumbnail
+                    src={part.cover?.thumbnail_url ?? part.cover?.image_url ?? null}
+                    alt={
+                      part.cover === null ? `No cover for ${part.title}` : `Cover of ${part.title}`
+                    }
+                    size="fill"
+                  />
+                </div>
                 <span data-selectable>{part.title}</span>
               </li>
             ))}

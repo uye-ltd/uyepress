@@ -604,7 +604,7 @@ async def test_multi_release_enrichment_resumes_only_pending_parts(
 
 
 async def test_apply_bundle_keeps_part_order_and_primary_cover_contract(
-    planned: tuple[Paths, list[PlannedCard]], database_url: str
+    planned: tuple[Paths, list[PlannedCard]], database_url: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     paths, cards = planned
     bundle = replace(cards[0], parts=(*cards[0].parts, Part("Artist", "Second", None, None)))
@@ -612,6 +612,9 @@ async def test_apply_bundle_keeps_part_order_and_primary_cover_contract(
     first = cache.entries["k1#p1"]
     cache.entries["k1#p1"] = replace(first, status="failed", cover=None)
     with open_session(database_url) as session:
+        checks = import_vk_archive.check_database(session, [bundle], cache)
+        import_vk_archive.print_dry_run([bundle], checks)
+        assert "Incomplete deadwax source coverage — k1#p1" in capsys.readouterr().out
         with pytest.raises(ImportFailureError, match=r"Incomplete deadwax source coverage: k1#p1"):
             await apply(session, [bundle], cache, paths)
         assert not paths.covers.exists()

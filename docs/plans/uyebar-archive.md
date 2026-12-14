@@ -373,3 +373,21 @@ Inputs verified: 1 074 unique posts (sha256 `f93c441b…f1d2`) and 2 022 unique 
 - The full server `poe check` passed (652 tests, 96.81% coverage), `pnpm check` passed
   (730 tests), and Playwright passed all 56 tests with two workers. FastAPI was restarted
   on the scratch database. Both local health probes returned HTTP 200.
+
+## Multi-release cards — Stage 4 live verification pending (2026-12-15)
+
+- The local curation builder reproduces 2,069 cards. The four bundles contain 11 ordered
+  catalog releases. The Actress playlist and post share the post card's existing key.
+- The targeted run stored 22 outcomes for each of the 11 new part keys and preserved all
+  109 prior cache entries. Spotify rate-limited every new part. The final queue lists 29
+  unresolved part-source pairs in the scratch run's targeted report.
+- Dry-run identifies each of the 11 blocked parts. Strict apply exited with code 2 and
+  left zero archive cards, parts, and covers in the scratch database. The target and the
+  earlier archive recheck databases stayed outside the run.
+- A four-part fixture in Vite verified cover order, a square missing-cover placeholder,
+  grouped references, and summed source counts at 1440 and 390 pixels in both themes.
+  The final server gate passed (652 tests, 96.81% coverage) and `pnpm check` passed
+  (730 tests). Both health probes and the admin sign-in through Vite returned HTTP 200.
+- The one-time local retry is waiting until 03:04:52 MSK on December 15. It resumes the
+  existing cache after the reported Spotify cooldown. Scratch apply, a repeat apply,
+  and live browser verification gate the restart of the `--limit 150` batch.

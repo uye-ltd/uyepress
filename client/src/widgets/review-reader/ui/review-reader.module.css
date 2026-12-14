@@ -140,3 +140,8 @@
   overflow-wrap: anywhere;
   font-size: var(--font-size-sm);
 }
+
+.partSleeve {
+  display: grid;
+  aspect-ratio: 1;
+}
