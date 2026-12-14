@@ -4,6 +4,7 @@ from typing import Final, override
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     DateTime,
     Dialect,
     Enum,
@@ -13,6 +14,7 @@ from sqlalchemy import (
     String,
     Text,
     TypeDecorator,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -186,6 +188,37 @@ class ArchiveCard(Base):
         back_populates="cards",
         order_by="VkPost.published_at, VkPost.vk_id",
     )
+    parts: Mapped[list[ArchiveReleasePart]] = relationship(
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="ArchiveReleasePart.part_index",
+    )
+
+
+class ArchiveReleasePart(Base):
+    """One catalog release on a multi-release archive card."""
+
+    __tablename__ = "archive_release_parts"
+    __table_args__ = (
+        CheckConstraint("part_index BETWEEN 1 AND 4", name="part_index_range"),
+        UniqueConstraint("review_id", "part_index"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    review_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("archive_cards.review_id", ondelete="CASCADE")
+    )
+    part_index: Mapped[int]
+    artist: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)
+    year: Mapped[int | None]
+    label: Mapped[str | None] = mapped_column(Text)
+    dossier: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
+    deadwax_version: Mapped[str] = mapped_column(String(64))
+    cover_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("covers.id", ondelete="SET NULL")
+    )
+    cover: Mapped[Cover | None] = relationship()
 
 
 class VkPost(Base):

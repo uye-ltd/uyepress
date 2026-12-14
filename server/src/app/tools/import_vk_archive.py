@@ -40,7 +40,15 @@ from app.infra.cover_downloader import HttpCoverDownloader
 from app.infra.covers import FileCoverStore, normalize, open_image
 from app.infra.db import MIGRATION_DRIVER, with_driver
 from app.infra.deadwax import ALBUM_LOOKUP_SOURCES, album_source_states, open_archive_lookup
-from app.infra.models import ArchiveCard, ArchiveCardPost, Cover, Dossier, Review, VkPost
+from app.infra.models import (
+    ArchiveCard,
+    ArchiveCardPost,
+    ArchiveReleasePart,
+    Cover,
+    Dossier,
+    Review,
+    VkPost,
+)
 from app.infra.repositories import suggestion_to_json, tech_to_json
 from app.services.body import parse_body
 from app.services.covers import CoverDownloader, CoverDownloadError, InvalidImageError
@@ -1380,16 +1388,20 @@ def stable_id(value: str) -> str:
 def apply_card_data(  # noqa: PLR0913 - one persisted value per argument
     session: Session,
     card: PlannedCard,
-    entry: CacheEntry,
+    entry: CacheEntry | None,
     *,
     review_id: str,
     slug: str,
     now: datetime,
-) -> None:
-    """Write the review, archive card, source posts, and dossier."""
-    result = result_from_json(entry.result) if entry.result is not None else None
-    matched = entry.status == "matched" and result is not None
-    tech, auto = build_tech(card, result if matched else None)
+) -> Review:
+    """Write the review, archive card, source posts, and singleton dossier."""
+    matched = entry is not None and entry.status == "matched"
+    result = (
+        result_from_json(entry.result)
+        if matched and entry is not None and entry.result is not None
+        else None
+    )
+    tech, auto = build_tech(card, result)
     review = Review(
         id=review_id,
         slug=slug,
@@ -1403,8 +1415,8 @@ def apply_card_data(  # noqa: PLR0913 - one persisted value per argument
         cover_id=None,
         year_query=card.year,
         label_query=card.label,
-        lookup_status="done" if matched else "failed",
-        lookup_error=None if matched else entry.reason,
+        lookup_status="done" if entry is None or matched else "failed",
+        lookup_error=entry.reason if entry is not None and not matched else None,
         created_at=now,
         updated_at=now,
     )
@@ -1442,7 +1454,7 @@ def apply_card_data(  # noqa: PLR0913 - one persisted value per argument
         elif existing.body != body:
             raise ImportFailureError(f"VK post {post.vk_id} already has different text")
         session.add(ArchiveCardPost(review_id=review_id, vk_id=post.vk_id))
-    if matched and result is not None:
+    if result is not None:
         session.add(
             Dossier(
                 review_id=review_id,
@@ -1453,6 +1465,7 @@ def apply_card_data(  # noqa: PLR0913 - one persisted value per argument
             )
         )
     session.flush()
+    return review
 
 
 async def apply(
@@ -1464,8 +1477,6 @@ async def apply(
     store: FileCoverStore | None = None,
 ) -> list[str]:
     """Hold an advisory lock on a dedicated connection through the entire import."""
-    if any(len(card.parts) > 1 for card in cards):
-        raise ImportFailureError("Applying multi-release archive cards requires part storage")
     engine = session.get_bind()
     if not isinstance(engine, Engine):
         raise ImportFailureError("Import requires an engine-backed database session")
@@ -1495,10 +1506,14 @@ async def apply_new(
     """Write each new release and track only files owned by the import."""
     created: list[str] = []
     for card in cards:
-        entry = cache.entries[card.release_key]
-        data = cached_cover(cache, entry)
         slug = unique_slug(slug_base(card.artist, card.title), taken)
         taken.add(slug)
+        if len(card.parts) > 1:
+            await apply_bundle(session, card, cache, store, slug)
+            created.append(card.release_key)
+            continue
+        entry = cache.entries[card.release_key]
+        data = cached_cover(cache, entry)
         review_id = stable_id(f"{card.release_key}:review")
         cover_id = stable_id(f"{card.release_key}:cover")
         prepared: dict[str, object] = {"review_id": review_id, "cover_id": cover_id}
@@ -1533,37 +1548,114 @@ async def apply_one(  # noqa: PLR0913, PLR0917 - one persisted value per argumen
 ) -> None:
     """Write one card and store its cover before committing."""
     with session.begin():
-        apply_card_data(
-            session,
-            card,
-            entry,
-            review_id=review_id,
-            slug=slug,
-            now=datetime.now(UTC),
+        review = apply_card_data(
+            session, card, entry, review_id=review_id, slug=slug, now=datetime.now(UTC)
         )
-        if entry.cover is None or data is None:
-            return
-        stored = await store.save(review_id, cover_id, data)
-        session.add(
-            Cover(
-                id=cover_id,
-                review_id=review_id,
-                origin="deadwax",
-                source=str(entry.cover.get("source", "deadwax"))[:64],
-                public_url=str(entry.cover["url"]),
-                path=stored.path,
-                thumbnail_path=stored.thumbnail_path,
-                width=stored.width,
-                height=stored.height,
-                position=0,
-                source_format=stored.source_format,
-                created_at=datetime.now(UTC),
+        cover = await store_archive_cover(store, entry, data, review_id, cover_id)
+        if cover is not None:
+            session.add(cover)
+            session.flush()
+            review.cover_id = cover.id
+
+
+async def store_archive_cover(
+    store: FileCoverStore, entry: CacheEntry, data: bytes | None, review_id: str, cover_id: str
+) -> Cover | None:
+    """Store the cached winner through the normal cover pipeline."""
+    if entry.cover is None or data is None or entry.status != "matched":
+        return None
+    stored = await store.save(review_id, cover_id, data)
+    return Cover(
+        id=cover_id,
+        review_id=review_id,
+        origin="deadwax",
+        source=str(entry.cover.get("source", "deadwax"))[:64],
+        public_url=str(entry.cover["url"]),
+        path=stored.path,
+        thumbnail_path=stored.thumbnail_path,
+        width=stored.width,
+        height=stored.height,
+        position=0,
+        source_format=stored.source_format,
+        created_at=datetime.now(UTC),
+    )
+
+
+async def prepare_bundle_covers(
+    cache: LookupCache, store: FileCoverStore, review_id: str, cover_ids: Mapping[str, str]
+) -> None:
+    """Checkpoint ownership of the bundle cover files before saving them."""
+    prepared: dict[str, dict[str, object]] = {
+        key: {"review_id": review_id, "cover_id": cover_id} for key, cover_id in cover_ids.items()
+    }
+    directory = store.root / review_id
+    if directory.exists():
+        owned = {
+            file
+            for key, cover_id in cover_ids.items()
+            if cache.prepared.get(key) == prepared[key]
+            for file in (f"{cover_id}.jpg", f"{cover_id}_thumb.jpg")
+        }
+        if any(path.name not in owned for path in directory.iterdir()):
+            raise ImportFailureError(f"Unowned cover directory for review {review_id}")
+        for key, cover_id in cover_ids.items():
+            if cache.prepared.get(key) == prepared[key]:
+                await store.delete(review_id, cover_id)
+    cache.prepared.update(prepared)
+    cache.save()
+
+
+async def apply_bundle(
+    session: Session, card: PlannedCard, cache: LookupCache, store: FileCoverStore, slug: str
+) -> None:
+    """Write a bundle transaction and recover only cover files owned by its checkpoint."""
+    review_id = stable_id(f"{card.release_key}:review")
+    parts = card.lookup_parts
+    cover_ids = {part.key: stable_id(f"{part.key}:cover") for part in parts}
+    await prepare_bundle_covers(cache, store, review_id, cover_ids)
+    try:
+        with session.begin():
+            review = apply_card_data(
+                session, card, None, review_id=review_id, slug=slug, now=datetime.now(UTC)
             )
-        )
-        session.flush()
-        review = session.get(Review, review_id)
-        if review is not None:
-            review.cover_id = cover_id
+            for index, part in enumerate(parts, start=1):
+                entry = cache.entries[part.key]
+                cover = await store_archive_cover(
+                    store, entry, cached_cover(cache, entry), review_id, cover_ids[part.key]
+                )
+                if cover is not None:
+                    cover.position = index - 1
+                    session.add(cover)
+                    session.flush()
+                    if index == 1:
+                        review.cover_id = cover.id
+                result = (
+                    result_from_json(entry.result)
+                    if entry.status == "matched" and entry.result is not None
+                    else None
+                )
+                session.add(
+                    ArchiveReleasePart(
+                        id=stable_id(part.key),
+                        review_id=review_id,
+                        part_index=index,
+                        artist=part.artist,
+                        title=part.title,
+                        year=part.year,
+                        label=part.label,
+                        dossier=result.dossier_json if result is not None else None,
+                        deadwax_version=entry.lookup_version,
+                        cover_id=cover.id if cover is not None else None,
+                    )
+                )
+    except BaseException:
+        for cover_id in cover_ids.values():
+            await store.delete(review_id, cover_id)
+        raise
+    for part in parts:
+        cache.prepared.pop(part.key)
+    cache.committed.add(card.release_key)
+    cache.save()
 
 
 def write_covers_csv(paths: Paths, cards: Sequence[PlannedCard], cache: LookupCache) -> Path:

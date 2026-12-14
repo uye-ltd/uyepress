@@ -350,3 +350,14 @@ Inputs verified: 1 074 unique posts (sha256 `f93c441b…f1d2`) and 2 022 unique 
 - Stage 2 adds Postgres part storage and offline apply. Every selected part must
   finish enrichment as `matched` or `no_match` before apply can write the batch.
   Live enrichment remains paused.
+
+## Multi-release cards — Stage 2 verified (2026-12-15)
+
+- Postgres revision `0004` adds archive release parts. Apply verifies all selected
+  cache entries before writing and stores each bundle in a single transaction.
+  A bundle can contain both matches and completed absences. A failed part blocks
+  the batch. The review's main cover is the first part's cover.
+- Tests exercised upgrade and downgrade from `0003`, metadata parity, an interrupted
+  second cover, retry, and a bundle whose first part has no cover.
+- Full server `poe check` passed (651 tests, 96.79% coverage). FastAPI started against a
+  dedicated scratch database at `0004`. `:8010/live` and `:8011/` returned HTTP 200.

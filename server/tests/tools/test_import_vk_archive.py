@@ -16,7 +16,15 @@ from sqlalchemy import func, select, text
 from app.config import Settings
 from app.infra.covers import FileCoverStore
 from app.infra.deadwax import ALBUM_LOOKUP_SOURCES
-from app.infra.models import ArchiveCard, ArchiveCardPost, Cover, Dossier, Review, VkPost
+from app.infra.models import (
+    ArchiveCard,
+    ArchiveCardPost,
+    ArchiveReleasePart,
+    Cover,
+    Dossier,
+    Review,
+    VkPost,
+)
 from app.services.covers import StoredImage
 from app.services.lookup import CoverCandidate, LinkCandidate, LookupResult, TagCandidate
 from app.tools import import_vk_archive
@@ -220,15 +228,10 @@ def cache_with(paths: Paths, cards: list[PlannedCard]) -> LookupCache:
     cache = LookupCache(paths.cache)
     url = "https://covers.example/a.jpg"
     checksum = cache.store_cover(CoverChoice(url, "discogs", 3000, 3000, png(3000, 3000)))
-    for card in cards:
-        cache.entries[card.release_key] = CacheEntry(
+    for part in (part for card in cards for part in card.lookup_parts):
+        cache.entries[part.key] = CacheEntry(
             status="matched",
-            request={
-                "artist": card.artist,
-                "album": card.title,
-                "year": card.year,
-                "label": card.label,
-            },
+            request=import_vk_archive.release_request(part),
             result=result_to_json(result()),
             source_outcomes={name: {"status": "ok", "reason": None} for name in cache.sources},
             updated_at=datetime.now(UTC).isoformat(),
@@ -600,17 +603,69 @@ async def test_multi_release_enrichment_resumes_only_pending_parts(
     assert import_vk_archive.cached_cover(resumed, resumed.entries["k1#p4"]) == fourth_cover
 
 
-async def test_apply_refuses_a_bundle_before_part_storage(
+async def test_apply_bundle_keeps_part_order_and_primary_cover_contract(
     planned: tuple[Paths, list[PlannedCard]], database_url: str
 ) -> None:
     paths, cards = planned
-    card = cards[0]
-    bundle = replace(card, parts=(*card.parts, Part("Artist", "Second", None, None)))
-    with (
-        open_session(database_url) as session,
-        pytest.raises(ImportFailureError, match="requires part storage"),
-    ):
-        await apply(session, [bundle], LookupCache(paths.cache), paths)
+    bundle = replace(cards[0], parts=(*cards[0].parts, Part("Artist", "Second", None, None)))
+    cache = cache_with(paths, [bundle])
+    first = cache.entries["k1#p1"]
+    cache.entries["k1#p1"] = replace(first, status="failed", cover=None)
+    with open_session(database_url) as session:
+        with pytest.raises(ImportFailureError, match=r"Incomplete deadwax source coverage: k1#p1"):
+            await apply(session, [bundle], cache, paths)
+        assert not paths.covers.exists()
+        cache.entries["k1#p1"] = replace(first, status="no_match", cover=None)
+        assert await apply(session, [bundle], cache, paths) == ["k1"]
+        assert await apply(session, [bundle], cache, paths) == []
+        review = session.scalar(select(Review))
+        assert review is not None
+        assert review.cover_id is None
+        assert session.get(Dossier, review.id) is None
+        parts = session.scalars(select(ArchiveReleasePart).order_by(ArchiveReleasePart.part_index))
+        one, two = parts.all()
+        assert (one.title, one.part_index, one.dossier, one.cover_id) == ("Album", 1, None, None)
+        assert (two.title, two.part_index) == ("Second", 2)
+        assert two.dossier is not None
+        assert two.cover_id is not None
+        assert two.deadwax_version == first.lookup_version
+        assert (paths.covers / str(review.id) / f"{two.cover_id}_thumb.jpg").is_file()
+    assert not cache.prepared
+    assert cache.committed == {"k1"}
+
+
+async def test_apply_bundle_recovers_after_a_failure_on_the_second_cover(
+    planned: tuple[Paths, list[PlannedCard]], database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths, cards = planned
+    bundle = replace(cards[0], parts=(*cards[0].parts, Part("Artist", "Second", None, None)))
+    cache = cache_with(paths, [bundle])
+    second_id = import_vk_archive.stable_id("k1#p2:cover")
+
+    save = FileCoverStore.save
+
+    async def fail_second(
+        store: FileCoverStore, review_id: str, cover_id: str, data: bytes
+    ) -> StoredImage:
+        stored = await save(store, review_id, cover_id, data)
+        if cover_id == second_id:
+            raise RuntimeError("interrupted during second cover")
+        return stored
+
+    with open_session(database_url) as session:
+        with monkeypatch.context() as patch:
+            patch.setattr(FileCoverStore, "save", fail_second)
+            with pytest.raises(RuntimeError, match="interrupted during second cover"):
+                await apply(session, [bundle], cache, paths)
+        assert not list(paths.covers.rglob("*.jpg"))
+        assert session.scalar(select(func.count()).select_from(Review)) == 0
+        assert session.scalar(select(func.count()).select_from(ArchiveReleasePart)) == 0
+        assert await apply(session, [bundle], LookupCache(paths.cache), paths) == ["k1"]
+        review = session.scalar(select(Review))
+        first = session.scalar(select(ArchiveReleasePart).where(ArchiveReleasePart.part_index == 1))
+        assert review is not None
+        assert first is not None
+        assert review.cover_id == first.cover_id == import_vk_archive.stable_id("k1#p1:cover")
 
 
 async def test_enrichment_queue_does_not_stop_later_releases(

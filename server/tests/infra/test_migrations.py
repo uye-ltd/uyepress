@@ -179,3 +179,16 @@ def test_archive_revision_upgrades_from_0002_and_accepts_the_status(
     assert status == "archive"
     assert "archive" in constraints["ck_reviews_review_status"]
     assert {"archive_cards", "vk_posts", "archive_card_posts"} <= table_names(url)
+
+
+def test_release_parts_revision_upgrades_and_downgrades_from_0003(
+    create_database: DatabaseFactory,
+) -> None:
+    url = create_database()
+    config = alembic_config(url)
+    command.upgrade(config, "0003")
+    old_tables = table_names(url)
+    command.upgrade(config, "head")
+    assert table_names(url) == old_tables | {"archive_release_parts"}
+    command.downgrade(config, "0003")
+    assert table_names(url) == old_tables
