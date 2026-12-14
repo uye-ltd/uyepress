@@ -523,6 +523,40 @@ async def test_enrichment_queue_does_not_stop_later_releases(
     assert retry.calls == ["Album"]
 
 
+async def test_rate_limited_release_fails_fast_without_futile_retries(
+    planned: tuple[Paths, list[PlannedCard]],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    paths, cards = planned
+    healthy = replace(result(), cover_candidates=())
+    limited = {
+        "source": "spotify",
+        "kind": "rate_limited",
+        "reason": "asked to wait 16833 s",
+    }
+
+    async def answer(album: str) -> FakeAnswer:
+        value = (
+            replace(healthy, dossier_json={**healthy.dossier_json, "errors": [limited]})
+            if album == "Album"
+            else healthy
+        )
+        return value, frozenset(SOURCES)
+
+    lookup = RoutingLookup(answer)
+    install_lookup(monkeypatch, lookup)
+    args = Namespace(enrich=True, retry_no_match=False)
+    assert await import_vk_archive.run_mode(args, paths, cards, LookupCache(paths.cache)) == 2
+    assert lookup.calls.count("Album") == 1
+    assert lookup.calls.count("Record") == 1
+    output = capsys.readouterr().out
+    assert "Completed releases: 1/2" in output
+    assert "k1 — spotify: rate_limited: asked to wait 16833 s" in output
+    cache = LookupCache(paths.cache)
+    assert cache.entries["k1"].attempts == 1
+
+
 async def test_interrupted_enrichment_keeps_completed_release(
     planned: tuple[Paths, list[PlannedCard]], monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -950,6 +950,15 @@ def retry_delay(reason: str, attempt: int) -> float:
     return min(RETRY_BASE**attempt, RETRY_MAX)
 
 
+def futile_retry(reason: str, delay: float) -> bool:
+    """Check whether a rate-limited source can recover before the next attempt.
+
+    A source that asked to wait longer than the scheduled backoff stays limited
+    at the next attempt, so retrying would only hammer its rolling window.
+    """
+    return any(float(wait) > delay for wait in RATE_LIMIT_WAIT.findall(reason))
+
+
 def source_outcomes(
     sources: Sequence[str], result: LookupResult, completed: frozenset[str]
 ) -> dict[str, SourceOutcome]:
@@ -1038,7 +1047,10 @@ async def lookup_with_retries(
         entry.reason = "; ".join(f"{name}: {reason}" for name, reason in unresolved.items())
         save_entry(cache, card, entry)
         if attempt < MAX_ATTEMPTS:
-            await asyncio.sleep(retry_delay(entry.reason, attempt))
+            delay = retry_delay(entry.reason, attempt)
+            if futile_retry(entry.reason, delay):
+                break
+            await asyncio.sleep(delay)
     return entry
 
 
