@@ -642,6 +642,137 @@ def test_match_result_rejects_another_record(
     assert match_result(cards[0], result("Album - EP"))[0] == "matched"
 
 
+def test_match_result_accepts_label_name_variants(
+    planned: tuple[Paths, list[PlannedCard]],
+) -> None:
+    _, cards = planned
+    card = replace(cards[0], label="Kebko")
+    for labels in (("Kebko Music",), ("Kebko Records",), ("Werkdiscs / Kebko",)):
+        assert match_result(card, replace(result(), labels=labels))[0] == "matched"
+    assert match_result(card, replace(result(), labels=("Dais Records",)))[0] == "no_match"
+
+
+def test_match_result_rejects_a_conflicting_label(
+    planned: tuple[Paths, list[PlannedCard]],
+) -> None:
+    _, cards = planned
+    card = replace(cards[0], label="Hanson")
+    found = replace(result(), labels=("Dais Records",))
+    assert match_result(card, found)[0] == "no_match"
+
+
+def test_match_result_accepts_artist_aliases_and_collaborators(
+    planned: tuple[Paths, list[PlannedCard]],
+) -> None:
+    _, cards = planned
+    card = replace(cards[0], artist="A.A.L (Artist)")
+    assert match_result(card, result())[0] == "matched"
+    card = replace(cards[0], artist="The Artist")
+    assert match_result(card, result())[0] == "matched"
+    card = replace(cards[0], artist="Anat Ben-David")
+    found = replace(result(), artist="Anat Ben David, Anna Dennis, Richard Scott")
+    assert match_result(card, found)[0] == "matched"
+
+
+def test_match_result_accepts_title_edition_variants(
+    planned: tuple[Paths, list[PlannedCard]],
+) -> None:
+    _, cards = planned
+    for variant in ("Album EP", "Album (Deluxe Edition)", "The Album"):
+        assert match_result(cards[0], result(variant))[0] == "matched"
+    card = replace(cards[0], title="Cassette Memories Vol. 3: South of the Border")
+    edition = replace(result(), title="South of the Border (Cassette Memories Volume Three)")
+    assert match_result(card, edition)[0] == "matched"
+    card = replace(cards[0], title="Angels Rig Hook")
+    assert match_result(card, result("AS Angels Rig Hook"))[0] == "matched"
+
+
+def test_match_result_records_a_date_note_for_a_reissue(
+    planned: tuple[Paths, list[PlannedCard]],
+) -> None:
+    _, cards = planned
+    status, reason = match_result(cards[0], replace(result(), date="2026-11-06"))
+    assert status == "matched"
+    assert reason == "found 2026-11-06; ledger year 2000"
+
+
+def test_match_result_keeps_edition_traps_unmatched(
+    planned: tuple[Paths, list[PlannedCard]],
+) -> None:
+    _, cards = planned
+    card = replace(cards[0], title="Mecanica I-IV")
+    assert match_result(card, result("Mecanica IV"))[0] == "no_match"
+    card = replace(cards[0], title="BLD (& Remixes)")
+    assert match_result(card, result("BLD Remixes A"))[0] == "no_match"
+    card = replace(cards[0], title="Live at College Street Music Hall May 26")
+    found = result("Live At College Street Music Hall May 26, 2017")
+    assert match_result(card, found)[0] == "no_match"
+
+
+def test_reconfirm_no_match_flips_only_confirmable_entries(
+    planned: tuple[Paths, list[PlannedCard]],
+) -> None:
+    paths, cards = planned
+    cache = LookupCache(paths.cache)
+    cache.entries[cards[0].release_key] = CacheEntry(
+        status="no_match",
+        request=import_vk_archive.release_request(cards[0]),
+        reason="Unconfirmed edition: Artist — Album (2000)",
+        result=result_to_json(replace(result(), labels=("Label Records",), cover_candidates=())),
+        source_outcomes={name: {"status": "ok", "reason": None} for name in cache.sources},
+        updated_at=datetime.now(UTC).isoformat(),
+    )
+    cache.entries[cards[1].release_key] = CacheEntry(
+        status="no_match",
+        request=import_vk_archive.release_request(cards[1]),
+        reason="deadwax found no record identity",
+        result=result_to_json(replace(result(), artist="", title="", cover_candidates=())),
+        source_outcomes={name: {"status": "ok", "reason": None} for name in cache.sources},
+        updated_at=datetime.now(UTC).isoformat(),
+    )
+    assert import_vk_archive.reconfirm_no_match(cards, cache) == 1
+    assert cache.entries[cards[0].release_key].status == "cover_pending"
+    assert cache.entries[cards[1].release_key].status == "no_match"
+    reloaded = LookupCache(paths.cache)
+    assert reloaded.entries[cards[0].release_key].status == "cover_pending"
+
+
+async def test_enrich_reconfirms_a_cached_no_match_release(
+    planned: tuple[Paths, list[PlannedCard]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths, cards = planned
+    cache = LookupCache(paths.cache)
+    cache.entries[cards[0].release_key] = CacheEntry(
+        status="no_match",
+        request=import_vk_archive.release_request(cards[0]),
+        reason="Unconfirmed edition: Artist — Album (2000)",
+        result=result_to_json(replace(result(), labels=("Label Records",), cover_candidates=())),
+        source_outcomes={name: {"status": "ok", "reason": None} for name in cache.sources},
+        updated_at=datetime.now(UTC).isoformat(),
+    )
+    cache.save()
+    lookup = FakeLookup(replace(result(), cover_candidates=()))
+
+    @asynccontextmanager
+    async def open_lookup(
+        _settings: Settings, *, include: tuple[str, ...]
+    ) -> AsyncIterator[FakeLookup]:
+        yield lookup
+
+    states = dict.fromkeys(SOURCES, "ready")
+    monkeypatch.setattr(import_vk_archive, "album_source_states", lambda _settings: states)
+    monkeypatch.setattr(import_vk_archive, "open_archive_lookup", open_lookup)
+
+    queue = await import_vk_archive.enrich([cards[0]], cache, Settings(), retry_no_match=False)
+
+    assert queue == []
+    assert lookup.calls == []
+    entry = cache.entries[cards[0].release_key]
+    assert entry.status == "matched"
+    assert entry.reason is None
+    assert entry.cover is None
+
+
 async def test_dry_run_does_not_write(
     planned: tuple[Paths, list[PlannedCard]], database_url: str, capsys: pytest.CaptureFixture[str]
 ) -> None:

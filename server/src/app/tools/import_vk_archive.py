@@ -68,6 +68,24 @@ NORMAL_SOURCE_OUTCOMES: Final[frozenset[str]] = frozenset({"not_found", "no_matc
 RETRY_BASE: Final[float] = 2.0
 RETRY_MAX: Final[float] = 60.0
 RETRY_AFTER: Final[re.Pattern[str]] = re.compile(r"retry[- ]after[:\s]+(\d+)", re.IGNORECASE)
+RATE_LIMIT_WAIT: Final[re.Pattern[str]] = re.compile(r"asked to wait (\d+) s", re.IGNORECASE)
+CONNECTOR_WORDS: Final[frozenset[str]] = frozenset({"and", "feat", "ft", "vs", "versus", "with"})
+LABEL_SUFFIX_WORDS: Final[frozenset[str]] = frozenset(
+    {
+        "co",
+        "corp",
+        "inc",
+        "limited",
+        "ltd",
+        "music",
+        "record",
+        "records",
+        "recording",
+        "recordings",
+    }
+)
+LABEL_STOP_WORDS: Final[frozenset[str]] = frozenset({"at", "for", "in", "of", "on", "the"})
+MIN_NAME_WORDS: Final[int] = 2
 EMPTY_DOC: Final[dict[str, object]] = {"type": "doc", "content": []}
 
 type MatchStatus = Literal["matched", "no_match"]
@@ -689,7 +707,7 @@ def result_to_json(result: LookupResult) -> dict[str, object]:
 
 def normalized(value: str) -> str:
     """Casefold and strip punctuation for identity matching."""
-    return " ".join(re.sub(r"[^\w\s]", " ", value.casefold()).split())
+    return " ".join(re.sub(r"[^\w\s]|_", " ", value.casefold()).split())
 
 
 def artist_key(value: str) -> str:
@@ -698,15 +716,117 @@ def artist_key(value: str) -> str:
     return "va" if key in {"v a", "various", "various artists"} else key
 
 
-def title_key(value: str) -> str:
-    """Ignore provider suffixes describing the release format."""
-    return normalized(
-        re.sub(r"\s+[-\u2013\u2014]\s+(?:ep|single)$", "", value.strip(), flags=re.IGNORECASE)
+def strip_suffix_words(words: list[str], drop: frozenset[str]) -> list[str]:
+    """Drop corporate suffix words from the end of a credit."""
+    while words and words[-1] in drop:
+        words = words[:-1]
+    return words
+
+
+def label_matches(found: str, curated: str) -> bool:
+    """Confirm a label against corporate suffixes, function words, and joint credits.
+
+    The names match when they agree normalized, when they agree with trailing
+    corporate suffix words or pure function words dropped, or when one credit
+    contains the other, as joint ventures and catalog listings do.
+    """
+    curated_words = normalized(curated).split()
+    found_words = normalized(found).split()
+    if not curated_words or not found_words:
+        return False
+    curated_core = strip_suffix_words(curated_words, LABEL_SUFFIX_WORDS)
+    found_core = strip_suffix_words(found_words, LABEL_SUFFIX_WORDS)
+    if curated_core and curated_core == found_core:
+        return True
+    curated_plain = [word for word in curated_words if word not in LABEL_STOP_WORDS]
+    found_plain = [word for word in found_words if word not in LABEL_STOP_WORDS]
+    if curated_plain and curated_plain == found_plain:
+        return True
+    return bool(curated_core and found_core) and (
+        set(curated_core) <= set(found_core) or set(found_core) <= set(curated_core)
     )
 
 
+def _credit_matches(curated_key: str, found_key: str) -> bool:
+    """Check a leading article and one collaborator credit list containing the other."""
+    curated_words, found_words = curated_key.split(), found_key.split()
+    for words, other in ((curated_words, found_words), (found_words, curated_words)):
+        if words[0] == "the" and len(words) > 1 and words[1:] == other:
+            return True
+        credit = {word for word in words if word not in CONNECTOR_WORDS}
+        other_credit = {word for word in other if word not in CONNECTOR_WORDS}
+        if min(len(credit), len(other_credit)) >= MIN_NAME_WORDS and (
+            credit <= other_credit or other_credit <= credit
+        ):
+            return True
+    return False
+
+
+def artist_matches(curated: str, found: str) -> bool:
+    """Confirm an artist against aliases, articles, and collaborator credits.
+
+    The exact normalized credit matches, as does a parenthesized alias of the
+    curated credit, a leading article on either side, and one collaborator
+    credit list containing the other with enough names on the shorter side.
+    """
+    curated_key, found_key = artist_key(curated), artist_key(found)
+    if curated_key == found_key:
+        return True
+    if not curated_key or not found_key:
+        return False
+    without_aliases = artist_key(re.sub(r"\([^)]*\)", " ", curated))
+    aliases = (artist_key(alias) for alias in re.findall(r"\(([^)]*)\)", curated))
+    if found_key == without_aliases or found_key in aliases:
+        return True
+    return _credit_matches(curated_key, found_key)
+
+
+def title_core(value: str) -> list[str]:
+    """Strip edition qualifiers and release-format suffixes from a title."""
+    words = re.sub(r"\s*[(\[][^)\]]*[)\]]", " ", value)
+    words = re.sub(
+        r"\s+(?:[-\u2013\u2014]\s+)?(?:ep|single)$", "", words.strip(), flags=re.IGNORECASE
+    )
+    return normalized(words).split()
+
+
+def _prefix_matches(curated_core: list[str], found_core: list[str]) -> bool:
+    """Check a leading article or one alias word in front of either title."""
+    for words, other in ((curated_core, found_core), (found_core, curated_core)):
+        if words[0] == "the" and len(words) > 1 and words[1:] == other:
+            return True
+        if len(other) >= MIN_NAME_WORDS and len(words) == len(other) + 1 and words[1:] == other:
+            return True
+    return False
+
+
+def _series_segment(raw: str, other: list[str]) -> bool:
+    """Check a series prefix before a colon against the other title."""
+    if ":" not in raw:
+        return False
+    segment = title_core(raw.rsplit(":", 1)[-1])
+    return len(segment) >= MIN_NAME_WORDS and segment == other
+
+
+def title_matches(curated: str, found: str) -> bool:
+    """Confirm a title against edition qualifiers, articles, and series prefixes.
+
+    The normalized titles match after bracketed edition qualifiers and
+    release-format suffixes are dropped. A leading article, one leading alias
+    word, and a series prefix before a colon are also accepted on either side.
+    """
+    curated_core, found_core = title_core(curated), title_core(found)
+    if curated_core == found_core:
+        return True
+    if not curated_core or not found_core:
+        return False
+    if _prefix_matches(curated_core, found_core):
+        return True
+    return _series_segment(curated, found_core) or _series_segment(found, curated_core)
+
+
 def match_result(card: PlannedCard, result: LookupResult) -> tuple[MatchStatus, str | None]:
-    """Require a matching identity or a verified album link from the source."""
+    """Require a compatible edition identity or a verified album link from the source."""
     if not result.artist or not result.title:
         return "no_match", "deadwax found no record identity"
     identity = result.dossier_json.get("identity", {})
@@ -715,18 +835,20 @@ def match_result(card: PlannedCard, result: LookupResult) -> tuple[MatchStatus, 
     known_links = {link["url"] for link in card.links if link.get("type") == "listen"}
     linked = any(link.url in known_links and link.target == "album" for link in result.links)
     found_year = re.match(r"^(\d{4})", result.date or "")
-    compatible = (
-        artist_key(card.artist) == artist_key(result.artist)
-        and title_key(card.title) == title_key(result.title)
-        and (card.year is None or found_year is None or card.year == int(found_year.group(1)))
-        and (
-            not card.label
-            or not result.labels
-            or any(normalized(label) == normalized(card.label) for label in result.labels)
-        )
+    date_conflict = (
+        card.year is not None and found_year is not None and card.year != int(found_year.group(1))
     )
-    if compatible or linked:
-        return "matched", None
+    same_edition = artist_matches(card.artist, result.artist) and title_matches(
+        card.title, result.title
+    )
+    label_conflict = (
+        bool(card.label)
+        and bool(result.labels)
+        and not any(label_matches(label, card.label or "") for label in result.labels)
+    )
+    if (same_edition and not label_conflict) or linked:
+        note = f"found {result.date}; ledger year {card.year}" if date_conflict else None
+        return "matched", note
     return (
         "no_match",
         f"Unconfirmed edition: {result.artist} — {result.title} ({result.date or 'undated'})",
@@ -956,6 +1078,38 @@ async def enrich_card(
     return entry
 
 
+def reconfirm_no_match(cards: Sequence[PlannedCard], cache: LookupCache) -> int:
+    """Re-run the confirmation over complete cached no-match entries.
+
+    A release whose cached dossier matches under the current rules becomes
+    cover-pending, so the next pass selects its cover without a new lookup.
+    """
+    reconfirmed = 0
+    for card in cards:
+        entry = cache.entries.get(card.release_key)
+        if (
+            entry is None
+            or entry.status != "no_match"
+            or entry.result is None
+            or pending_sources(entry)
+            or not current_entry(card, cache)
+        ):
+            continue
+        status, reason = match_result(card, result_from_json(entry.result))
+        if status != "matched":
+            continue
+        cache.entries[card.release_key] = replace(
+            entry,
+            status="cover_pending",
+            reason=reason,
+            updated_at=datetime.now(UTC).isoformat(),
+        )
+        reconfirmed += 1
+    if reconfirmed:
+        cache.save()
+    return reconfirmed
+
+
 async def enrich(
     cards: Sequence[PlannedCard],
     cache: LookupCache,
@@ -964,6 +1118,9 @@ async def enrich(
     retry_no_match: bool,
 ) -> list[QueueItem]:
     """Process pending releases at most two at a time and return the unresolved pairs."""
+    reconfirmed = reconfirm_no_match(cards, cache)
+    if reconfirmed:
+        sys.stdout.write(f"Reconfirmed {reconfirmed} cached no-match releases\n")
     pending = [
         card
         for card in cards
