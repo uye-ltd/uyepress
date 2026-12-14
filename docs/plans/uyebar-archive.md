@@ -333,3 +333,20 @@ Inputs verified: 1 074 unique posts (sha256 `f93c441b…f1d2`) and 2 022 unique 
 - `deadwax[stealth]` (curl-cffi 0.17.1) is installed for the impersonate transport;
   it does not beat Beatport's Cloudflare, which the browser tiers solve in 36–60 s,
   so strict runs should use `UYEPRESS_DEADWAX__ADAPTER_TIMEOUT=90`.
+
+## Multi-release cards — Stage 1 verified (2026-12-15)
+
+- The ledger accepts one to four catalog identities per card. Enrichment keeps the
+  original v5 key and request for existing single-release cards and uses numbered
+  part keys for bundles. Retry, confirmation, cover selection, and the final queue
+  run per part. Bundle-wide listening links cannot confirm individual releases.
+- A read-only check reconciled all 2,070 ledger cards with both VK exports. All 109
+  entries in the working cache remain current. Of those, 73 are complete, 17 await
+  cover selection, and 19 await a retry. The cached covers of the complete entries
+  passed hash verification.
+- All 40 importer tests passed. The full server `poe check` passed with four workers,
+  649 tests, and 96.73% coverage. After the FastAPI restart, `:8010/live` and `:8011/`
+  returned HTTP 200. Client code did not change.
+- Stage 2 adds Postgres part storage and offline apply. Every selected part must
+  finish enrichment as `matched` or `no_match` before apply can write the batch.
+  Live enrichment remains paused.

@@ -26,6 +26,7 @@ from app.tools.import_vk_archive import (
     CoverChoice,
     ImportFailureError,
     LookupCache,
+    Part,
     Paths,
     PlannedCard,
     apply,
@@ -395,7 +396,11 @@ async def test_enrich_retries_and_records_a_failed_lookup(
 ) -> None:
     paths, cards = planned
     entry = await enrich_card(
-        FailingLookup(), FakeDownloader({}), cards[0], None, LookupCache(paths.cache)
+        FailingLookup(),
+        FakeDownloader({}),
+        cards[0].lookup_parts[0],
+        None,
+        LookupCache(paths.cache),
     )
     assert entry.status == "failed"
     assert entry.attempts == 3
@@ -414,7 +419,9 @@ async def test_partial_deadwax_match_is_incomplete(
         },
     )
     lookup = FakeLookup(broken)
-    entry = await enrich_card(lookup, FakeDownloader({}), cards[0], None, LookupCache(paths.cache))
+    entry = await enrich_card(
+        lookup, FakeDownloader({}), cards[0].lookup_parts[0], None, LookupCache(paths.cache)
+    )
     assert entry.status == "failed"
     assert entry.reason is not None
     assert "discogs" in entry.reason
@@ -479,13 +486,142 @@ def install_lookup(monkeypatch: pytest.MonkeyPatch, lookup: RoutingLookup) -> No
     monkeypatch.setattr(import_vk_archive, "open_archive_lookup", open_lookup)
 
 
+def set_ledger_parts(ledger: dict[str, object], parts: object) -> None:
+    releases = ledger["releases"]
+    assert isinstance(releases, dict)
+    releases["k1"]["parts"] = parts
+
+
+@pytest.mark.parametrize(
+    ("parts", "error"),
+    [
+        ([], "array of 1-4"),
+        ([{"artist": "Artist", "title": "Album"}] * 5, "array of 1-4"),
+        (None, "array of 1-4"),
+        ([None], "must be an object"),
+        ([{"title": "Album"}], "non-empty artist"),
+        ([{"artist": "Artist", "title": " "}], "non-empty title"),
+        ([{"artist": "Artist", "title": "Album", "year": True}], "integer or null"),
+        ([{"artist": "Artist", "title": "Album", "label": 17}], "string or null"),
+    ],
+)
+def test_invalid_ledger_parts(tmp_path: Path, parts: object, error: str) -> None:
+    paths, ledger = ledger_files(tmp_path)
+    set_ledger_parts(ledger, parts)
+    with pytest.raises(ImportFailureError, match=error):
+        validate_ledger(ledger, paths)
+
+
+def test_single_part_keeps_key_and_caches_catalog_request(tmp_path: Path) -> None:
+    paths, ledger = ledger_files(tmp_path)
+    legacy = validate_ledger(ledger, paths)
+    cache_with(paths, legacy)
+    cache = LookupCache(paths.cache)
+    assert import_vk_archive.current_entry(legacy[0].lookup_parts[0], cache)
+    assert json.dumps(import_vk_archive.release_request(legacy[0].lookup_parts[0])) == (
+        '{"artist": "Artist", "album": "Album", "year": 2000, "label": "Label"}'
+    )
+
+    set_ledger_parts(ledger, [{"artist": "Catalog artist", "title": "Catalog title"}])
+    card = validate_ledger(ledger, paths)[0]
+    assert (card.artist, card.title) == (legacy[0].artist, legacy[0].title)
+    (part,) = card.lookup_parts
+    assert part.key == "k1"
+    assert import_vk_archive.release_request(part) == {
+        "artist": "Catalog artist",
+        "album": "Catalog title",
+        "year": None,
+        "label": None,
+    }
+    assert not import_vk_archive.current_entry(part, cache)
+
+
+async def test_multi_release_enrichment_resumes_only_pending_parts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    paths, ledger = ledger_files(tmp_path)
+    cache = cache_with(paths, validate_ledger(ledger, paths))
+    legacy = cache.entries["k1"]
+    titles = ("Album", "Second", "Third", "Fourth")
+    set_ledger_parts(
+        ledger, [{"artist": "Artist", "title": title, "year": 2000} for title in titles]
+    )
+    card = validate_ledger(ledger, paths)[0]
+    album_link = result().links[0].url
+    card = replace(card, links=({"type": "listen", "url": album_link},))
+    assert card.parts == tuple(Part("Artist", title, 2000, None) for title in titles)
+    healthy = replace(result(), cover_candidates=())
+
+    async def answer(album: str) -> FakeAnswer:
+        if album == "Third":
+            raise RuntimeError("temporary; Retry-After: 0")
+        if album == "Fourth":
+            raise RuntimeError("rate-limited; asked to wait 120 s; Retry-After: 120")
+        return (result() if album == "Album" else healthy), frozenset(SOURCES)
+
+    lookup = RoutingLookup(answer)
+    install_lookup(monkeypatch, lookup)
+    first_cover, fourth_cover = png(300, 300), png(250, 250)
+    first_candidate, fourth_candidate = result().cover_candidates
+    downloader = FakeDownloader(
+        {first_candidate.url: first_cover, fourth_candidate.url: fourth_cover}
+    )
+    monkeypatch.setattr(import_vk_archive, "_downloader", lambda _client: downloader)
+    args = Namespace(enrich=True, retry_no_match=False)
+    assert await import_vk_archive.run_mode(args, paths, [card], cache) == 2
+    output = capsys.readouterr().out
+    assert "Completed releases: 0/1" in output
+    assert "k1#p3 — discogs: temporary" in output
+    assert "k1#p4 — discogs: rate-limited" in output
+    assert sorted(lookup.calls) == ["Album", "Fourth", "Second", "Third", "Third", "Third"]
+    assert cache.entries["k1"] == legacy
+    assert [cache.entries[part.key].status for part in card.lookup_parts] == [
+        "matched",
+        "no_match",
+        "failed",
+        "failed",
+    ]
+    assert all(
+        cache.entries[part.key].source_outcomes.keys() == set(SOURCES) for part in card.lookup_parts
+    )
+    assert import_vk_archive.cached_cover(cache, cache.entries["k1#p1"]) == first_cover
+    assert "k1#p2,no_match,missing" in paths.report.with_suffix(".covers.csv").read_text()
+
+    async def recover(album: str) -> FakeAnswer:
+        covers = (fourth_candidate,) if album == "Fourth" else ()
+        return replace(healthy, title=album, cover_candidates=covers), frozenset(SOURCES)
+
+    retry = RoutingLookup(recover)
+    install_lookup(monkeypatch, retry)
+    resumed = LookupCache(paths.cache)
+    assert await import_vk_archive.run_mode(args, paths, [card], resumed) == 0
+    assert sorted(retry.calls) == ["Fourth", "Third"]
+    assert "Completed releases: 1/1" in capsys.readouterr().out
+    assert import_vk_archive.cached_cover(resumed, resumed.entries["k1#p4"]) == fourth_cover
+
+
+async def test_apply_refuses_a_bundle_before_part_storage(
+    planned: tuple[Paths, list[PlannedCard]], database_url: str
+) -> None:
+    paths, cards = planned
+    card = cards[0]
+    bundle = replace(card, parts=(*card.parts, Part("Artist", "Second", None, None)))
+    with (
+        open_session(database_url) as session,
+        pytest.raises(ImportFailureError, match="requires part storage"),
+    ):
+        await apply(session, [bundle], LookupCache(paths.cache), paths)
+
+
 async def test_enrichment_queue_does_not_stop_later_releases(
     planned: tuple[Paths, list[PlannedCard]],
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     paths, cards = planned
-    cards.append(replace(cards[0], release_key="k3", title="Later"))
+    cards.append(
+        replace(cards[0], release_key="k3", parts=(replace(cards[0].parts[0], title="Later"),))
+    )
     healthy = replace(result(), cover_candidates=())
     timeout = {
         "source": "discogs",
@@ -561,7 +697,9 @@ async def test_interrupted_enrichment_keeps_completed_release(
     planned: tuple[Paths, list[PlannedCard]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     paths, cards = planned
-    cards.append(replace(cards[0], release_key="k3", title="Later"))
+    cards.append(
+        replace(cards[0], release_key="k3", parts=(replace(cards[0].parts[0], title="Later"),))
+    )
     ready = asyncio.Event()
     waiting = asyncio.Event()
     healthy = replace(result(), cover_candidates=())
@@ -596,11 +734,11 @@ def test_cache_pins_query_version_and_source_set(planned: tuple[Paths, list[Plan
     paths, cards = planned
     cache_with(paths, cards)
     cache = LookupCache(paths.cache)
-    card = cards[0]
+    card = cards[0].lookup_parts[0]
     assert cache.sources == SOURCES
     assert import_vk_archive.current_entry(card, cache)
     assert not import_vk_archive.current_entry(replace(card, label="Other"), cache)
-    entry = cache.entries[card.release_key]
+    entry = cache.entries[card.key]
     saved_version = entry.lookup_version
     entry.lookup_version = "0.0.0"
     assert not import_vk_archive.current_entry(card, cache)
@@ -671,16 +809,16 @@ def test_match_result_rejects_another_record(
     planned: tuple[Paths, list[PlannedCard]],
 ) -> None:
     _, cards = planned
-    assert match_result(cards[0], result("Another"))[0] == "no_match"
-    assert match_result(cards[0], result())[0] == "matched"
-    assert match_result(cards[0], result("Album - EP"))[0] == "matched"
+    assert match_result(cards[0].lookup_parts[0], result("Another"))[0] == "no_match"
+    assert match_result(cards[0].lookup_parts[0], result())[0] == "matched"
+    assert match_result(cards[0].lookup_parts[0], result("Album - EP"))[0] == "matched"
 
 
 def test_match_result_accepts_label_name_variants(
     planned: tuple[Paths, list[PlannedCard]],
 ) -> None:
     _, cards = planned
-    card = replace(cards[0], label="Kebko")
+    card = replace(cards[0].lookup_parts[0], label="Kebko")
     for labels in (("Kebko Music",), ("Kebko Records",), ("Werkdiscs / Kebko",)):
         assert match_result(card, replace(result(), labels=labels))[0] == "matched"
     assert match_result(card, replace(result(), labels=("Dais Records",)))[0] == "no_match"
@@ -690,7 +828,7 @@ def test_match_result_rejects_a_conflicting_label(
     planned: tuple[Paths, list[PlannedCard]],
 ) -> None:
     _, cards = planned
-    card = replace(cards[0], label="Hanson")
+    card = replace(cards[0].lookup_parts[0], label="Hanson")
     found = replace(result(), labels=("Dais Records",))
     assert match_result(card, found)[0] == "no_match"
 
@@ -699,11 +837,11 @@ def test_match_result_accepts_artist_aliases_and_collaborators(
     planned: tuple[Paths, list[PlannedCard]],
 ) -> None:
     _, cards = planned
-    card = replace(cards[0], artist="A.A.L (Artist)")
+    card = replace(cards[0].lookup_parts[0], artist="A.A.L (Artist)")
     assert match_result(card, result())[0] == "matched"
-    card = replace(cards[0], artist="The Artist")
+    card = replace(cards[0].lookup_parts[0], artist="The Artist")
     assert match_result(card, result())[0] == "matched"
-    card = replace(cards[0], artist="Anat Ben-David")
+    card = replace(cards[0].lookup_parts[0], artist="Anat Ben-David")
     found = replace(result(), artist="Anat Ben David, Anna Dennis, Richard Scott")
     assert match_result(card, found)[0] == "matched"
 
@@ -713,11 +851,11 @@ def test_match_result_accepts_title_edition_variants(
 ) -> None:
     _, cards = planned
     for variant in ("Album EP", "Album (Deluxe Edition)", "The Album"):
-        assert match_result(cards[0], result(variant))[0] == "matched"
-    card = replace(cards[0], title="Cassette Memories Vol. 3: South of the Border")
+        assert match_result(cards[0].lookup_parts[0], result(variant))[0] == "matched"
+    card = replace(cards[0].lookup_parts[0], title="Cassette Memories Vol. 3: South of the Border")
     edition = replace(result(), title="South of the Border (Cassette Memories Volume Three)")
     assert match_result(card, edition)[0] == "matched"
-    card = replace(cards[0], title="Angels Rig Hook")
+    card = replace(cards[0].lookup_parts[0], title="Angels Rig Hook")
     assert match_result(card, result("AS Angels Rig Hook"))[0] == "matched"
 
 
@@ -725,7 +863,7 @@ def test_match_result_records_a_date_note_for_a_reissue(
     planned: tuple[Paths, list[PlannedCard]],
 ) -> None:
     _, cards = planned
-    status, reason = match_result(cards[0], replace(result(), date="2026-11-06"))
+    status, reason = match_result(cards[0].lookup_parts[0], replace(result(), date="2026-11-06"))
     assert status == "matched"
     assert reason == "found 2026-11-06; ledger year 2000"
 
@@ -734,11 +872,11 @@ def test_match_result_keeps_edition_traps_unmatched(
     planned: tuple[Paths, list[PlannedCard]],
 ) -> None:
     _, cards = planned
-    card = replace(cards[0], title="Mecanica I-IV")
+    card = replace(cards[0].lookup_parts[0], title="Mecanica I-IV")
     assert match_result(card, result("Mecanica IV"))[0] == "no_match"
-    card = replace(cards[0], title="BLD (& Remixes)")
+    card = replace(cards[0].lookup_parts[0], title="BLD (& Remixes)")
     assert match_result(card, result("BLD Remixes A"))[0] == "no_match"
-    card = replace(cards[0], title="Live at College Street Music Hall May 26")
+    card = replace(cards[0].lookup_parts[0], title="Live at College Street Music Hall May 26")
     found = result("Live At College Street Music Hall May 26, 2017")
     assert match_result(card, found)[0] == "no_match"
 
@@ -750,7 +888,7 @@ def test_reconfirm_no_match_flips_only_confirmable_entries(
     cache = LookupCache(paths.cache)
     cache.entries[cards[0].release_key] = CacheEntry(
         status="no_match",
-        request=import_vk_archive.release_request(cards[0]),
+        request=import_vk_archive.release_request(cards[0].lookup_parts[0]),
         reason="Unconfirmed edition: Artist — Album (2000)",
         result=result_to_json(replace(result(), labels=("Label Records",), cover_candidates=())),
         source_outcomes={name: {"status": "ok", "reason": None} for name in cache.sources},
@@ -758,13 +896,15 @@ def test_reconfirm_no_match_flips_only_confirmable_entries(
     )
     cache.entries[cards[1].release_key] = CacheEntry(
         status="no_match",
-        request=import_vk_archive.release_request(cards[1]),
+        request=import_vk_archive.release_request(cards[1].lookup_parts[0]),
         reason="deadwax found no record identity",
         result=result_to_json(replace(result(), artist="", title="", cover_candidates=())),
         source_outcomes={name: {"status": "ok", "reason": None} for name in cache.sources},
         updated_at=datetime.now(UTC).isoformat(),
     )
-    assert import_vk_archive.reconfirm_no_match(cards, cache) == 1
+    assert (
+        import_vk_archive.reconfirm_no_match([card.lookup_parts[0] for card in cards], cache) == 1
+    )
     assert cache.entries[cards[0].release_key].status == "cover_pending"
     assert cache.entries[cards[1].release_key].status == "no_match"
     reloaded = LookupCache(paths.cache)
@@ -778,7 +918,7 @@ async def test_enrich_reconfirms_a_cached_no_match_release(
     cache = LookupCache(paths.cache)
     cache.entries[cards[0].release_key] = CacheEntry(
         status="no_match",
-        request=import_vk_archive.release_request(cards[0]),
+        request=import_vk_archive.release_request(cards[0].lookup_parts[0]),
         reason="Unconfirmed edition: Artist — Album (2000)",
         result=result_to_json(replace(result(), labels=("Label Records",), cover_candidates=())),
         source_outcomes={name: {"status": "ok", "reason": None} for name in cache.sources},
@@ -855,7 +995,7 @@ def test_missing_source_decision_is_refused(tmp_path: Path) -> None:
 
 def test_various_artists_requires_a_compilation(planned: tuple[Paths, list[PlannedCard]]) -> None:
     _, cards = planned
-    assert match_result(replace(cards[0], artist="VA"), result())[0] == "no_match"
+    assert match_result(replace(cards[0].lookup_parts[0], artist="VA"), result())[0] == "no_match"
 
 
 async def test_lock_survives_import_transactions(

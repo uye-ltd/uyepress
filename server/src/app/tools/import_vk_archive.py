@@ -6,7 +6,7 @@ Usage:
         --ledger var/uyebar-archive/ledger.json --cache var/uyebar-archive/lookup-cache.json
 
 ``--dry-run`` is the default and only reads the database. ``--enrich`` performs one deadwax
-lookup per confirmed release and caches the request, result, version, and cover candidate.
+lookup per release part and caches the request, result, version, and cover candidate.
 ``--apply`` writes the cards from the ledger and cache in one transaction per release.
 """
 
@@ -63,6 +63,7 @@ FORMAT: Final[str] = "uyebar-archive-ledger/1"
 CACHE_VERSION: Final[int] = 5
 IMPORT_LOCK: Final[int] = 728_913_461
 MAX_ATTEMPTS: Final[int] = 3
+MAX_PARTS: Final[int] = 4
 LOOKUP_CONCURRENCY: Final[int] = 2
 NORMAL_SOURCE_OUTCOMES: Final[frozenset[str]] = frozenset({"not_found", "no_match"})
 RETRY_BASE: Final[float] = 2.0
@@ -120,6 +121,24 @@ class SourcePost:
 
 
 @dataclass(frozen=True, slots=True)
+class Part:
+    """The catalog identity of one release on a card."""
+
+    artist: str
+    title: str
+    year: int | None
+    label: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class LookupPart(Part):
+    """A catalog identity with its cache key and verified listening links."""
+
+    key: str
+    listening_urls: frozenset[str]
+
+
+@dataclass(frozen=True, slots=True)
 class PlannedCard:
     """One release from the ledger, ready for a lookup or an import."""
 
@@ -136,11 +155,30 @@ class PlannedCard:
     date_reason: str | None
     source_playlists: tuple[dict[str, object], ...]
     primary_post_id: str | None
+    parts: tuple[Part, ...]
 
     @property
     def body(self) -> dict[str, object] | None:
         """The first source text, or None for a card without text."""
         return next((post.body for post in self.texts if post.body), None)
+
+    @property
+    def lookup_parts(self) -> tuple[LookupPart, ...]:
+        """Address the lookups in ledger order, keeping the legacy singleton key."""
+        single = len(self.parts) == 1
+        # A listening link attached to a bundle cannot identify a particular member.
+        urls = frozenset(link["url"] for link in self.links if link.get("type") == "listen")
+        return tuple(
+            LookupPart(
+                part.artist,
+                part.title,
+                part.year,
+                part.label,
+                key=self.release_key if single else f"{self.release_key}#p{index}",
+                listening_urls=urls if single else frozenset(),
+            )
+            for index, part in enumerate(self.parts, start=1)
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -522,6 +560,27 @@ def release_sources(release: Mapping[str, object]) -> tuple[list[str], list[str]
     )
 
 
+def parse_parts(raw: object) -> tuple[Part, ...]:
+    """Validate explicitly supplied catalog identities."""
+    if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_PARTS:
+        raise ValueError(f"parts must be an array of 1-{MAX_PARTS} releases")
+    parts: list[Part] = []
+    for index, item in enumerate(raw, start=1):
+        if not isinstance(item, dict):
+            raise ValueError(f"part {index} must be an object")
+        artist, title, year, label = (item.get(key) for key in ("artist", "title", "year", "label"))
+        if not isinstance(artist, str) or not artist.strip():
+            raise ValueError(f"part {index} needs a non-empty artist")
+        if not isinstance(title, str) or not title.strip():
+            raise ValueError(f"part {index} needs a non-empty title")
+        if year is not None and (not isinstance(year, int) or isinstance(year, bool)):
+            raise ValueError(f"part {index} year must be an integer or null")
+        if label is not None and not isinstance(label, str):
+            raise ValueError(f"part {index} label must be a string or null")
+        parts.append(Part(artist, title, year, label))
+    return tuple(parts)
+
+
 def planned_card(
     key: str,
     release: Mapping[str, object],
@@ -531,6 +590,8 @@ def planned_card(
 ) -> PlannedCard:
     """Build one release plan and validate its sources and text."""
     artist, title = release_identity(release)
+    year = optional_int(release.get("year"))
+    label = optional_str(release.get("label"))
     post_ids, playlist_ids = release_sources(release)
     source_posts = source_posts_for(key, post_ids, posts, texts)
     source_playlists = source_playlists_for(playlist_ids, playlists)
@@ -548,8 +609,8 @@ def planned_card(
         release_key=str(release.get("release_key") or key),
         artist=artist,
         title=title,
-        year=optional_int(release.get("year")),
-        label=optional_str(release.get("label")),
+        year=year,
+        label=label,
         tags=tags,
         links=links,
         texts=tuple(source_posts),
@@ -563,6 +624,9 @@ def planned_card(
         ).vk_id
         if source_posts
         else None,
+        parts=parse_parts(release["parts"])
+        if "parts" in release
+        else (Part(artist, title, year, label),),
     )
     post_date = max((post.published_at for post in source_posts if post.published_at), default=None)
     dates = [parse_moment(playlist["updated_at"]) for playlist in source_playlists]
@@ -825,29 +889,30 @@ def title_matches(curated: str, found: str) -> bool:
     return _series_segment(curated, found_core) or _series_segment(found, curated_core)
 
 
-def match_result(card: PlannedCard, result: LookupResult) -> tuple[MatchStatus, str | None]:
+def match_result(part: LookupPart, result: LookupResult) -> tuple[MatchStatus, str | None]:
     """Require a compatible edition identity or a verified album link from the source."""
     if not result.artist or not result.title:
         return "no_match", "deadwax found no record identity"
     identity = result.dossier_json.get("identity", {})
     if not isinstance(identity, dict) or identity.get("kind") not in {"record", "album"}:
         return "no_match", "deadwax identity is not an album"
-    known_links = {link["url"] for link in card.links if link.get("type") == "listen"}
-    linked = any(link.url in known_links and link.target == "album" for link in result.links)
+    linked = any(
+        link.url in part.listening_urls and link.target == "album" for link in result.links
+    )
     found_year = re.match(r"^(\d{4})", result.date or "")
     date_conflict = (
-        card.year is not None and found_year is not None and card.year != int(found_year.group(1))
+        part.year is not None and found_year is not None and part.year != int(found_year.group(1))
     )
-    same_edition = artist_matches(card.artist, result.artist) and title_matches(
-        card.title, result.title
+    same_edition = artist_matches(part.artist, result.artist) and title_matches(
+        part.title, result.title
     )
     label_conflict = (
-        bool(card.label)
+        bool(part.label)
         and bool(result.labels)
-        and not any(label_matches(label, card.label or "") for label in result.labels)
+        and not any(label_matches(label, part.label or "") for label in result.labels)
     )
     if (same_edition and not label_conflict) or linked:
-        note = f"found {result.date}; ledger year {card.year}" if date_conflict else None
+        note = f"found {result.date}; ledger year {part.year}" if date_conflict else None
         return "matched", note
     return (
         "no_match",
@@ -989,9 +1054,9 @@ def source_outcomes(
     return outcomes
 
 
-def release_request(card: PlannedCard) -> dict[str, object]:
+def release_request(part: LookupPart) -> dict[str, object]:
     """Return the inputs sent to deadwax for this release."""
-    return {"artist": card.artist, "album": card.title, "year": card.year, "label": card.label}
+    return {"artist": part.artist, "album": part.title, "year": part.year, "label": part.label}
 
 
 def pending_sources(entry: CacheEntry) -> dict[str, str]:
@@ -1003,14 +1068,14 @@ def pending_sources(entry: CacheEntry) -> dict[str, str]:
     }
 
 
-def save_entry(cache: LookupCache, card: PlannedCard, entry: CacheEntry) -> None:
+def save_entry(cache: LookupCache, part: LookupPart, entry: CacheEntry) -> None:
     """Checkpoint one release before waiting or starting another operation."""
-    cache.entries[card.release_key] = entry
+    cache.entries[part.key] = entry
     cache.save()
 
 
 async def lookup_with_retries(
-    lookup: ArchiveLookup, card: PlannedCard, previous: CacheEntry | None, cache: LookupCache
+    lookup: ArchiveLookup, part: LookupPart, previous: CacheEntry | None, cache: LookupCache
 ) -> CacheEntry:
     """Retry the full deadwax pipeline and checkpoint the outcome of every attempt."""
     count = previous.attempts if previous is not None else 0
@@ -1018,7 +1083,7 @@ async def lookup_with_retries(
         result: LookupResult | None = None
         try:
             found, completed = await lookup.lookup_archive(
-                card.artist, card.title, year=card.year, label=card.label
+                part.artist, part.title, year=part.year, label=part.label
             )
         except Exception as exc:  # noqa: BLE001 - a lookup failure is local to this release
             reason = str(exc) or type(exc).__name__
@@ -1031,21 +1096,21 @@ async def lookup_with_retries(
 
         entry = CacheEntry(
             status="failed",
-            request=release_request(card),
+            request=release_request(part),
             attempts=count + attempt,
             updated_at=datetime.now(UTC).isoformat(),
             source_outcomes=outcomes,
         )
         unresolved = pending_sources(entry)
         if result is not None and not unresolved:
-            status, entry.reason = match_result(card, result)
+            status, entry.reason = match_result(part, result)
             entry.status = "cover_pending" if status == "matched" else status
             entry.result = result_to_json(result)
-            save_entry(cache, card, entry)
+            save_entry(cache, part, entry)
             return entry
 
         entry.reason = "; ".join(f"{name}: {reason}" for name, reason in unresolved.items())
-        save_entry(cache, card, entry)
+        save_entry(cache, part, entry)
         if attempt < MAX_ATTEMPTS:
             delay = retry_delay(entry.reason, attempt)
             if futile_retry(entry.reason, delay):
@@ -1057,7 +1122,7 @@ async def lookup_with_retries(
 async def enrich_card(
     lookup: ArchiveLookup,
     downloader: CoverDownloader,
-    card: PlannedCard,
+    part: LookupPart,
     previous: CacheEntry | None,
     cache: LookupCache,
 ) -> CacheEntry:
@@ -1068,7 +1133,7 @@ async def enrich_card(
         and previous.status in {"matched", "cover_pending"}
         and previous.result is not None
         and not pending_sources(previous)
-        else await lookup_with_retries(lookup, card, previous, cache)
+        else await lookup_with_retries(lookup, part, previous, cache)
     )
     if entry.status not in {"matched", "cover_pending"} or entry.result is None:
         return entry
@@ -1086,31 +1151,31 @@ async def enrich_card(
         if cover is not None
         else None,
     )
-    save_entry(cache, card, entry)
+    save_entry(cache, part, entry)
     return entry
 
 
-def reconfirm_no_match(cards: Sequence[PlannedCard], cache: LookupCache) -> int:
+def reconfirm_no_match(card_parts: Sequence[LookupPart], cache: LookupCache) -> int:
     """Re-run the confirmation over complete cached no-match entries.
 
     A release whose cached dossier matches under the current rules becomes
     cover-pending, so the next pass selects its cover without a new lookup.
     """
     reconfirmed = 0
-    for card in cards:
-        entry = cache.entries.get(card.release_key)
+    for part in card_parts:
+        entry = cache.entries.get(part.key)
         if (
             entry is None
             or entry.status != "no_match"
             or entry.result is None
             or pending_sources(entry)
-            or not current_entry(card, cache)
+            or not current_entry(part, cache)
         ):
             continue
-        status, reason = match_result(card, result_from_json(entry.result))
+        status, reason = match_result(part, result_from_json(entry.result))
         if status != "matched":
             continue
-        cache.entries[card.release_key] = replace(
+        cache.entries[part.key] = replace(
             entry,
             status="cover_pending",
             reason=reason,
@@ -1130,16 +1195,17 @@ async def enrich(
     retry_no_match: bool,
 ) -> list[QueueItem]:
     """Process pending releases at most two at a time and return the unresolved pairs."""
-    reconfirmed = reconfirm_no_match(cards, cache)
+    card_parts = [part for card in cards for part in card.lookup_parts]
+    reconfirmed = reconfirm_no_match(card_parts, cache)
     if reconfirmed:
         sys.stdout.write(f"Reconfirmed {reconfirmed} cached no-match releases\n")
     pending = [
-        card
-        for card in cards
-        if not current_entry(card, cache)
-        or not complete_entry(cache.entries[card.release_key])
-        or invalid_cached_cover(cache, cache.entries[card.release_key])
-        or (retry_no_match and cache.entries[card.release_key].status == "no_match")
+        part
+        for part in card_parts
+        if not current_entry(part, cache)
+        or not complete_entry(cache.entries[part.key])
+        or invalid_cached_cover(cache, cache.entries[part.key])
+        or (retry_no_match and cache.entries[part.key].status == "no_match")
     ]
     if not pending:
         return []
@@ -1149,8 +1215,8 @@ async def enrich(
     if unready:
         details = ", ".join(f"{name} ({state})" for name, state in unready.items())
         return [
-            (card.release_key, name, unready.get(name, f"preflight blocked by {details}"))
-            for card in pending
+            (part.key, name, unready.get(name, f"preflight blocked by {details}"))
+            for part in pending
             for name in cache.sources
         ]
 
@@ -1162,10 +1228,10 @@ async def enrich(
         work = iter(pending)
 
         async def run() -> None:
-            for card in work:
-                previous = cache.entries[card.release_key] if current_entry(card, cache) else None
-                entry = await enrich_card(lookup, downloader, card, previous, cache)
-                sys.stdout.write(f"{card.release_key}: {entry.status}\n")
+            for part in work:
+                previous = cache.entries[part.key] if current_entry(part, cache) else None
+                entry = await enrich_card(lookup, downloader, part, previous, cache)
+                sys.stdout.write(f"{part.key}: {entry.status}\n")
                 sys.stdout.flush()
 
         async with asyncio.TaskGroup() as group:
@@ -1173,9 +1239,9 @@ async def enrich(
                 group.create_task(run())
 
     return [
-        (card.release_key, name, reason)
-        for card in pending
-        for name, reason in pending_sources(cache.entries[card.release_key]).items()
+        (part.key, name, reason)
+        for part in pending
+        for name, reason in pending_sources(cache.entries[part.key]).items()
     ]
 
 
@@ -1184,13 +1250,13 @@ def _downloader(client: httpx.AsyncClient) -> CoverDownloader:
     return HttpCoverDownloader(client)
 
 
-def current_entry(card: PlannedCard, cache: LookupCache) -> bool:
+def current_entry(part: LookupPart, cache: LookupCache) -> bool:
     """Check the request, deadwax version, and exact source set."""
-    entry = cache.entries.get(card.release_key)
+    entry = cache.entries.get(part.key)
     return (
         entry is not None
         and entry.lookup_version == version("deadwax")
-        and entry.request == release_request(card)
+        and entry.request == release_request(part)
         and entry.source_outcomes.keys() == set(cache.sources)
     )
 
@@ -1230,26 +1296,23 @@ def invalid_cached_cover(cache: LookupCache, entry: CacheEntry) -> bool:
 
 def cache_ready(cards: Sequence[PlannedCard], cache: LookupCache) -> None:
     """Verify every selected release and its local cover before the first write."""
-    missing = [card.release_key for card in cards if card.release_key not in cache.entries]
+    parts = [part for card in cards for part in card.lookup_parts]
+    missing = [part.key for part in parts if part.key not in cache.entries]
     if missing:
         raise ImportFailureError(f"Missing lookup entries: {', '.join(missing)}")
-    stale = [card.release_key for card in cards if not current_entry(card, cache)]
+    stale = [part.key for part in parts if not current_entry(part, cache)]
     if stale:
         raise ImportFailureError(f"Stale lookup entries: {', '.join(stale)}")
-    pending = [
-        card.release_key for card in cards if not complete_entry(cache.entries[card.release_key])
-    ]
+    pending = [part.key for part in parts if not complete_entry(cache.entries[part.key])]
     if pending:
         raise ImportFailureError(f"Incomplete deadwax source coverage: {', '.join(pending)}")
-    for card in cards:
-        data = cached_cover(cache, cache.entries[card.release_key])
+    for part in parts:
+        data = cached_cover(cache, cache.entries[part.key])
         if data is not None:
             try:
                 image_dimensions(data)
             except InvalidImageError as exc:
-                raise ImportFailureError(
-                    f"Invalid cached cover for {card.release_key}: {exc}"
-                ) from exc
+                raise ImportFailureError(f"Invalid cached cover for {part.key}: {exc}") from exc
 
 
 def check_database(
@@ -1265,27 +1328,27 @@ def check_database(
             if row is not None and row.body != (post.body or EMPTY_DOC):
                 conflicts.append(post.vk_id)
     new = [card for card in cards if card.release_key not in existing]
+    parts = [part for card in cards for part in card.lookup_parts]
     return DryRunChecks(
         existing=sorted(existing),
         new=new,
         slug_suffixes=sum(1 for card in new if slug_base(card.artist, card.title) in slugs),
         post_conflicts=conflicts,
-        missing_cache=[card.release_key for card in cards if card.release_key not in cache.entries],
+        missing_cache=[part.key for part in parts if part.key not in cache.entries],
         stale_cache=[
-            card.release_key
-            for card in cards
-            if card.release_key in cache.entries and not current_entry(card, cache)
+            part.key
+            for part in parts
+            if part.key in cache.entries and not current_entry(part, cache)
         ],
         incomplete_sources=[
-            card.release_key
-            for card in cards
-            if (entry := cache.entries.get(card.release_key)) is not None
-            and not complete_entry(entry)
+            part.key
+            for part in parts
+            if (entry := cache.entries.get(part.key)) is not None and not complete_entry(entry)
         ],
         invalid_covers=[
-            card.release_key
-            for card in cards
-            if (entry := cache.entries.get(card.release_key)) is not None
+            part.key
+            for part in parts
+            if (entry := cache.entries.get(part.key)) is not None
             and invalid_cached_cover(cache, entry)
         ],
     )
@@ -1401,6 +1464,8 @@ async def apply(
     store: FileCoverStore | None = None,
 ) -> list[str]:
     """Hold an advisory lock on a dedicated connection through the entire import."""
+    if any(len(card.parts) > 1 for card in cards):
+        raise ImportFailureError("Applying multi-release archive cards requires part storage")
     engine = session.get_bind()
     if not isinstance(engine, Engine):
         raise ImportFailureError("Import requires an engine-backed database session")
@@ -1519,17 +1584,15 @@ def write_covers_csv(paths: Paths, cards: Sequence[PlannedCard], cache: LookupCa
                 "reason",
             ]
         )
-        for card in cards:
-            entry = cache.entries.get(card.release_key)
+        for part in (part for card in cards for part in card.lookup_parts):
+            entry = cache.entries.get(part.key)
             if entry is None:
-                writer.writerow(
-                    [card.release_key, "missing", "missing", "", "", "", "", "no lookup"]
-                )
+                writer.writerow([part.key, "missing", "missing", "", "", "", "", "no lookup"])
                 continue
             if entry.cover is not None:
                 writer.writerow(
                     [
-                        card.release_key,
+                        part.key,
                         entry.status,
                         "stored",
                         entry.cover.get("url", ""),
@@ -1545,7 +1608,7 @@ def write_covers_csv(paths: Paths, cards: Sequence[PlannedCard], cache: LookupCa
                 if entry.status == "matched"
                 else "no confirmed deadwax match"
             )
-            writer.writerow([card.release_key, entry.status, "missing", "", "", "", "", reason])
+            writer.writerow([part.key, entry.status, "missing", "", "", "", "", reason])
     return target
 
 
@@ -1554,9 +1617,10 @@ def report(
 ) -> None:
     """Write the import report and its per-release cover table."""
     selected_entries = {
-        card.release_key: cache.entries[card.release_key]
+        part.key: cache.entries[part.key]
         for card in cards
-        if card.release_key in cache.entries
+        for part in card.lookup_parts
+        if part.key in cache.entries
     }
     matched = sum(1 for entry in selected_entries.values() if entry.status == "matched")
     no_match = sum(1 for entry in selected_entries.values() if entry.status == "no_match")
@@ -1675,7 +1739,10 @@ async def run_mode(
             retry_no_match=args.retry_no_match,
         )
         report(paths, cache, cards, [])
-        incomplete = len({key for key, _, _ in queue})
+        pending_keys = {key for key, _, _ in queue}
+        incomplete = sum(
+            any(part.key in pending_keys for part in card.lookup_parts) for card in cards
+        )
         sys.stdout.write(f"Completed releases: {len(cards) - incomplete}/{len(cards)}\n")
         sys.stdout.write(f"Pending release-source pairs: {len(queue)}\n")
         for key, name, reason in queue:
