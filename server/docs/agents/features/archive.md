@@ -78,9 +78,12 @@ public reader are read-only for them.
   before enrichment for browser-backed requests.
 - Two releases run concurrently with up to three lookup attempts per release per run.
   Retries use exponential backoff or a `Retry-After` from the error message, capped at
-  60 seconds. Exhausting attempts leaves the release queued and frees a slot for the
-  next one. At the end, the command prints the completed release count and each pending
-  release and source with its reason. A nonempty queue returns exit code 2.
+  60 seconds. A source that asks to wait longer than the scheduled backoff stops the
+  release's retries immediately: the source cannot recover before the next attempt, and
+  retrying would only hammer its rolling window. Exhausting attempts leaves the release
+  queued and frees a slot for the next one. At the end, the command prints the completed
+  release count and each pending release and source with its reason. A nonempty queue
+  returns exit code 2.
 - Cache v5 atomically records each attempt, including the request, deadwax version, and
   the outcome of every selected source. A source must emit a completion event to count
   as successful or absent. Failed, blocked, rate-limited, timed-out, skipped, and
@@ -91,14 +94,22 @@ public reader are read-only for them.
   saved once coverage is complete, before downloading the cover. The cover winner is
   recorded with its SHA-256.
 - Restart with the same cache path to reuse completed releases and finished lookups
-  awaiting cover selection. For a release with unfinished sources, deadwax v0.8.0
-  reruns the full pipeline. See [deadwax](../../../../docs/agents/deadwax.md#archive-resume)
-  for the replay API needed to reuse individual adapter results. `--retry-no-match`
-  also rechecks completed releases with no confirmed match.
+  awaiting cover selection. Each `--enrich` pass first re-runs the current confirmation
+  over complete cached no-match entries: a release whose cached dossier now matches
+  becomes cover-pending and only needs its cover, without a new lookup. For a release
+  with unfinished sources, deadwax v0.8.0 reruns the full pipeline. See
+  [deadwax](../../../../docs/agents/deadwax.md#archive-resume) for the replay API
+  needed to reuse individual adapter results. `--retry-no-match` also rechecks
+  completed releases with no confirmed match through the sources.
 - Confirm a matching normalized artist and title with compatible edition metadata, or
   use a verified listening link shared by the ledger and the deadwax album result.
-  Keep the curated artist and title on the card. Record unconfirmed editions in the
-  import report for review.
+  Matching tolerates label corporate suffixes, function words, and joint credits;
+  artist aliases in parentheses, leading articles, and collaborator credit lists; and
+  title edition qualifiers, release-format suffixes, leading articles, one leading
+  alias word, and series prefixes before a colon. A year difference on a confirmed
+  identity records a date note in the report instead of a rejection. Keep the curated
+  artist and title on the card. Record unconfirmed editions in the import report for
+  review.
 - The cover winner is the unique front-cover candidate with the largest real width ×
   height after EXIF orientation and before normalization; a tie keeps deadwax order. The
   winner is cached locally and stored through `FileCoverStore` as a JPEG up to 2560 px
