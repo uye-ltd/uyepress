@@ -570,11 +570,17 @@ def test_cache_pins_query_version_and_source_set(planned: tuple[Paths, list[Plan
     assert not import_vk_archive.current_entry(card, cache)
 
 
-async def test_archive_omits_lastfm_from_preflight_and_lookup(
+async def test_archive_omits_excluded_sources_from_preflight_and_lookup(
     planned: tuple[Paths, list[PlannedCard]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     paths, cards = planned
-    states = {"lastfm": "missing_credential", "soundcloud": "ready", "discogs": "ready"}
+    states = {
+        "lastfm": "missing_credential",
+        "phonica": "ready",
+        "rateyourmusic": "ready",
+        "soundcloud": "ready",
+        "discogs": "ready",
+    }
     monkeypatch.setattr(import_vk_archive, "album_source_states", lambda _settings=None: states)
 
     @asynccontextmanager

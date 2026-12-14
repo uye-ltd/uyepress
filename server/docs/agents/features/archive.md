@@ -71,7 +71,7 @@ public reader are read-only for them.
   Original listening links outside the fixed service slots are kept as extra links.
 - `--enrich` looks up each release with `artist`, `title`, `year`, and `label`, with
   `artwork_min_size` unset. It checks the configuration of all album adapters, including
-  SoundCloud and excluding Last.fm. Start [TRAWL](../../../../docs/agents/local-dev.md#trawl)
+  SoundCloud and excluding Last.fm, Phonica, and Rate Your Music. Start [TRAWL](../../../../docs/agents/local-dev.md#trawl)
   before enrichment for browser-backed requests.
 - Two releases run concurrently with up to three lookup attempts per release per run.
   Retries use exponential backoff or a `Retry-After` from the error message, capped at

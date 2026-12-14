@@ -61,7 +61,7 @@ from app.services.techpart import (
 
 FORMAT: Final[str] = "uyebar-archive-ledger/1"
 CACHE_VERSION: Final[int] = 5
-ARCHIVE_EXCLUDED_SOURCES: Final[frozenset[str]] = frozenset({"lastfm"})
+ARCHIVE_EXCLUDED_SOURCES: Final[frozenset[str]] = frozenset({"lastfm", "phonica", "rateyourmusic"})
 IMPORT_LOCK: Final[int] = 728_913_461
 MAX_ATTEMPTS: Final[int] = 3
 LOOKUP_CONCURRENCY: Final[int] = 2

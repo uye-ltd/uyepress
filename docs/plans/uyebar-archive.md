@@ -316,3 +316,20 @@ Inputs verified: 1 074 unique posts (sha256 `f93c441b…f1d2`) and 2 022 unique 
   Full server `poe check` passed with four workers, 627 tests, and 96.57% coverage.
   After the FastAPI restart, `:8010/live` and `:8011/` returned 200. Live source
   diagnostics and target import remain separate sessions.
+
+### Source diagnostics follow-up (2026-12-14)
+
+- Live per-source diagnostics on `0comeups-one-deep` and `18-artists-untitled` confirmed
+  the archive failures were mostly budget-driven: `lookup_config()` never passed the
+  adapter timeout to deadwax's per-request HTTP timeout, so TRAWL scrapes kept a 13 s
+  ceiling regardless of `UYEPRESS_DEADWAX__ADAPTER_TIMEOUT`. Wiring the timeout let
+  beatport, forcedexposure, bleep, boomkat, allmusic, and albumoftheyear complete on both
+  releases (beatport, boomkat, and albumoftheyear matched `0comeups - One Deep`).
+- Phonica (Sucuri 403 on the search API path, tier 3, 1.6–2.3 s) and Rate Your Music
+  (403 at max tier or `about:neterror`) refuse the TRAWL browser deterministically, so
+  they are excluded from archive enrichment by user decision, like Last.fm. Re-check them
+  with single-source lookups after a TRAWL image or egress change. TRAWL browser pool
+  stays at 1: two browsers drive the container to its 3 GiB memory limit.
+- `deadwax[stealth]` (curl-cffi 0.17.1) is installed for the impersonate transport;
+  it does not beat Beatport's Cloudflare, which the browser tiers solve in 36–60 s,
+  so strict runs should use `UYEPRESS_DEADWAX__ADAPTER_TIMEOUT=90`.
