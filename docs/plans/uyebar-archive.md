@@ -268,3 +268,15 @@ Inputs verified: 1 074 unique posts (sha256 `f93c441b…f1d2`) and 2 022 unique 
   did not change in this stage.
 - Next audit stage is the Archive source-link and shared-text fix. The importer
   concurrency, matching and offline cover work follow in Stage 3.
+
+## Audit follow-up — Stages 2 and 3 (2026-12-14)
+
+- Stage 2 now links the newest post or the dated playlist from the public card.
+  New imports store authorial text once in VK posts. The server check passed with
+  617 tests, and all 11 focused reader tests passed.
+- Stage 3 adds a dedicated PostgreSQL lock connection and SHA-256 verified cover
+  bytes for offline apply. A live import in the new `uyepress_archive_recheck_20261214`
+  database verified three cards, three v0.8.0 dossiers and covers, four post links,
+  and zero duplicated review bodies. All 12 focused importer tests passed.
+- Full v0.8.0 enrichment and offline apply are still in progress against the separate
+  verification database. Stage 4 is pending.

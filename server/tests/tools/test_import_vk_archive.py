@@ -1,20 +1,22 @@
 import hashlib
 import io
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-import httpx
 import pytest
 from PIL import Image
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from app.infra.covers import FileCoverStore
 from app.infra.models import ArchiveCard, ArchiveCardPost, Cover, Dossier, Review, VkPost
-from app.services.covers import InvalidImageError
+from app.services.covers import InvalidImageError, StoredImage
 from app.services.lookup import CoverCandidate, LinkCandidate, LookupResult, TagCandidate
 from app.tools.import_vk_archive import (
+    IMPORT_LOCK,
     CacheEntry,
+    CoverChoice,
     ImportFailureError,
     LookupCache,
     Paths,
@@ -52,7 +54,7 @@ def result(title: str = "Album") -> LookupResult:
         tags=(TagCandidate("techno", "genre", 5.0, 2), TagCandidate("ambient", "style", 1.0, 1)),
         links=(LinkCandidate("bandcamp", "https://deadwax.bandcamp.com/album/x", "album", 2),),
         dossier_json={"identity": {"kind": "record"}},
-        deadwax_version="0.6.0",
+        deadwax_version="0.8.0",
         cover_candidates=(
             CoverCandidate("https://covers.example/a.jpg", 3000, 3000, "discogs"),
             CoverCandidate("https://covers.example/b.jpg", 2600, 2600, "musicbrainz"),
@@ -202,38 +204,31 @@ class FailingLookup:
         raise RuntimeError("temporary; Retry-After: 0")
 
 
-def cache_with(paths: Paths, *, matched: bool = True) -> LookupCache:
+def cache_with(paths: Paths, cards: list[PlannedCard]) -> LookupCache:
     cache = LookupCache(paths.cache)
-    cache.entries["k1"] = _entry("matched", result())
-    cache.entries["k2"] = _entry("no_match" if not matched else "matched", result())
+    url = "https://covers.example/a.jpg"
+    checksum = cache.store_cover(CoverChoice(url, "discogs", 3000, 3000, png(3000, 3000)))
+    for card in cards:
+        cache.entries[card.release_key] = CacheEntry(
+            status="matched",
+            request={
+                "artist": card.artist,
+                "album": card.title,
+                "year": card.year,
+                "label": card.label,
+            },
+            result=result_to_json(result()),
+            updated_at=datetime.now(UTC).isoformat(),
+            cover={
+                "url": url,
+                "source": "discogs",
+                "width": 3000,
+                "height": 3000,
+                "sha256": checksum,
+            },
+        )
     cache.save()
     return cache
-
-
-def _entry(status: str, value: LookupResult) -> CacheEntry:
-    return CacheEntry(
-        status=status,  # type: ignore[arg-type]
-        request={"artist": "Artist", "album": "Album"},
-        result=result_to_json(value),
-        reason=None if status == "matched" else "no match",
-        attempts=1,
-        updated_at=datetime.now(UTC).isoformat(),
-        cover={
-            "url": "https://covers.example/a.jpg",
-            "source": "discogs",
-            "width": 3000,
-            "height": 3000,
-        }
-        if status == "matched"
-        else None,
-    )
-
-
-def cover_client() -> httpx.AsyncClient:
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, content=png(3000, 3000), headers={"content-type": "image/png"})
-
-    return httpx.AsyncClient(transport=httpx.MockTransport(handler))
 
 
 @pytest.fixture
@@ -248,7 +243,7 @@ async def test_apply_creates_cards_texts_dossier_and_cover(
     database_url: str,
 ) -> None:
     paths, cards = planned
-    cache = cache_with(paths)
+    cache = cache_with(paths, cards)
     session = open_session(database_url)
     try:
         created = await apply(
@@ -256,7 +251,6 @@ async def test_apply_creates_cards_texts_dossier_and_cover(
             cards,
             cache,
             paths,
-            client=cover_client(),
             store=FileCoverStore(paths.covers),
         )
     finally:
@@ -295,7 +289,7 @@ async def test_second_apply_creates_nothing(
     planned: tuple[Paths, list[PlannedCard]], database_url: str
 ) -> None:
     paths, cards = planned
-    cache = cache_with(paths)
+    cache = cache_with(paths, cards)
     session = open_session(database_url)
     try:
         await apply(
@@ -303,7 +297,6 @@ async def test_second_apply_creates_nothing(
             cards,
             cache,
             paths,
-            client=cover_client(),
             store=FileCoverStore(paths.covers),
         )
         again = await apply(
@@ -311,7 +304,6 @@ async def test_second_apply_creates_nothing(
             cards,
             cache,
             paths,
-            client=cover_client(),
             store=FileCoverStore(paths.covers),
         )
     finally:
@@ -328,7 +320,7 @@ async def test_apply_without_a_lookup_entry_is_refused(
     session = open_session(database_url)
     try:
         with pytest.raises(ImportFailureError, match="Missing lookup entries"):
-            await apply(session, cards, cache, paths, client=cover_client())
+            await apply(session, cards, cache, paths)
     finally:
         session.close()
 
@@ -337,29 +329,20 @@ async def test_bad_cover_rolls_back_the_card_and_files(
     planned: tuple[Paths, list[PlannedCard]], database_url: str
 ) -> None:
     paths, cards = planned
-    cache = cache_with(paths)
+    cache = cache_with(paths, cards)
     cache.entries = {"k1": cache.entries["k1"]}
     session = open_session(database_url)
     try:
+        cover = cache.entries["k1"].cover
+        assert cover is not None
+        cover["sha256"] = cache.store_cover(
+            CoverChoice("https://a", "source", 1, 1, b"not an image")
+        )
         with pytest.raises(InvalidImageError):
-            await apply(
-                session,
-                cards[:1],
-                cache,
-                paths,
-                client=httpx.AsyncClient(
-                    transport=httpx.MockTransport(
-                        lambda request: httpx.Response(
-                            200,
-                            content=b"not an image",
-                            headers={"content-type": "image/jpeg"},
-                        )
-                    )
-                ),
-            )
+            await apply(session, cards[:1], cache, paths)
     finally:
         session.close()
-    assert not paths.covers.exists() or not any(paths.covers.iterdir())
+    assert not list(paths.covers.rglob("*.jpg"))
     session = open_session(database_url)
     try:
         assert session.scalar(select(func.count()).select_from(Review)) == 0
@@ -396,8 +379,10 @@ async def test_cover_choice_uses_real_area_and_keeps_deadwax_order() -> None:
 async def test_enrich_retries_and_records_a_failed_lookup(
     planned: tuple[Paths, list[PlannedCard]],
 ) -> None:
-    _paths, cards = planned
-    entry = await enrich_card(FailingLookup(), FakeDownloader({}), cards[0], None)
+    paths, cards = planned
+    entry = await enrich_card(
+        FailingLookup(), FakeDownloader({}), cards[0], None, LookupCache(paths.cache)
+    )
     assert entry.status == "failed"
     assert entry.attempts == 3
     assert entry.cover is None
@@ -409,6 +394,7 @@ def test_match_result_rejects_another_record(
     _, cards = planned
     assert match_result(cards[0], result("Another"))[0] == "no_match"
     assert match_result(cards[0], result())[0] == "matched"
+    assert match_result(cards[0], result("Album - EP"))[0] == "matched"
 
 
 async def test_dry_run_does_not_write(
@@ -455,3 +441,30 @@ def test_missing_source_decision_is_refused(tmp_path: Path) -> None:
     del posts["p3"]
     with pytest.raises(ImportFailureError, match="source IDs"):
         validate_ledger(ledger, paths)
+
+
+def test_various_artists_requires_a_compilation(planned: tuple[Paths, list[PlannedCard]]) -> None:
+    _, cards = planned
+    assert match_result(replace(cards[0], artist="VA"), result())[0] == "no_match"
+
+
+async def test_lock_survives_import_transactions(
+    planned: tuple[Paths, list[PlannedCard]],
+    database_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    paths, cards = planned
+    cache = cache_with(paths, cards)
+    with open_session(database_url) as other, open_session(database_url) as session:
+        save = FileCoverStore.save
+
+        async def checked_save(
+            store: FileCoverStore, review_id: str, cover_id: str, data: bytes
+        ) -> StoredImage:
+            locked = other.scalar(text("SELECT pg_try_advisory_lock(:key)"), {"key": IMPORT_LOCK})
+            assert locked is False
+            return await save(store, review_id, cover_id, data)
+
+        monkeypatch.setattr(FileCoverStore, "save", checked_save)
+        assert len(await apply(session, cards, cache, paths)) == 2
+        assert other.scalar(text("SELECT pg_try_advisory_lock(:key)"), {"key": IMPORT_LOCK}) is True

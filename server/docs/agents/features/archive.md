@@ -72,7 +72,7 @@ public reader are read-only for them.
 - `--enrich` runs one deadwax lookup per confirmed `release_key` with `artist`, `title`,
   `year`, and `label`, through the existing adapter with `artwork_min_size` unset. It caches
   the request, the full result, the deadwax version, the status (`matched`, `no_match`, or
-  `failed`), and the winning cover. Two lookups run at a time; temporary errors are retried
+  `failed`), and the winning cover with its SHA-256. Two lookups run at a time; temporary errors are retried
   with exponential backoff, or with a `Retry-After` found in the error message. Re-running
   continues unfinished entries; a `failed` entry gets at most three attempts, and
   `--retry-no-match` re-evaluates an earlier absence after the source list or matcher changes.
@@ -80,19 +80,20 @@ public reader are read-only for them.
   `UYEPRESS_DEADWAX__BROWSER_BACKEND=trawl`. The archive source set is `itunes`, `odesli`,
   `bandcamp`, `discogs`, `wikipedia`, `genius`, `albumoftheyear`, `bleep`, `boomkat`,
   `allmusic`, `pitchfork`, `quietus`, `ra`, `spotify`, `youtube`, and `soundcloud`.
-- A title or artist that contains the other, or a title with the same token set, counts as
-  the same release (edition subtitles and features are common). A year difference alone is
-  recorded as a date note, not as an identity conflict; the authorial ledger year stays on
-  the card.
+- Confirm a matching normalized artist and title with compatible edition metadata, or
+  use a verified listening link shared by the ledger and the deadwax album result.
+  Keep the curated artist and title on the card. Record unconfirmed editions in the
+  import report for review.
 - The cover winner is the unique front-cover candidate with the largest real width ×
   height after EXIF orientation and before normalization; a tie keeps deadwax order. The
-  winner is stored through `FileCoverStore` as a JPEG up to 2560 px with a thumbnail.
+  winner is cached locally and stored through `FileCoverStore` as a JPEG up to 2560 px
+  with a thumbnail.
 - `--apply` requires a cached lookup outcome for every selected release that is not already
   loaded. It writes the review, archive card, source posts, many-to-many links, dossier
   (only on a confirmed match), technology part, and cover in one transaction per release,
-  under `pg_try_advisory_lock`. Existing `release_key`s are skipped. Files written by a
-  failed release are removed; the cache keeps the prepared review and cover ids between
-  attempts.
+  under `pg_try_advisory_lock` on a dedicated connection. Apply reads and verifies the
+  cached cover files locally. Existing `release_key`s are skipped. The cache keeps the
+  prepared review and cover ids so a retry can recover files owned by the import.
 - The canonical VK URL is built from the VK id, so the two posts without a source
   `post_url` still open. Author hashtags and verified listening links override deadwax;
   deadwax fills the rest and supplies the references. A card without a match is imported

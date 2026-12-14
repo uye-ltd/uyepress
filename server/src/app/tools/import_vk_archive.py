@@ -13,16 +13,14 @@ lookup per confirmed release and caches the request, result, version, and cover 
 import argparse
 import asyncio
 import csv
-import difflib
 import hashlib
 import json
 import re
-import shutil
 import sys
 import uuid
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
@@ -31,13 +29,13 @@ from urllib.parse import urlsplit
 
 import httpx
 from PIL import ImageOps
-from sqlalchemy import create_engine, select, text
+from sqlalchemy import Engine, create_engine, select, text
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import NullPool
 
 from app.config import Settings, load_settings
 from app.infra.cover_downloader import HttpCoverDownloader
-from app.infra.covers import FileCoverStore, open_image
+from app.infra.covers import FileCoverStore, normalize, open_image
 from app.infra.db import MIGRATION_DRIVER, with_driver
 from app.infra.deadwax import open_deadwax_lookup
 from app.infra.models import ArchiveCard, ArchiveCardPost, Cover, Dossier, Review, VkPost
@@ -60,12 +58,10 @@ from app.services.techpart import (
 )
 
 FORMAT: Final[str] = "uyebar-archive-ledger/1"
-CACHE_VERSION: Final[int] = 1
+CACHE_VERSION: Final[int] = 2
 IMPORT_LOCK: Final[int] = 728_913_461
 MAX_ATTEMPTS: Final[int] = 3
 LOOKUP_CONCURRENCY: Final[int] = 2
-DOWNLOAD_CONCURRENCY: Final[int] = 3
-MAX_CANDIDATES: Final[int] = 40
 ARCHIVE_LOOKUP_SOURCES: Final[tuple[str, ...]] = (
     "itunes",
     "odesli",
@@ -87,9 +83,6 @@ ARCHIVE_LOOKUP_SOURCES: Final[tuple[str, ...]] = (
 RETRY_BASE: Final[float] = 2.0
 RETRY_MAX: Final[float] = 60.0
 RETRY_AFTER: Final[re.Pattern[str]] = re.compile(r"retry[- ]after[:\s]+(\d+)", re.IGNORECASE)
-MATCH_TITLE: Final[float] = 0.55
-MATCH_ARTIST: Final[float] = 0.5
-MIN_CONTAINED_TITLE: Final[int] = 4
 EMPTY_DOC: Final[dict[str, object]] = {"type": "doc", "content": []}
 
 
@@ -152,6 +145,7 @@ class CoverChoice:
     source: str
     width: int
     height: int
+    data: bytes = field(repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -164,6 +158,7 @@ class DryRunChecks:
     post_conflicts: list[str]
     missing_cache: list[str]
     stale_cache: list[str]
+    invalid_covers: list[str]
 
 
 @dataclass
@@ -177,6 +172,7 @@ class CacheEntry:
     attempts: int = 1
     updated_at: str = ""
     cover: dict[str, object] | None = None
+    lookup_version: str = field(default_factory=lambda: version("deadwax"))
 
 
 @final
@@ -205,9 +201,26 @@ class LookupCache:
                 attempts=raw.get("attempts", 1),
                 updated_at=raw.get("updated_at", ""),
                 cover=raw.get("cover"),
+                lookup_version=raw.get("lookup_version", ""),
             )
         self.prepared = data.get("prepared", {})
         self.committed = set(data.get("committed", []))
+
+    def store_cover(self, choice: CoverChoice) -> str:
+        """Store the downloaded winner by its SHA-256."""
+        checksum = hashlib.sha256(choice.data).hexdigest()
+        path = self.cover_path(checksum)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(".tmp")
+        temporary.write_bytes(choice.data)
+        temporary.replace(path)
+        return checksum
+
+    def cover_path(self, checksum: object) -> Path:
+        """Resolve a validated checksum to a cached file."""
+        if not isinstance(checksum, str) or re.fullmatch(r"[a-f0-9]{64}", checksum) is None:
+            raise ImportFailureError("Invalid cached cover checksum")
+        return self.path.with_suffix(".artwork") / checksum
 
     def save(self) -> None:
         """Write the cache atomically at its configured path."""
@@ -223,6 +236,7 @@ class LookupCache:
                     "attempts": entry.attempts,
                     "updated_at": entry.updated_at,
                     "cover": entry.cover,
+                    "lookup_version": entry.lookup_version,
                 }
                 for key, entry in self.entries.items()
             },
@@ -666,43 +680,45 @@ def normalized(value: str) -> str:
     return " ".join(re.sub(r"[^\w\s]", " ", value.casefold()).split())
 
 
-def title_matches(left: str, right: str) -> bool:
-    """Whether two titles name the same release, allowing edition subtitles."""
-    left, right = normalized(left), normalized(right)
-    if left == right or set(left.split()) == set(right.split()):
-        return True
-    if (left in right or right in left) and min(len(left), len(right)) >= MIN_CONTAINED_TITLE:
-        return True
-    return difflib.SequenceMatcher(None, left, right).ratio() >= MATCH_TITLE
+def artist_key(value: str) -> str:
+    """Canonicalize explicit compilation credits for identity matching."""
+    key = normalized(value)
+    return "va" if key in {"v a", "various", "various artists"} else key
 
 
-def artist_matches(left: str, right: str) -> bool:
-    """Whether two artist credits name the same act, allowing features and aliases."""
-    left, right = normalized(left), normalized(right)
-    if left in {"va", "various artists"} or right in {"va", "various artists"}:
-        return True
-    if left in right or right in left:
-        return True
-    return difflib.SequenceMatcher(None, left, right).ratio() >= MATCH_ARTIST
+def title_key(value: str) -> str:
+    """Ignore provider suffixes describing the release format."""
+    return normalized(
+        re.sub(r"\s+[-\u2013\u2014]\s+(?:ep|single)$", "", value.strip(), flags=re.IGNORECASE)
+    )
 
 
 def match_result(card: PlannedCard, result: LookupResult) -> tuple[str, str | None]:
-    """Decide whether a deadwax result is the same release."""
+    """Require a matching identity or a verified album link from the source."""
     if not result.artist or not result.title:
         return "no_match", "deadwax found no record identity"
-    if not title_matches(card.title, result.title) or not artist_matches(
-        card.artist, result.artist
-    ):
-        return "no_match", f"deadwax returned {result.artist} — {result.title}"
-    note = None
-    if card.year is not None and result.date is not None:
-        found = re.match(r"^(\d{4})", result.date)
-        if found and abs(card.year - int(found.group(1))) > 1:
-            note = f"deadwax date {result.date} differs from ledger year {card.year}"
     identity = result.dossier_json.get("identity", {})
-    if isinstance(identity, dict) and identity.get("kind") not in {"record", "album"}:
+    if not isinstance(identity, dict) or identity.get("kind") not in {"record", "album"}:
         return "no_match", "deadwax identity is not an album"
-    return "matched", note
+    known_links = {link["url"] for link in card.links if link.get("type") == "listen"}
+    linked = any(link.url in known_links and link.target == "album" for link in result.links)
+    found_year = re.match(r"^(\d{4})", result.date or "")
+    compatible = (
+        artist_key(card.artist) == artist_key(result.artist)
+        and title_key(card.title) == title_key(result.title)
+        and (card.year is None or found_year is None or card.year == int(found_year.group(1)))
+        and (
+            not card.label
+            or not result.labels
+            or any(normalized(label) == normalized(card.label) for label in result.labels)
+        )
+    )
+    if compatible or linked:
+        return "matched", None
+    return (
+        "no_match",
+        f"Unconfirmed edition: {result.artist} — {result.title} ({result.date or 'undated'})",
+    )
 
 
 def author_tags(card: PlannedCard) -> tuple[str, ...]:
@@ -759,47 +775,60 @@ def build_tech(card: PlannedCard, result: LookupResult | None) -> tuple[TechPart
         else initial_tech(card.artist, card.title, card.year, card.label)
     )
     tags = author_tags(card)
-    tech = replace(auto, tags=tags) if tags else auto
+    source = initial_tech(card.artist, card.title, card.year, card.label)
+    tech = replace(auto, artist=source.artist, title=source.title, tags=tags or auto.tags)
     links, extras = author_links(card, tech.links)
     return normalize_tech(replace(tech, links=links, extra_links=extras)), auto
 
 
-async def measure(
-    candidate: CoverCandidate, downloader: CoverDownloader, gate: asyncio.Semaphore
-) -> tuple[CoverCandidate, int, int] | None:
-    """Download one cover and return its EXIF-aware dimensions."""
-    try:
-        async with gate:
-            data = await downloader.fetch(candidate.url)
-        image = ImageOps.exif_transpose(open_image(data))
-        return candidate, image.width, image.height
-    except CoverDownloadError, InvalidImageError, httpx.HTTPError, OSError:
-        return None
+def image_dimensions(data: bytes) -> tuple[int, int]:
+    """Measure the decoded cover before resize."""
+    with open_image(data) as image:
+        return ImageOps.exif_transpose(image).size
 
 
 async def choose_cover(
     candidates: Sequence[CoverCandidate], downloader: CoverDownloader
 ) -> CoverChoice | None:
-    """Pick the candidate with the largest real area; ties keep deadwax order."""
-    gate = asyncio.Semaphore(DOWNLOAD_CONCURRENCY)
-    measured = await asyncio.gather(
-        *(measure(candidate, downloader, gate) for candidate in candidates[:MAX_CANDIDATES])
-    )
-    ranked = [item for item in measured if item is not None]
-    if not ranked:
-        return None
-    candidate, width, height = max(
-        ranked, key=lambda item: (item[1] * item[2], -ranked.index(item))
-    )
-    return CoverChoice(candidate.url, candidate.source, width, height)
+    """Pick the usable front cover with the largest original area."""
+    winner: CoverChoice | None = None
+    seen: set[str] = set()
+    for candidate in candidates:
+        if candidate.url in seen:
+            continue
+        seen.add(candidate.url)
+        try:
+            data = await downloader.fetch(candidate.url)
+            width, height = await asyncio.to_thread(image_dimensions, data)
+            if winner is None or width * height > winner.width * winner.height:
+                await asyncio.to_thread(normalize, data)
+                winner = CoverChoice(candidate.url, candidate.source, width, height, data)
+        except CoverDownloadError, InvalidImageError, OSError:
+            continue
+    return winner
 
 
-def retry_delay(exc: BaseException, attempt: int) -> float:
+def retry_delay(reason: str, attempt: int) -> float:
     """Back off exponentially, or honor a Retry-After in the message."""
-    match = RETRY_AFTER.search(str(exc))
+    match = RETRY_AFTER.search(reason)
     if match:
         return min(float(match.group(1)), RETRY_MAX)
     return min(RETRY_BASE**attempt, RETRY_MAX)
+
+
+def temporary_lookup_problem(card: PlannedCard, result: LookupResult) -> str | None:
+    """Retry source failures when the remaining sources cannot confirm the release."""
+    problems = result.dossier_json.get("errors", ())
+    if not isinstance(problems, list) or match_result(card, result)[0] == "matched":
+        return None
+    return next(
+        (
+            str(item.get("reason") or item["kind"])
+            for item in problems
+            if isinstance(item, dict) and item.get("kind") in {"failed", "timeout", "rate_limited"}
+        ),
+        None,
+    )
 
 
 async def lookup_with_retries(
@@ -814,16 +843,23 @@ async def lookup_with_retries(
                 year=card.year,
                 label=card.label,
             )
-            return result, None, attempt
+            problem = temporary_lookup_problem(card, result)
+            if problem is None or attempt == attempts:
+                return result, problem, attempt
+            await asyncio.sleep(retry_delay(problem, attempt))
         except Exception as exc:  # noqa: BLE001 - retry temporary lookup failures
             if attempt == attempts:
                 return None, str(exc) or type(exc).__name__, attempt
-            await asyncio.sleep(retry_delay(exc, attempt))
+            await asyncio.sleep(retry_delay(str(exc), attempt))
     return None, "lookup did not run", attempts
 
 
 async def enrich_card(
-    lookup: object, downloader: CoverDownloader, card: PlannedCard, previous: CacheEntry | None
+    lookup: object,
+    downloader: CoverDownloader,
+    card: PlannedCard,
+    previous: CacheEntry | None,
+    cache: LookupCache,
 ) -> CacheEntry:
     """Look up one release, choose its cover, and build a cache entry."""
     result, error, attempts = await lookup_with_retries(
@@ -856,7 +892,7 @@ async def enrich_card(
             "label": card.label,
         },
         result=result_to_json(result),
-        reason=reason,
+        reason="; ".join(filter(None, (reason, error))) or None,
         attempts=(previous.attempts if previous is not None else 0) + attempts,
         updated_at=now,
         cover={
@@ -864,6 +900,7 @@ async def enrich_card(
             "source": cover.source,
             "width": cover.width,
             "height": cover.height,
+            "sha256": cache.store_cover(cover),
         }
         if cover is not None
         else None,
@@ -893,7 +930,9 @@ async def enrich(
     pending = [
         card
         for card in cards
-        if not terminal(cache.entries.get(card.release_key), retry_failed, retry_no_match)
+        if not current_entry(card, cache)
+        or invalid_cached_cover(cache, cache.entries[card.release_key])
+        or not terminal(cache.entries.get(card.release_key), retry_failed, retry_no_match)
     ]
     if not pending:
         sys.stdout.write("Nothing to enrich\n")
@@ -909,7 +948,11 @@ async def enrich(
         async def run(card: PlannedCard) -> None:
             async with gate:
                 entry = await enrich_card(
-                    lookup, downloader, card, cache.entries.get(card.release_key)
+                    lookup,
+                    downloader,
+                    card,
+                    cache.entries.get(card.release_key) if current_entry(card, cache) else None,
+                    cache,
                 )
             async with lock:
                 cache.entries[card.release_key] = entry
@@ -925,11 +968,51 @@ def _downloader(client: httpx.AsyncClient) -> CoverDownloader:
     return HttpCoverDownloader(client)
 
 
+def current_entry(card: PlannedCard, cache: LookupCache) -> bool:
+    """Check that the outcome was generated for this request and deadwax version."""
+    entry = cache.entries.get(card.release_key)
+    return (
+        entry is not None
+        and entry.lookup_version == version("deadwax")
+        and entry.request
+        == {"artist": card.artist, "album": card.title, "year": card.year, "label": card.label}
+    )
+
+
+def cached_cover(cache: LookupCache, entry: CacheEntry) -> bytes | None:
+    """Read verified cover bytes without contacting the source."""
+    if entry.cover is None:
+        return None
+    checksum = entry.cover.get("sha256")
+    path = cache.cover_path(checksum)
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        raise ImportFailureError(f"Cached cover is missing: {path.name}") from exc
+    if hashlib.sha256(data).hexdigest() != checksum:
+        raise ImportFailureError(f"Cached cover has changed: {path.name}")
+    return data
+
+
+def invalid_cached_cover(cache: LookupCache, entry: CacheEntry) -> bool:
+    """Report a cover that needs to be downloaded again."""
+    try:
+        cached_cover(cache, entry)
+    except ImportFailureError:
+        return True
+    return False
+
+
 def cache_ready(cards: Sequence[PlannedCard], cache: LookupCache) -> None:
     """Refuse apply without a pinned lookup for every release that is not already loaded."""
     missing = [card.release_key for card in cards if card.release_key not in cache.entries]
     if missing:
         raise ImportFailureError(f"Missing lookup entries: {', '.join(missing)}")
+    stale = [card.release_key for card in cards if not current_entry(card, cache)]
+    if stale:
+        raise ImportFailureError(f"Stale lookup entries: {', '.join(stale)}")
+    for card in cards:
+        cached_cover(cache, cache.entries[card.release_key])
 
 
 def check_database(
@@ -945,7 +1028,6 @@ def check_database(
             if row is not None and row.body != (post.body or EMPTY_DOC):
                 conflicts.append(post.vk_id)
     new = [card for card in cards if card.release_key not in existing]
-    installed = version("deadwax")
     return DryRunChecks(
         existing=sorted(existing),
         new=new,
@@ -955,17 +1037,13 @@ def check_database(
         stale_cache=[
             card.release_key
             for card in cards
+            if card.release_key in cache.entries and not current_entry(card, cache)
+        ],
+        invalid_covers=[
+            card.release_key
+            for card in cards
             if (entry := cache.entries.get(card.release_key)) is not None
-            and (
-                (entry.result or {}).get("deadwax_version") != installed
-                or entry.request
-                != {
-                    "artist": card.artist,
-                    "album": card.title,
-                    "year": card.year,
-                    "label": card.label,
-                }
-            )
+            and invalid_cached_cover(cache, entry)
         ],
     )
 
@@ -980,6 +1058,7 @@ def print_dry_run(cards: Sequence[PlannedCard], checks: DryRunChecks) -> None:
         f"VK post conflicts: {len(checks.post_conflicts)}",
         f"Missing cache entries: {len(checks.missing_cache)}",
         f"Stale cache entries: {len(checks.stale_cache)}",
+        f"Invalid cached covers: {len(checks.invalid_covers)}",
         f"Without text: {sum(1 for card in cards if card.body is None)}",
         f"Without date: {sum(1 for card in cards if card.published_at is None)}",
     ]
@@ -1069,86 +1148,62 @@ def apply_card_data(  # noqa: PLR0913 - one persisted value per argument
     session.flush()
 
 
-async def apply(  # noqa: PLR0913 - one import resource per argument
+async def apply(
     session: Session,
     cards: Sequence[PlannedCard],
     cache: LookupCache,
     paths: Paths,
     *,
-    client: httpx.AsyncClient | None = None,
     store: FileCoverStore | None = None,
 ) -> list[str]:
-    """Import selected releases one transaction at a time."""
-    existing = set(session.scalars(select(ArchiveCard.release_key)))
-    taken = set(session.scalars(select(Review.slug)))
-    session.commit()
-    cache_ready([card for card in cards if card.release_key not in existing], cache)
-    locked = session.execute(
-        text("SELECT pg_try_advisory_lock(:key)"), {"key": IMPORT_LOCK}
-    ).scalar()
-    session.commit()
-    if not locked:
-        raise ImportFailureError("Another archive import holds the import lock")
-    try:
-        if client is not None:
-            return await _apply(
-                session,
-                cards,
-                cache,
-                paths,
-                client,
-                store or FileCoverStore(paths.covers),
-                existing,
-                taken,
+    """Hold an advisory lock on a dedicated connection through the entire import."""
+    engine = session.get_bind()
+    if not isinstance(engine, Engine):
+        raise ImportFailureError("Import requires an engine-backed database session")
+    with engine.connect() as lock:
+        if not lock.scalar(text("SELECT pg_try_advisory_lock(:key)"), {"key": IMPORT_LOCK}):
+            raise ImportFailureError("Another archive import holds the import lock")
+        try:
+            existing = set(session.scalars(select(ArchiveCard.release_key)))
+            taken = set(session.scalars(select(Review.slug)))
+            session.commit()
+            new = [card for card in cards if card.release_key not in existing]
+            cache_ready(new, cache)
+            return await apply_new(
+                session, new, cache, store or FileCoverStore(paths.covers), taken
             )
-        async with httpx.AsyncClient(follow_redirects=True, timeout=30.0) as owned:
-            return await _apply(
-                session,
-                cards,
-                cache,
-                paths,
-                owned,
-                store or FileCoverStore(paths.covers),
-                existing,
-                taken,
-            )
-    finally:
-        session.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": IMPORT_LOCK})
-        session.commit()
+        finally:
+            lock.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": IMPORT_LOCK})
 
 
-async def _apply(  # noqa: PLR0913, PLR0917 - one import resource per argument
+async def apply_new(
     session: Session,
     cards: Sequence[PlannedCard],
     cache: LookupCache,
-    paths: Paths,
-    client: httpx.AsyncClient,
     store: FileCoverStore,
-    existing: set[str],
     taken: set[str],
 ) -> list[str]:
-    """Import the selected cards with an open HTTP client and cover store."""
+    """Write each new release and track only files owned by the import."""
     created: list[str] = []
     for card in cards:
-        if card.release_key in existing:
-            continue
         entry = cache.entries[card.release_key]
+        data = cached_cover(cache, entry)
         slug = unique_slug(slug_base(card.artist, card.title), taken)
         taken.add(slug)
         review_id = stable_id(f"{card.release_key}:review")
         cover_id = stable_id(f"{card.release_key}:cover")
-        shutil.rmtree(paths.covers / review_id, ignore_errors=True)
-        cache.prepared[card.release_key] = {
-            "review_id": review_id,
-            "cover_id": cover_id,
-        }
+        prepared: dict[str, object] = {"review_id": review_id, "cover_id": cover_id}
+        directory = store.root / review_id
+        if directory.exists():
+            if cache.prepared.get(card.release_key) != prepared:
+                raise ImportFailureError(f"Unowned cover directory for {card.release_key}")
+            await store.delete(review_id, cover_id)
+        cache.prepared[card.release_key] = prepared
         cache.save()
         try:
-            await apply_one(session, card, entry, store, client, review_id, cover_id, slug)
+            await apply_one(session, card, entry, store, data, review_id, cover_id, slug)
         except BaseException:
-            shutil.rmtree(paths.covers / review_id, ignore_errors=True)
-            cache.prepared.pop(card.release_key, None)
-            cache.save()
+            await store.delete(review_id, cover_id)
             raise
         cache.prepared.pop(card.release_key, None)
         cache.committed.add(card.release_key)
@@ -1162,7 +1217,7 @@ async def apply_one(  # noqa: PLR0913, PLR0917 - one persisted value per argumen
     card: PlannedCard,
     entry: CacheEntry,
     store: FileCoverStore,
-    client: httpx.AsyncClient,
+    data: bytes | None,
     review_id: str,
     cover_id: str,
     slug: str,
@@ -1177,10 +1232,7 @@ async def apply_one(  # noqa: PLR0913, PLR0917 - one persisted value per argumen
             slug=slug,
             now=datetime.now(UTC),
         )
-        if entry.cover is None:
-            return
-        data = await _cover_bytes(client, entry)
-        if data is None:
+        if entry.cover is None or data is None:
             return
         stored = await store.save(review_id, cover_id, data)
         session.add(
@@ -1203,26 +1255,6 @@ async def apply_one(  # noqa: PLR0913, PLR0917 - one persisted value per argumen
         review = session.get(Review, review_id)
         if review is not None:
             review.cover_id = cover_id
-
-
-async def _cover_bytes(client: httpx.AsyncClient, entry: CacheEntry) -> bytes | None:
-    """Fetch the cached winner, then any remaining cover candidate."""
-    downloader = HttpCoverDownloader(client)
-    candidates = [entry.cover] if entry.cover is not None else []
-    if entry.result is not None:
-        result = result_from_json(entry.result)
-        candidates += [
-            {"url": candidate.url, "source": candidate.source}
-            for candidate in result.cover_candidates
-        ]
-    for candidate in candidates:
-        if candidate is None:
-            continue
-        try:
-            return await downloader.fetch(str(candidate["url"]))
-        except CoverDownloadError:
-            continue
-    return None
 
 
 def write_covers_csv(paths: Paths, cards: Sequence[PlannedCard], cache: LookupCache) -> Path:
