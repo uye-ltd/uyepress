@@ -203,10 +203,11 @@ Inputs verified: 1 074 unique posts (sha256 `f93c441b…f1d2`) and 2 022 unique 
 
 ### Source expansion and no-match retry (2026-12-14)
 
-- The archive lookup set is now the credential-free core plus Wikipedia, ListenBrainz,
-  SecondHandSongs, KEXP, NTS, Hardwax, Soundohm, WFMU, PressReviews, RA, and YouTube (18
-  sources). Sources that need extra credentials (`genius`, `soundcloud`, `lastfm`) and the
-  browser-only shops/catalogues are deliberately left out of the bulk pass.
+- The historical bulk pass used 18 sources. Current runs pin deadwax v0.8.0 and use
+  `itunes`, `odesli`, `bandcamp`, `discogs`, `wikipedia`, `genius`, `albumoftheyear`,
+  `bleep`, `boomkat`, `allmusic`, `pitchfork`, `quietus`, `ra`, `spotify`, `youtube`,
+  and `soundcloud`. uyepress always uses [TRAWL](../agents/local-dev.md#trawl) for
+  deadwax's browser-backed requests.
 - Matching now accepts edition subtitles, features, and prefix/suffix variants of the artist
   and title; a year difference alone is recorded as a date note, not a no-match. The first
   full pass had 301 no-match entries, 34 of them only because of a reissue/compilation year
@@ -216,6 +217,9 @@ Inputs verified: 1 074 unique posts (sha256 `f93c441b…f1d2`) and 2 022 unique 
 ### Full enrich result (2026-12-14)
 
 - All 2 070 releases have a cached lookup: 1 862 matched, 208 no_match, 0 failed.
+- Run `--enrich --retry-no-match` with the existing lookup cache to re-evaluate the
+  remaining 208 no-match entries using v0.8.0. This refreshes the cache. A subsequent
+  apply still skips cards already present in the selected database.
 - The no-match retry converted 93 entries, including the reissue/compilation year cases and
   the edition/feature-title cases; 28 matched cards keep a date note in the report.
 - 99 matched cards have no downloadable front cover; 208 no-match cards have no dossier or

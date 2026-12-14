@@ -11,6 +11,7 @@ from deadwax import (
     CacheSettings,
     Deadwax,
     Dossier,
+    HttpSettings,
     Link,
     LookupConfig,
     PerSourceSettings,
@@ -37,6 +38,8 @@ def lookup_config(settings: Settings) -> LookupConfig:
         {
             "lastfm": {"api_key": credentials.lastfm_api_key},
             "discogs": {"token": credentials.discogs_token},
+            "genius": {"token": credentials.genius_token},
+            "soundcloud": {"client_id": credentials.soundcloud_client_id},
             "spotify": {
                 "client_id": settings.spotify.client_id,
                 "client_secret": settings.spotify.client_secret,
@@ -45,6 +48,9 @@ def lookup_config(settings: Settings) -> LookupConfig:
         },
     )
     return LookupConfig(
+        http=HttpSettings.model_validate(
+            {"browser_backend": credentials.browser_backend, "trawl_url": credentials.trawl_url}
+        ),
         cache=CacheSettings(path=settings.deadwax_cache_path),
         adapter_timeout=credentials.adapter_timeout,
         concurrency=credentials.concurrency,

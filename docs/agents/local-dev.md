@@ -7,6 +7,7 @@ Run installers and `docker compose` from the repository root.
 | FastAPI  | `dev.uyepress.local`       | 8010 | `./scripts/install-launch-agent.sh`      |
 | Vite     | `dev.uyepress.vite.local`  | 8011 | `./scripts/install-vite-launch-agent.sh` |
 | Postgres | compose service `postgres` | 5433 | `docker compose up -d postgres`          |
+| TRAWL    | compose service `trawl`    | 8192 | `docker compose up -d trawl`             |
 
 - Ports 8000–8002 belong to mixtable on the same machine. Never start uyepress there. The compose stack publishes `127.0.0.1:8012` (client) and `127.0.0.1:5433` (Postgres); never bind 8010 or 8011 from a container.
 - Find agents with `launchctl list | rg -F -e dev.uyepress.local -e dev.uyepress.vite.local`. Install missing agents and avoid starting a second server on an occupied port.
@@ -23,6 +24,27 @@ Run installers and `docker compose` from the repository root.
 - `psql`: `docker compose exec postgres psql -U uyepress_app -d uyepress`. `docker compose down -v` deletes the database volume too.
 - `uv run poe check` does not use this database: it reads `UYEPRESS_TEST_DATABASE_URL` or starts its own container through Docker.
 - Copy an old SQLite `uyepress.db` once with `uv run python -m app.tools.migrate_sqlite <path>` in `server/` (see the server README).
+
+## TRAWL
+
+From the repository root, start the container and wait for it to become healthy.
+
+```sh
+docker compose up -d trawl
+docker compose ps trawl
+curl --noproxy '*' -fsS http://127.0.0.1:8192/health
+```
+
+The image can take a few minutes to initialize. Compose publishes the container's port
+8191 on host loopback port 8192. The LaunchAgent and archive importer use
+`http://127.0.0.1:8192/scrape`, and the Compose API uses `http://trawl:8191/scrape`.
+Inspect startup with `docker compose logs trawl` and stop it with
+`docker compose stop trawl`. FastAPI can start while TRAWL is stopped.
+
+If startup times out while resolving GeoIP, export `BROWSER_GEOIP_IP` with the public IP
+of the intended browser egress, then rerun `docker compose up -d trawl`.
+If the host cannot start both browsers within the launch timeout, use
+`UYEPRESS_TRAWL_BROWSER_POOL_SIZE=1 docker compose up -d trawl`.
 
 ## Settings and secrets
 

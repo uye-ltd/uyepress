@@ -50,6 +50,9 @@ def test_lookup_config_uses_settings(tmp_path: Path) -> None:
     settings = Settings(
         data_dir=tmp_path,
         deadwax=DeadwaxSettings(
+            trawl_url="http://trawl.test:8191/scrape",
+            genius_token=SecretStr("genius"),
+            soundcloud_client_id=SecretStr("soundcloud"),
             lastfm_api_key=SecretStr("lastfm"),
             adapter_timeout=5,
             concurrency=3,
@@ -60,6 +63,10 @@ def test_lookup_config_uses_settings(tmp_path: Path) -> None:
     config = lookup_config(settings)
 
     assert config.cache.path == tmp_path / "deadwax-cache.sqlite"
+    assert config.http.browser_backend == "trawl"
+    assert str(config.http.trawl_url) == "http://trawl.test:8191/scrape"
+    assert config.sources.genius.token == SecretStr("genius")
+    assert config.sources.soundcloud.client_id == SecretStr("soundcloud")
     assert (config.adapter_timeout, config.concurrency) == (5, 3)
     assert config.sources.lastfm.api_key == SecretStr("lastfm")
     assert config.sources.spotify.client_id == SecretStr("id")

@@ -73,8 +73,10 @@ public reader are read-only for them.
   with exponential backoff, or with a `Retry-After` found in the error message. Re-running
   continues unfinished entries; a `failed` entry gets at most three attempts, and
   `--retry-no-match` re-evaluates an earlier absence after the source list or matcher changes.
-  The archive source set is the credential-free core plus Wikipedia, ListenBrainz,
-  SecondHandSongs, KEXP, NTS, Hardwax, Soundohm, WFMU, PressReviews, RA, and YouTube.
+  Start [TRAWL](../../../../docs/agents/local-dev.md#trawl) before enrichment and keep
+  `UYEPRESS_DEADWAX__BROWSER_BACKEND=trawl`. The archive source set is `itunes`, `odesli`,
+  `bandcamp`, `discogs`, `wikipedia`, `genius`, `albumoftheyear`, `bleep`, `boomkat`,
+  `allmusic`, `pitchfork`, `quietus`, `ra`, `spotify`, `youtube`, and `soundcloud`.
 - A title or artist that contains the other, or a title with the same token set, counts as
   the same release (edition subtitles and features are common). A year difference alone is
   recorded as a date note, not as an identity conflict; the authorial ledger year stays on

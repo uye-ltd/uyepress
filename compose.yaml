@@ -21,12 +21,36 @@ services:
       retries: 10
     restart: unless-stopped
 
+  trawl:
+    image: ghcr.io/germondai/trawl:2.0.0@sha256:41d1108393111dc5755238db370366bb0355a7435bd58262d0e30694173ad08b
+    ports:
+      - "127.0.0.1:8192:8191"
+    environment:
+      SESSION_CACHE_DRIVER: memory
+      BROWSER_POOL_SIZE: "${UYEPRESS_TRAWL_BROWSER_POOL_SIZE:-2}"
+      BROWSER_HEADFUL_POOL_SIZE: "1"
+      BROWSER_VIRTUAL_DISPLAY: "true"
+      BROWSER_GEOIP_IP:
+      BROWSER_LAUNCH_TIMEOUT_MS: "180000"
+      SCRAPE_MAX_TIMEOUT_MS: "120000"
+      BROWSER_RECYCLE_AFTER_CONTEXTS: "8"
+      TIER1_TRANSPORT: wreq
+    shm_size: 1g
+    mem_limit: 3g
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8191/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 210s
+
   server:
     build: ./server
     env_file: server/.env
     environment:
       # `environment` overrides env_file, so a local data path in server/.env cannot leak in.
       UYEPRESS_DATA_DIR: /data
+      UYEPRESS_DEADWAX__TRAWL_URL: http://trawl:8191/scrape
       UYEPRESS_DATABASE__URL: postgresql+asyncpg://uyepress_app:${UYEPRESS_APP_PASSWORD:-uyepress_app}@postgres:5432/uyepress
       UYEPRESS_DATABASE__MIGRATION_URL: postgresql+psycopg://uyepress_owner:${UYEPRESS_OWNER_PASSWORD:-uyepress_owner}@postgres:5432/uyepress
       # The client forwards the browser's Host header; add the public domain here.

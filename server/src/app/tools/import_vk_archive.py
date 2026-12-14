@@ -61,24 +61,22 @@ LOOKUP_CONCURRENCY: Final[int] = 2
 DOWNLOAD_CONCURRENCY: Final[int] = 3
 MAX_CANDIDATES: Final[int] = 40
 ARCHIVE_LOOKUP_SOURCES: Final[tuple[str, ...]] = (
-    "musicbrainz",
     "itunes",
     "odesli",
     "bandcamp",
     "discogs",
-    "spotify",
-    "deezer",
     "wikipedia",
-    "listenbrainz",
-    "secondhandsongs",
-    "kexp",
-    "nts",
-    "hardwax",
-    "soundohm",
-    "wfmu",
-    "pressreviews",
+    "genius",
+    "albumoftheyear",
+    "bleep",
+    "boomkat",
+    "allmusic",
+    "pitchfork",
+    "quietus",
     "ra",
+    "spotify",
     "youtube",
+    "soundcloud",
 )
 RETRY_BASE: Final[float] = 2.0
 RETRY_MAX: Final[float] = 60.0

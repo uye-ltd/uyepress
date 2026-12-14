@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-deadwax = { git = "https://github.com/rwrotson/deadwax", rev = "v0.6.0" }
+deadwax = { git = "https://github.com/rwrotson/deadwax", rev = "v0.8.0" }
 ```
 
 Bump the tag only to a released deadwax version with the same `uv add` command in `server/`, and commit `pyproject.toml` with `uv.lock`.
@@ -29,6 +29,19 @@ deadwax = { path = "/Users/rwrotson/dev/personal/deadwax", editable = true }
 Never commit the override or the `uv.lock` it produces. Before committing, restore the git source and run `uv lock` so the lock points at the git tag again. Restart FastAPI after changing the checkout.
 
 ## Mapping boundary
+
+The app and archive importer use TRAWL for browser-backed requests. Keep
+`UYEPRESS_DEADWAX__BROWSER_BACKEND=trawl` and run browsers in the container. Never launch
+Patchright or Nodriver locally for uyepress. Deadwax still uses plain HTTP where the source
+supports it. FastAPI starts and serves `/live` when TRAWL is down.
+
+- `UYEPRESS_DEADWAX__TRAWL_URL` defaults to `http://127.0.0.1:8192/scrape` on the host.
+  Compose sets it to `http://trawl:8191/scrape`.
+- `UYEPRESS_DEADWAX__GENIUS_TOKEN` and `UYEPRESS_DEADWAX__SOUNDCLOUD_CLIENT_ID` are optional
+  secrets. See [Credentials](../../server/README.md#credentials) for setup.
+- Compose uses `ghcr.io/germondai/trawl:2.0.0@sha256:41d1108393111dc5755238db370366bb0355a7435bd58262d0e30694173ad08b`.
+  The container healthcheck calls `http://127.0.0.1:8191/health`. The host probe uses
+  `http://127.0.0.1:8192/health`. See the [local runbook](local-dev.md#trawl).
 
 - Only `app.infra` calls `deadwax`. `app.infra.deadwax.open_deadwax_lookup()` opens the single `Deadwax(LookupConfig(...))` per lifespan (`open_container()` in `server/src/app/container.py` enters it): the response cache is `deadwax-cache.sqlite` in the data directory, `adapter_timeout` and `concurrency` come from `UYEPRESS_DEADWAX__*`, and the Last.fm, Discogs, Spotify, and YouTube credentials are passed as `SecretStr`. Lookups ask for an `AlbumQuery` with every facet from the default sources.
 - `ReferenceLookup.lookup(artist, album, *, year=None, label=None)` fills `AlbumQuery(year=, label=)` (from v0.5.0). The hints only rank the matches for the artist and title, and a match that contradicts them is still returned when it is the only one. For a compilation (artist `VA`, `Various` and the like, from v0.6.0) the label also identifies it on Bandcamp, where the label is often the credited artist; the tech part always shows `VA`. Reviews store them as `year_query` and `label_query` and pass them on every lookup, repeated ones included. When Discogs ties on rank (v0.4.1+), it reports an "ambiguous" source error; deadwax records it for that source and the dossier is built from the others.

@@ -54,7 +54,16 @@ class TelegramSettings(BaseModel):
 
 
 class DeadwaxSettings(BaseModel):
-    """Credentials and limits for deadwax reference lookups."""
+    """Transport, credentials, and limits for deadwax reference lookups."""
+
+    browser_backend: Literal["local", "flaresolverr", "trawl"] = Field(
+        default="trawl", description="Browser backend for deadwax HTML lookups"
+    )
+    trawl_url: str = Field(default="http://127.0.0.1:8192/scrape", description="TRAWL API endpoint")
+    genius_token: SecretStr | None = Field(default=None, description="Genius API access token")
+    soundcloud_client_id: SecretStr | None = Field(
+        default=None, description="SoundCloud API client ID"
+    )
 
     lastfm_api_key: SecretStr | None = Field(default=None, description="Last.fm API key")
     discogs_token: SecretStr | None = Field(

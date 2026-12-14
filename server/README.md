@@ -110,7 +110,19 @@ Without it, publishing and channel checks answer 503; everything else works.
 
 ### deadwax sources
 
-Reference lookups work without keys; each key enables one more source.
+Reference lookups can use sources that require no keys. Set up TRAWL for HTML lookups and
+add credentials for the sources you use.
+
+1. From the repository root, run `docker compose up -d trawl` and check
+   `curl -fsS http://127.0.0.1:8192/health`.
+2. Keep `UYEPRESS_DEADWAX__BROWSER_BACKEND=trawl` in `server/.env`. The host default for
+   `UYEPRESS_DEADWAX__TRAWL_URL` is `http://127.0.0.1:8192/scrape`. Set it explicitly if
+   you run TRAWL elsewhere. The Compose server uses `http://trawl:8191/scrape`.
+3. For Genius, sign in at <https://genius.com/api-clients>, create an API client, and
+   generate a client access token. Put it in `UYEPRESS_DEADWAX__GENIUS_TOKEN`.
+4. For SoundCloud, register an app at <https://soundcloud.com/you/apps>, open its
+   credentials, and copy the client ID into `UYEPRESS_DEADWAX__SOUNDCLOUD_CLIENT_ID`.
+5. Add any other keys below to `server/.env` and restart FastAPI.
 
 - `UYEPRESS_DEADWAX__LASTFM_API_KEY`: create an API account at <https://www.last.fm/api/account/create> and copy the API key.
 - `UYEPRESS_DEADWAX__DISCOGS_TOKEN`: in Discogs, open Settings → Developers (<https://www.discogs.com/settings/developers>) and generate a personal access token.
