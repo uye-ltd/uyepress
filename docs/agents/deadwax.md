@@ -50,6 +50,26 @@ supports it. FastAPI starts and serves `/live` when TRAWL is down.
 - `app.services` never imports deadwax; it depends on the `ReferenceLookup` Protocol. import-linter enforces this.
 - Persist the dossier as `Dossier.model_dump(mode="json")` with the deadwax version.
 
+## Archive resume
+
+The archive importer keeps the whole `Deadwax.lookup` call intact. In v0.8.0
+(`6ebdf130e75a867477476cfde883d3432d6f499f`), the client returns a merged `Dossier` and
+accepts source filters. The `adapter.end` trace marks completion, and the final dossier
+preserves adapter errors. The trace carries summaries, and the HTTP cache stores
+responses. Neither supplies replayable adapter output. The internal `Partial` results
+also include facts the final merge discards. Before each pass (`identity`, `enrich`,
+`links`), deadwax merges earlier partials to supply identity, IDs, and links to the
+next adapters.
+
+Source-level resume needs a public checkpoint interface on `Deadwax.lookup`. It must
+emit each adapter's validated, serializable `Partial` and completion outcome as soon as
+the adapter finishes, and accept saved partials keyed by pass, adapter, and effective
+lookup context. Bind the checkpoint to the original request, source set, and deadwax
+version. On replay, the orchestrator must insert reusable partials in the original
+adapter order, retry failed or missing work, and rebuild each later pass's context
+through the existing merge. It must rerun later adapters whose input context changed,
+then use the existing final merge and request trimming.
+
 ## Tests
 
 - Test `app.infra.deadwax` with `httpx.MockTransport` passed as deadwax's `transport` and `include=[...]` limited to the sources with canned responses; never reach real sources. Test the mapping on `Dossier` models built directly.

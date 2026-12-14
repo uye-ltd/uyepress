@@ -69,20 +69,26 @@ public reader are read-only for them.
   TipTap text, the dates, the links, and the conflicts with the target database. It prints
   the expected created and existing cards, plus missing and stale lookup cache entries.
   Original listening links outside the fixed service slots are kept as extra links.
-- `--enrich` runs one deadwax lookup per confirmed `release_key` with `artist`, `title`,
-  `year`, and `label`, through the existing adapter with `artwork_min_size` unset. It caches
-  the request, the full result, the deadwax version, the status (`matched`, `no_match`, or
-  `failed`), and the winning cover with its SHA-256. Two lookups run at a time; temporary errors are retried
-  with exponential backoff, or with a `Retry-After` found in the error message. The
-  importer selects all deadwax adapters applicable to albums except Last.fm and verifies
-  their configuration before lookup. Start [TRAWL](../../../../docs/agents/local-dev.md#trawl)
-  before enrichment. Deadwax uses it when an adapter needs browser-backed access.
-  An adapter reporting an absent record is a completed search. Failed, blocked,
-  rate-limited, timed-out, or skipped adapters leave their release incomplete even when
-  another adapter found a match. After three attempts, save the incomplete result and
-  stop after the current batch. Re-running resumes unfinished releases and reuses the
-  completed entries. `--retry-no-match` also rechecks earlier completed searches with
-  no confirmed match.
+- `--enrich` looks up each release with `artist`, `title`, `year`, and `label`, with
+  `artwork_min_size` unset. It checks the configuration of all album adapters, including
+  SoundCloud and excluding Last.fm. Start [TRAWL](../../../../docs/agents/local-dev.md#trawl)
+  before enrichment for browser-backed requests.
+- Two releases run concurrently with up to three lookup attempts per release per run.
+  Retries use exponential backoff or a `Retry-After` from the error message, capped at
+  60 seconds. Exhausting attempts leaves the release queued and frees a slot for the
+  next one. At the end, the command prints the completed release count and each pending
+  release and source with its reason. A nonempty queue returns exit code 2.
+- Cache v5 atomically records each attempt, including the request, deadwax version, and
+  the outcome of every selected source. A source must emit a completion event to count
+  as successful or absent. Failed, blocked, rate-limited, timed-out, skipped, and
+  unconfirmed adapters keep the release queued. Cache v4 entries lack this evidence and
+  require a fresh lookup. The full dossier is saved once coverage is complete, before
+  downloading the cover. The cover winner is recorded with its SHA-256.
+- Restart with the same cache path to reuse completed releases and finished lookups
+  awaiting cover selection. For a release with unfinished sources, deadwax v0.8.0
+  reruns the full pipeline. See [deadwax](../../../../docs/agents/deadwax.md#archive-resume)
+  for the replay API needed to reuse individual adapter results. `--retry-no-match`
+  also rechecks completed releases with no confirmed match.
 - Confirm a matching normalized artist and title with compatible edition metadata, or
   use a verified listening link shared by the ledger and the deadwax album result.
   Keep the curated artist and title on the card. Record unconfirmed editions in the
@@ -91,13 +97,13 @@ public reader are read-only for them.
   height after EXIF orientation and before normalization; a tie keeps deadwax order. The
   winner is cached locally and stored through `FileCoverStore` as a JPEG up to 2560 px
   with a thumbnail.
-- `--apply` requires a cached lookup outcome for every selected release that is not already
-  loaded and rejects the whole batch before writing if a release has incomplete source
-  coverage. It writes the review, archive card, source posts, many-to-many links, dossier
+- `--apply` requires complete, current lookup outcomes for the selected batch. Before
+  writing, it verifies the SHA-256 and readability of all cached cover files locally.
+  It writes the review, archive card, source posts, many-to-many links, dossier
   (only on a confirmed match), technology part, and cover in one transaction per release,
-  under `pg_try_advisory_lock` on a dedicated connection. Apply reads and verifies the
-  cached cover files locally. Existing `release_key`s are skipped. The cache keeps the
-  prepared review and cover ids so a retry can recover files owned by the import.
+  under `pg_try_advisory_lock` on a dedicated connection. Existing `release_key`s are
+  skipped. The cache keeps the prepared review and cover ids so a retry can recover
+  files owned by the import. Enrich and apply share an exclusive lock per cache path.
 - The canonical VK URL is built from the VK id, so the two posts without a source
   `post_url` still open. Author hashtags and verified listening links override deadwax;
   deadwax fills the rest and supplies the references. A card without a match is imported

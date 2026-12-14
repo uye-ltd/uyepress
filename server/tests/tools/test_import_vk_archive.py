@@ -1,7 +1,9 @@
+import asyncio
 import hashlib
 import io
 import json
-from collections.abc import AsyncIterator
+from argparse import Namespace
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -14,7 +16,7 @@ from sqlalchemy import func, select, text
 from app.config import Settings
 from app.infra.covers import FileCoverStore
 from app.infra.models import ArchiveCard, ArchiveCardPost, Cover, Dossier, Review, VkPost
-from app.services.covers import InvalidImageError, StoredImage
+from app.services.covers import StoredImage
 from app.services.lookup import CoverCandidate, LinkCandidate, LookupResult, TagCandidate
 from app.tools import import_vk_archive
 from app.tools.import_vk_archive import (
@@ -33,7 +35,7 @@ from app.tools.import_vk_archive import (
     open_session,
     planned_cards,
     result_to_json,
-    source_problems,
+    source_outcomes,
     validate_ledger,
 )
 
@@ -179,6 +181,9 @@ def ledger_files(tmp_path: Path) -> tuple[Paths, dict[str, object]]:
     return paths, ledger
 
 
+SOURCES = ("soundcloud", "discogs")
+
+
 class FakeLookup:
     def __init__(self, value: LookupResult | None) -> None:
         self.value = value
@@ -186,10 +191,10 @@ class FakeLookup:
 
     async def lookup_archive(
         self, artist: str, album: str, *, year: int | None = None, label: str | None = None
-    ) -> LookupResult:
+    ) -> tuple[LookupResult, frozenset[str]]:
         self.calls.append((artist, album))
         assert self.value is not None
-        return self.value
+        return self.value, frozenset(SOURCES)
 
 
 class FakeDownloader:
@@ -205,7 +210,7 @@ class FakeDownloader:
 class FailingLookup:
     async def lookup_archive(
         self, artist: str, album: str, *, year: int | None = None, label: str | None = None
-    ) -> LookupResult:
+    ) -> tuple[LookupResult, frozenset[str]]:
         raise RuntimeError("temporary; Retry-After: 0")
 
 
@@ -223,6 +228,7 @@ def cache_with(paths: Paths, cards: list[PlannedCard]) -> LookupCache:
                 "label": card.label,
             },
             result=result_to_json(result()),
+            source_outcomes={name: {"status": "ok", "reason": None} for name in cache.sources},
             updated_at=datetime.now(UTC).isoformat(),
             cover={
                 "url": url,
@@ -330,21 +336,23 @@ async def test_apply_without_a_lookup_entry_is_refused(
         session.close()
 
 
-async def test_bad_cover_rolls_back_the_card_and_files(
+async def test_apply_checks_later_covers_before_creating_cards(
     planned: tuple[Paths, list[PlannedCard]], database_url: str
 ) -> None:
     paths, cards = planned
     cache = cache_with(paths, cards)
-    cache.entries = {"k1": cache.entries["k1"]}
     session = open_session(database_url)
     try:
-        cover = cache.entries["k1"].cover
+        cover = cache.entries["k2"].cover
         assert cover is not None
+        cover["sha256"] = "0" * 64
+        with pytest.raises(ImportFailureError, match="Cached cover is missing"):
+            await apply(session, cards, cache, paths)
         cover["sha256"] = cache.store_cover(
             CoverChoice("https://a", "source", 1, 1, b"not an image")
         )
-        with pytest.raises(InvalidImageError):
-            await apply(session, cards[:1], cache, paths)
+        with pytest.raises(ImportFailureError, match="Invalid cached cover for k2"):
+            await apply(session, cards, cache, paths)
     finally:
         session.close()
     assert not list(paths.covers.rglob("*.jpg"))
@@ -418,7 +426,10 @@ def test_missing_record_is_a_normal_source_response() -> None:
         result(),
         dossier_json={"errors": [{"source": "discogs", "kind": "not_found"}]},
     )
-    assert source_problems(found) is None
+    assert source_outcomes(SOURCES, found, frozenset({"discogs"})) == {
+        "discogs": {"status": "absent", "reason": "not_found"},
+        "soundcloud": {"status": "failed", "reason": "no adapter completion event"},
+    }
 
 
 async def test_apply_refuses_incomplete_sources(
@@ -431,6 +442,132 @@ async def test_apply_refuses_incomplete_sources(
         with pytest.raises(ImportFailureError, match="Incomplete deadwax source coverage"):
             await apply(session, cards, cache, paths)
         assert session.scalar(select(func.count()).select_from(Review)) == 0
+        assert session.scalar(select(func.count()).select_from(VkPost)) == 0
+    assert cache.prepared == {}
+    assert not paths.covers.exists()
+
+
+type FakeAnswer = tuple[LookupResult, frozenset[str]]
+
+
+class RoutingLookup:
+    def __init__(self, answer: Callable[[str], Awaitable[FakeAnswer]]) -> None:
+        self.answer = answer
+        self.calls: list[str] = []
+
+    async def lookup_archive(
+        self, artist: str, album: str, *, year: int | None, label: str | None
+    ) -> FakeAnswer:
+        self.calls.append(album)
+        return await self.answer(album)
+
+
+def install_lookup(monkeypatch: pytest.MonkeyPatch, lookup: RoutingLookup) -> None:
+    @asynccontextmanager
+    async def open_lookup(
+        _settings: Settings, *, include: tuple[str, ...]
+    ) -> AsyncIterator[RoutingLookup]:
+        assert include == SOURCES
+        yield lookup
+
+    states = dict.fromkeys(SOURCES, "ready")
+    monkeypatch.setattr(import_vk_archive, "album_source_states", lambda _settings=None: states)
+    monkeypatch.setattr(import_vk_archive, "open_archive_lookup", open_lookup)
+
+
+async def test_enrichment_queue_does_not_stop_later_releases(
+    planned: tuple[Paths, list[PlannedCard]],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    paths, cards = planned
+    cards.append(replace(cards[0], release_key="k3", title="Later"))
+    healthy = replace(result(), cover_candidates=())
+    timeout = {
+        "source": "discogs",
+        "kind": "timeout",
+        "reason": "Retry-After: 0",
+    }
+
+    async def answer(album: str) -> FakeAnswer:
+        value = (
+            replace(healthy, dossier_json={**healthy.dossier_json, "errors": [timeout]})
+            if album == "Album"
+            else healthy
+        )
+        return value, frozenset(SOURCES)
+
+    lookup = RoutingLookup(answer)
+    install_lookup(monkeypatch, lookup)
+    args = Namespace(enrich=True, retry_no_match=False)
+    assert await import_vk_archive.run_mode(args, paths, cards, LookupCache(paths.cache)) == 2
+    assert lookup.calls.count("Album") == 3
+    assert lookup.calls.count("Later") == 1
+    output = capsys.readouterr().out
+    assert "Completed releases: 2/3" in output
+    assert "Pending release-source pairs: 1" in output
+    assert "k1 — discogs: timeout: Retry-After: 0" in output
+    cache = LookupCache(paths.cache)
+    assert cache.entries["k1"].source_outcomes["soundcloud"]["status"] == "ok"
+
+    async def recovered(_album: str) -> FakeAnswer:
+        return healthy, frozenset(SOURCES)
+
+    retry = RoutingLookup(recovered)
+    install_lookup(monkeypatch, retry)
+    assert await import_vk_archive.run_mode(args, paths, cards, cache) == 0
+    assert retry.calls == ["Album"]
+
+
+async def test_interrupted_enrichment_keeps_completed_release(
+    planned: tuple[Paths, list[PlannedCard]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths, cards = planned
+    cards.append(replace(cards[0], release_key="k3", title="Later"))
+    ready = asyncio.Event()
+    waiting = asyncio.Event()
+    healthy = replace(result(), cover_candidates=())
+
+    async def answer(album: str) -> FakeAnswer:
+        if album == "Later":
+            ready.set()
+        if album != "Album":
+            await waiting.wait()
+        return healthy, frozenset(SOURCES)
+
+    install_lookup(monkeypatch, RoutingLookup(answer))
+    run = asyncio.create_task(
+        import_vk_archive.enrich(cards, LookupCache(paths.cache), Settings(), retry_no_match=False)
+    )
+    await ready.wait()
+    run.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await run
+
+    cache = LookupCache(paths.cache)
+    assert set(cache.entries) == {"k1"}
+    assert cache.entries["k1"].status == "matched"
+    waiting.set()
+    retry = RoutingLookup(answer)
+    install_lookup(monkeypatch, retry)
+    assert await import_vk_archive.enrich(cards, cache, Settings(), retry_no_match=False) == []
+    assert set(retry.calls) == {"Record", "Later"}
+
+
+def test_cache_pins_query_version_and_source_set(planned: tuple[Paths, list[PlannedCard]]) -> None:
+    paths, cards = planned
+    cache_with(paths, cards)
+    cache = LookupCache(paths.cache)
+    card = cards[0]
+    assert import_vk_archive.current_entry(card, cache)
+    assert not import_vk_archive.current_entry(replace(card, label="Other"), cache)
+    entry = cache.entries[card.release_key]
+    saved_version = entry.lookup_version
+    entry.lookup_version = "0.0.0"
+    assert not import_vk_archive.current_entry(card, cache)
+    entry.lookup_version = saved_version
+    del entry.source_outcomes["soundcloud"]
+    assert not import_vk_archive.current_entry(card, cache)
 
 
 async def test_archive_omits_lastfm_from_preflight_and_lookup(
@@ -438,7 +575,7 @@ async def test_archive_omits_lastfm_from_preflight_and_lookup(
 ) -> None:
     paths, cards = planned
     states = {"lastfm": "missing_credential", "soundcloud": "ready", "discogs": "ready"}
-    monkeypatch.setattr(import_vk_archive, "album_source_states", lambda _settings: states)
+    monkeypatch.setattr(import_vk_archive, "album_source_states", lambda _settings=None: states)
 
     @asynccontextmanager
     async def open_lookup(
@@ -447,7 +584,7 @@ async def test_archive_omits_lastfm_from_preflight_and_lookup(
         assert include == ("soundcloud", "discogs")
         yield FakeLookup(replace(result(), cover_candidates=()))
 
-    monkeypatch.setattr(import_vk_archive, "open_deadwax_lookup", open_lookup)
+    monkeypatch.setattr(import_vk_archive, "open_archive_lookup", open_lookup)
     cache = LookupCache(paths.cache)
     assert await import_vk_archive.enrich(cards[:1], cache, Settings(), retry_no_match=False) == []
     assert cache.entries["k1"].status == "matched"

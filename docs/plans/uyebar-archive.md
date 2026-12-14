@@ -298,3 +298,21 @@ Inputs verified: 1 074 unique posts (sha256 `f93c441b…f1d2`) and 2 022 unique 
   verified all 27 selected album adapters are ready. The one-shot rerun uses the
   configured-sources cache and applies only to the separate
   `uyepress_archive_sources_20261214` database after successful enrichment.
+
+### Resumable enrichment follow-up (2026-12-14)
+
+- Cache v5 records confirmed adapter outcomes after each lookup attempt. After three
+  attempts an incomplete release stays queued while other releases continue, with two
+  releases in flight. The final queue lists release keys, sources, and reasons and makes
+  `--enrich` exit with code 2 when anything remains pending.
+- The pinned client supports replay at release granularity. Confirmed releases and
+  completed lookups awaiting cover selection are reused. The required upstream
+  checkpoint and replay API is described in the [deadwax guide](../agents/deadwax.md#archive-resume).
+- Offline apply validates the full selected batch, including local cover hashes and
+  image decoding, before the first write. It skips existing release keys.
+- The 27 focused tests passed with fakes, mock HTTP responses, and a disposable Postgres
+  database. They cover continuing after a source failure, cancellation and restart,
+  reuse of complete releases, and rejecting an incomplete batch before writes.
+  Full server `poe check` passed with four workers, 627 tests, and 96.57% coverage.
+  After the FastAPI restart, `:8010/live` and `:8011/` returned 200. Live source
+  diagnostics and target import remain separate sessions.

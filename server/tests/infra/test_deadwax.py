@@ -26,7 +26,13 @@ from pydantic import SecretStr
 
 from app.config import Settings
 from app.config.settings import DeadwaxSettings, SpotifySettings
-from app.infra.deadwax import DeadwaxLookup, lookup_config, open_deadwax_lookup, to_lookup_result
+from app.infra.deadwax import (
+    DeadwaxLookup,
+    lookup_config,
+    open_archive_lookup,
+    open_deadwax_lookup,
+    to_lookup_result,
+)
 from app.services.lookup import CoverCandidate, LinkCandidate, TagCandidate
 
 ALBUM_URL: Final[str] = "https://music.apple.com/us/album/animosity/123"
@@ -174,6 +180,30 @@ async def test_lookup_through_mock_transport(tmp_path: Path) -> None:
         "format": None,
     }
     assert (tmp_path / "deadwax-cache.sqlite").exists()
+
+
+async def test_archive_lookup_confirms_adapter_completion(tmp_path: Path) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        items = [ITUNES_ALBUM] if "Daniel" in request.url.params["term"] else []
+        return httpx.Response(200, json={"results": items})
+
+    async with open_archive_lookup(
+        Settings(data_dir=tmp_path), include=["itunes"], transport=httpx.MockTransport(handler)
+    ) as lookup:
+        found, found_sources = await lookup.lookup_archive("Daniel Crommie", "Animosity")
+        missing, missing_sources = await lookup.lookup_archive("Other", "Unknown")
+
+    assert found_sources == missing_sources == frozenset({"itunes"})
+    assert found.title == "Animosity"
+    assert missing.dossier_json["errors"] == [
+        {
+            "source": "itunes",
+            "kind": "not_found",
+            "reason": "no matching iTunes item",
+            "url": None,
+            "access": None,
+        }
+    ]
 
 
 def test_front_covers_of_the_album_map_to_candidates_in_order() -> None:
