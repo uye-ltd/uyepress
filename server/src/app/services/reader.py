@@ -13,7 +13,7 @@ from app.services.covers import Cover, CoverStore
 from app.services.errors import InvalidInputError, NotFoundError, ServiceError
 from app.services.lookup import StoredDossier
 from app.services.render import Entity, render_body
-from app.services.reviews import Review
+from app.services.reviews import ArchiveRelease, Review
 
 type ReaderSort = Literal["newest", "year", "az"]
 type RelatedKind = Literal["artist", "label", "tags"]
@@ -116,6 +116,7 @@ class PublishedReview:
     links: tuple[PublicLink, ...]
     albums: tuple[AlbumRef, ...]
     posts: tuple[PublishedPost, ...] = ()
+    parts: tuple[ArchiveRelease, ...] = ()
 
 
 @final
@@ -248,6 +249,8 @@ def public_links(review: Review) -> tuple[PublicLink, ...]:
 
 def album_refs(review: Review) -> tuple[AlbumRef, ...]:
     """Album pages of the Spotify and Bandcamp slots, as the admin player finds them."""
+    if review.is_multi_release:
+        return ()
     refs: list[AlbumRef] = []
     for slot in review.tech.links:
         if slot.service not in ALBUM_SERVICES or not slot.url:
@@ -451,6 +454,7 @@ class ReaderService:
             links=public_links(entry.review),
             albums=album_refs(entry.review),
             posts=tuple(posts),
+            parts=entry.review.archive.parts if entry.review.archive is not None else (),
         )
 
     async def find(self, slug: str) -> PublishedReview | None:
@@ -483,6 +487,14 @@ class ReaderService:
         if dossier is None:
             raise NotFoundError(f"Review {slug} has no reference data")
         return dossier
+
+    async def part_references(self, slug: str) -> tuple[ArchiveRelease, ...]:
+        """Return the catalog parts of a visible multi-release review."""
+        entry = await self._require(slug)
+        archive = entry.review.archive
+        if archive is None or not entry.review.is_multi_release:
+            raise NotFoundError(f"Review {slug} has no release parts")
+        return archive.parts
 
     async def cover_file(self, cover_id: str, *, thumbnail: bool = False) -> Path:
         """Return the image or thumbnail of a cover selected by a published review."""

@@ -18,6 +18,7 @@ from app.api.v1.meta import (
 from app.api.v1.schemas import (
     AlbumTracks,
     PublicDossier,
+    PublicPartReference,
     PublicRelated,
     PublicReview,
     PublicReviewPage,
@@ -127,6 +128,25 @@ async def related(slug: str, reader: Reader) -> PublicRelated:
 async def dossier(slug: str, reader: Reader) -> PublicDossier:
     """Return the reference data without errors, metrics, discrepancies, and external IDs."""
     return PublicDossier.of((await reader.dossier(slug)).payload)
+
+
+@router.get(
+    "/reviews/{slug}/part-references",
+    name="part-references",
+    response_model_exclude={
+        "__all__": {"dossier": {"identity": {"external_ids", "discrepancies"}}}
+    },
+    responses=problem_responses(404),
+)
+async def part_references(slug: str, reader: Reader) -> list[PublicPartReference]:
+    """Return sanitized reference dossiers in catalog part order."""
+    return [
+        PublicPartReference(
+            part_index=part.part_index,
+            dossier=PublicDossier.of(part.dossier) if part.dossier is not None else None,
+        )
+        for part in await reader.part_references(slug)
+    ]
 
 
 @router.get(

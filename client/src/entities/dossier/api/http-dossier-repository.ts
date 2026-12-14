@@ -1,4 +1,4 @@
-import { isApiError, publicDossier, reviewsDossier } from '@/shared/api';
+import { isApiError, publicDossier, publicPartReferences, reviewsDossier } from '@/shared/api';
 import type { ApiClient } from '@/shared/api';
 
 import { DossierNotFoundError } from '../model/dossier';
@@ -19,6 +19,13 @@ export function createHttpDossierRepository(client: ApiClient): DossierRepositor
       const { data } = await mapNotFound(
         reviewId,
         reviewsDossier({ client, path: { review_id: reviewId }, throwOnError: true }),
+      );
+      return data;
+    },
+    getParts: async (slug) => {
+      const { data } = await mapNotFound(
+        slug,
+        publicPartReferences({ client, path: { slug }, throwOnError: true }),
       );
       return data;
     },

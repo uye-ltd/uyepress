@@ -125,3 +125,23 @@ public reader are read-only for them.
   `post_url` still open. Author hashtags and verified listening links override deadwax;
   deadwax fills the rest and supplies the references. A card without a match is imported
   with its ledger metadata and no dossier.
+
+## Cards with several releases
+
+The ledger may specify `parts`, an ordered array of one to four catalog identities with
+`artist`, `title`, and optional `year` and `label`. The top-level title and artist describe
+the card. A card with one part uses its original cache key. Bundles use cache keys
+`<release_key>#p1` through `#p4` and run the same 22-source lookup and cover selection
+independently for each part. A card-level VK listening link cannot confirm an individual
+part of a bundle.
+
+Apply requires all selected parts to finish with `matched` or `no_match`. Incomplete
+source coverage, including `failed` lookups, stays in the enrichment queue. A bundle stores
+each part in `archive_release_parts` and commits its parts, posts, and cover rows together.
+Only a confirmed part has a dossier and can have a cover. The review's main cover is the
+first part's cover, including when that part has none.
+
+The admin detail lists part identity, cover, and match outcome. Part covers are read-only.
+The existing editable tech part starts from the card metadata and original VK tags and
+links. The admin and public album players are disabled for bundles because the review
+does not identify a single playable album.

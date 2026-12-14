@@ -13,11 +13,16 @@ import styles from './tag-groups.module.css';
 export interface TagGroupsProps {
   readonly tags: readonly Tag[];
   /** Draws the name of a tag, for example as a button that adds it; plain text by default. */
+  readonly sourceCount?: (tag: Tag) => number;
   readonly renderName?: (tag: Tag) => ReactNode;
 }
 
 /** Tags of the dossier grouped by kind, heaviest first, with weights and sources. */
-export function TagGroups({ tags, renderName = (tag) => tag.name }: TagGroupsProps): ReactNode {
+export function TagGroups({
+  tags,
+  sourceCount,
+  renderName = (tag) => tag.name,
+}: TagGroupsProps): ReactNode {
   if (tags.length === 0) {
     return <EmptyNote>No tags.</EmptyNote>;
   }
@@ -36,7 +41,12 @@ export function TagGroups({ tags, renderName = (tag) => tag.name }: TagGroupsPro
                     ? ''
                     : `${String(Math.round(tag.weight * 100))}%`
                 }
-                detail={<SourceList sources={tag.sources} />}
+                detail={
+                  <>
+                    {sourceCount !== undefined && `${String(sourceCount(tag))} sources `}
+                    <SourceList sources={tag.sources} />
+                  </>
+                }
               >
                 {renderName(tag)}
               </FactRow>

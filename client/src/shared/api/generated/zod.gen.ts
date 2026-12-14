@@ -120,6 +120,21 @@ export const zCover = z.object({
 });
 
 /**
+ * AdminReleasePart
+ *
+ * An imported catalog part and its confirmed lookup outcome.
+ */
+export const zAdminReleasePart = z.object({
+  artist: z.string(),
+  cover: zCover.nullable(),
+  label: z.string().nullable(),
+  part_index: z.int(),
+  status: z.enum(['matched', 'no_match']),
+  title: z.string(),
+  year: z.int().nullable(),
+});
+
+/**
  * CreateChannel
  *
  * A new channel; it goes last unless a position is given.
@@ -390,6 +405,20 @@ export const zPublicCover = z.object({
 export const zPublicLink = z.object({
   name: z.string(),
   url: z.string(),
+});
+
+/**
+ * PublicReleasePart
+ *
+ * One release in the public archive detail.
+ */
+export const zPublicReleasePart = z.object({
+  artist: z.string(),
+  cover: zPublicCover.nullable(),
+  label: z.string().nullable(),
+  part_index: z.int(),
+  title: z.string(),
+  year: z.int().nullable(),
 });
 
 /**
@@ -1089,6 +1118,7 @@ export const zAdminArchivePost = z.object({
 export const zAdminArchive = z.object({
   date_reason: z.string().nullable(),
   date_source: z.enum(['post', 'playlist', 'none']),
+  parts: z.array(zAdminReleasePart).optional(),
   posts: z.array(zAdminArchivePost),
   published_at: z.iso.datetime().nullable(),
   release_key: z.string(),
@@ -1132,6 +1162,7 @@ export const zPublicReview = z.object({
   id: z.string(),
   label: z.string().nullable(),
   links: z.array(zPublicLink),
+  parts: z.array(zPublicReleasePart).optional(),
   path: z.string().readonly(),
   posts: z.array(zPublicPostText).optional(),
   published_at: z.iso.datetime().nullable(),
@@ -1267,6 +1298,16 @@ export const zPublicDossier = z.object({
 });
 
 /**
+ * PublicPartReference
+ *
+ * Public reference data of one catalog release, keyed by its position on the card.
+ */
+export const zPublicPartReference = z.object({
+  dossier: zPublicDossier.nullable(),
+  part_index: z.int(),
+});
+
+/**
  * Cover
  *
  * A cover candidate of a review.
@@ -1284,6 +1325,36 @@ export const zCoverWritable = z.object({
 });
 
 /**
+ * AdminReleasePart
+ *
+ * An imported catalog part and its confirmed lookup outcome.
+ */
+export const zAdminReleasePartWritable = z.object({
+  artist: z.string(),
+  cover: zCoverWritable.nullable(),
+  label: z.string().nullable(),
+  part_index: z.int(),
+  status: z.enum(['matched', 'no_match']),
+  title: z.string(),
+  year: z.int().nullable(),
+});
+
+/**
+ * AdminArchive
+ *
+ * Historical metadata of an archive card.
+ */
+export const zAdminArchiveWritable = z.object({
+  date_reason: z.string().nullable(),
+  date_source: z.enum(['post', 'playlist', 'none']),
+  parts: z.array(zAdminReleasePartWritable).optional(),
+  posts: z.array(zAdminArchivePost),
+  published_at: z.iso.datetime().nullable(),
+  release_key: z.string(),
+  vk_url: z.string().nullable(),
+});
+
+/**
  * PublicCover
  *
  * The selected cover of a published review.
@@ -1293,6 +1364,20 @@ export const zPublicCoverWritable = z.object({
   height: z.int(),
   id: z.string(),
   width: z.int(),
+});
+
+/**
+ * PublicReleasePart
+ *
+ * One release in the public archive detail.
+ */
+export const zPublicReleasePartWritable = z.object({
+  artist: z.string(),
+  cover: zPublicCoverWritable.nullable(),
+  label: z.string().nullable(),
+  part_index: z.int(),
+  title: z.string(),
+  year: z.int().nullable(),
 });
 
 /**
@@ -1309,6 +1394,7 @@ export const zPublicReviewWritable = z.object({
   id: z.string(),
   label: z.string().nullable(),
   links: z.array(zPublicLink),
+  parts: z.array(zPublicReleasePartWritable).optional(),
   posts: z.array(zPublicPostText).optional(),
   published_at: z.iso.datetime().nullable(),
   slug: z.string(),
@@ -1370,6 +1456,30 @@ export const zRelatedGroupWritable = z.object({
  */
 export const zPublicRelatedWritable = z.object({
   groups: z.array(zRelatedGroupWritable),
+});
+
+/**
+ * Review
+ *
+ * A review with its tech part, lookup state, and channel publication.
+ */
+export const zReviewWritable = z.object({
+  album_query: z.string(),
+  archive: zAdminArchiveWritable.nullish(),
+  artist_query: z.string(),
+  body: z.record(z.string(), zJsonValue).nullable(),
+  cover_id: z.string().nullable(),
+  created_at: z.iso.datetime(),
+  id: z.string(),
+  lookup_error: z.string().nullable(),
+  lookup_status: zLookupStatus,
+  post_mode: zPostMode,
+  publication: zPublication.nullable(),
+  slug: z.string().nullish(),
+  status: zReviewStatus,
+  tech: zTechPart,
+  tech_auto: zTechPart.nullable(),
+  updated_at: z.iso.datetime(),
 });
 
 /**
@@ -1539,6 +1649,17 @@ export const zPublicDossierPath = z.object({
  * Successful Response
  */
 export const zPublicDossierResponse = zPublicDossier;
+
+export const zPublicPartReferencesPath = z.object({
+  slug: z.string(),
+});
+
+/**
+ * Response Public-Part-References
+ *
+ * Successful Response
+ */
+export const zPublicPartReferencesResponse = z.array(zPublicPartReference);
 
 export const zPublicRelatedPath = z.object({
   slug: z.string(),

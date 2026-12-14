@@ -16,6 +16,7 @@ from app.services.render import PostMode
 from app.services.reviews import (
     ArchiveMetadata,
     ArchivePost,
+    ArchiveRelease,
     LookupStatus,
     Review,
     ReviewStatus,
@@ -94,7 +95,9 @@ def tech_to_json(tech: TechPart) -> dict[str, object]:
     }
 
 
-def archive_from_row(row: models.ArchiveCard | None) -> ArchiveMetadata | None:
+def archive_from_row(
+    row: models.ArchiveCard | None, *, include_parts: bool = False
+) -> ArchiveMetadata | None:
     """Map archive metadata and its source posts to the service type."""
     if row is None:
         return None
@@ -115,6 +118,18 @@ def archive_from_row(row: models.ArchiveCard | None) -> ArchiveMetadata | None:
         date_reason=row.date_reason,
         posts=posts,
         source_playlists=tuple(row.source_playlists),
+        parts=tuple(
+            ArchiveRelease(
+                part_index=part.part_index,
+                artist=part.artist,
+                title=part.title,
+                year=part.year,
+                label=part.label,
+                dossier=part.dossier,
+                cover=cover_from_row(part.cover) if part.cover is not None else None,
+            )
+            for part in (row.parts if include_parts else ())
+        ),
     )
 
 
@@ -225,14 +240,19 @@ class SqlReviewRepository:
         row = await self._session.get(
             models.Review,
             review_id,
-            options=[selectinload(models.Review.archive).selectinload(models.ArchiveCard.posts)],
+            options=[
+                selectinload(models.Review.archive).selectinload(models.ArchiveCard.posts),
+                selectinload(models.Review.archive)
+                .selectinload(models.ArchiveCard.parts)
+                .selectinload(models.ArchiveReleasePart.cover),
+            ],
         )
         if row is None:
             return None
         return review_from_row(
             row,
             await SqlPublicationRepository(self._session).current(row.id),
-            archive_from_row(row.archive),
+            archive_from_row(row.archive, include_parts=True),
         )
 
     async def save(self, review: Review) -> None:

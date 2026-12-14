@@ -1,6 +1,6 @@
 from typing import final
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
@@ -51,13 +51,15 @@ class SqlPublishedReviews:
     async def find(self, slug: str) -> PublishedEntry | None:
         """Find a published review by slug."""
         async with self._sessions() as session:
-            row = await self._visible(session, slug)
+            row = await self._visible(session, slug, include_parts=True)
             if row is None:
                 return None
             publication = await SqlPublicationRepository(session).current(row.id)
             cover = await session.get(models.Cover, row.cover_id) if row.cover_id else None
             return PublishedEntry(
-                review_from_row(row, publication, archive_from_row(row.archive)),
+                review_from_row(
+                    row, publication, archive_from_row(row.archive, include_parts=True)
+                ),
                 cover_from_row(cover) if cover is not None else None,
             )
 
@@ -77,21 +79,33 @@ class SqlPublishedReviews:
             return await SqlDossierRepository(session).get(row.id) if row is not None else None
 
     async def cover(self, cover_id: str) -> Cover | None:
-        """Find a cover that a published review has selected."""
+        """Find a visible review cover or a cover of one of its archive parts."""
         async with self._sessions() as session:
             statement = (
                 select(models.Cover)
-                .join(models.Review, models.Review.cover_id == models.Cover.id)
+                .join(models.Review, models.Review.id == models.Cover.review_id)
                 .where(
                     models.Cover.id == cover_id,
                     models.Review.status.in_(("published", "archive")),
+                    or_(
+                        models.Review.cover_id == models.Cover.id,
+                        select(models.ArchiveReleasePart.id)
+                        .where(
+                            models.Review.status == "archive",
+                            models.ArchiveReleasePart.review_id == models.Review.id,
+                            models.ArchiveReleasePart.cover_id == models.Cover.id,
+                        )
+                        .exists(),
+                    ),
                 )
             )
             row = (await session.scalars(statement)).first()
             return cover_from_row(row) if row is not None else None
 
     @staticmethod
-    async def _visible(session: AsyncSession, slug: str) -> models.Review | None:
+    async def _visible(
+        session: AsyncSession, slug: str, *, include_parts: bool = False
+    ) -> models.Review | None:
         statement = (
             select(models.Review)
             .options(selectinload(models.Review.archive).selectinload(models.ArchiveCard.posts))
@@ -100,6 +114,12 @@ class SqlPublishedReviews:
                 models.Review.status.in_(("published", "archive")),
             )
         )
+        if include_parts:
+            statement = statement.options(
+                selectinload(models.Review.archive)
+                .selectinload(models.ArchiveCard.parts)
+                .selectinload(models.ArchiveReleasePart.cover)
+            )
         return (await session.scalars(statement)).first()
 
     @staticmethod

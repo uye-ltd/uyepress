@@ -247,6 +247,10 @@ function publicHandlers(reader: Reader, baseUrl: string) {
       return groups === undefined ? reviewNotFound() : HttpResponse.json({ groups });
     }),
 
+    http.get<{ slug: string }>(`${base}/reviews/:slug/part-references`, ({ params }) => {
+      const references = reader.partReferences(params.slug);
+      return references === undefined ? reviewNotFound() : HttpResponse.json(references);
+    }),
     http.get<{ slug: string }>(`${base}/reviews/:slug/dossier`, ({ params }) => {
       const dossier = reader.dossier(params.slug);
       return dossier === undefined ? reviewNotFound() : HttpResponse.json(dossier);

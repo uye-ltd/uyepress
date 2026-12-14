@@ -66,6 +66,25 @@ class ArchivePost:
 
 @final
 @dataclass(frozen=True, slots=True)
+class ArchiveRelease:
+    """A catalog part of an archived review."""
+
+    part_index: int
+    artist: str
+    title: str
+    year: int | None
+    label: str | None
+    dossier: dict[str, object] | None
+    cover: Cover | None
+
+    @property
+    def status(self) -> Literal["matched", "no_match"]:
+        """Whether the imported part has a confirmed dossier."""
+        return "matched" if self.dossier is not None else "no_match"
+
+
+@final
+@dataclass(frozen=True, slots=True)
 class ArchiveMetadata:
     """Historical metadata of a review imported from the UYEBAR archive."""
 
@@ -75,6 +94,7 @@ class ArchiveMetadata:
     date_reason: str | None
     posts: tuple[ArchivePost, ...] = ()
     source_playlists: tuple[dict[str, object], ...] = ()
+    parts: tuple[ArchiveRelease, ...] = ()
 
     @property
     def vk_url(self) -> str | None:
@@ -137,6 +157,11 @@ class Review:
 
     # Imported archive metadata; None for ordinary reviews.
     archive: ArchiveMetadata | None = None
+
+    @property
+    def is_multi_release(self) -> bool:
+        """Whether the archive has several catalog releases."""
+        return self.archive is not None and len(self.archive.parts) > 1
 
 
 @final
@@ -378,6 +403,8 @@ class ReviewService:
             if not isinstance(changes.post_mode, Unset):
                 updates["post_mode"] = changes.post_mode
             if not isinstance(changes.cover_id, Unset):
+                if review.is_multi_release:
+                    raise ConflictError("The archive importer selects the covers of release parts")
                 if changes.cover_id is not None:
                     await self._require_own_cover(uow, review_id, changes.cover_id)
                 updates["cover_id"] = changes.cover_id
@@ -535,7 +562,9 @@ class ReviewService:
     async def upload_cover(self, review_id: str, data: bytes, filename: str | None) -> Cover:
         """Store an uploaded cover; it becomes the selected one if none is selected."""
         async with self._unit_of_work() as uow:
-            await self._require(uow, review_id)
+            review = await self._require(uow, review_id)
+            if review.is_multi_release:
+                raise ConflictError("The archive importer selects the covers of release parts")
 
         cover_id = str(uuid.uuid4())
         image = await self._covers.save(review_id, cover_id, data)

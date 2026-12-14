@@ -16,6 +16,7 @@ import { Panel } from '@/shared/ui';
 
 import { isPostModeLocked } from '../model/post-modes';
 
+import { ArchiveParts } from './archive-parts';
 import { ArchiveTexts } from './archive-texts';
 import { PostModeControl } from './post-mode-control';
 import { ReviewCover } from './review-cover';
@@ -33,6 +34,10 @@ function readyPost(rendered: ReturnType<typeof useRenderedPost>): RenderedPost |
   return rendered.stale || rendered.error !== null ? undefined : rendered.post;
 }
 
+function shouldLoadSuggestions(review: Review): boolean {
+  return review.lookup_status === 'done' && (review.archive?.parts?.length ?? 0) < 2;
+}
+
 /** The editor of a loaded review: header, publishing, post, and tech part over one draft. */
 export function LoadedEditor({
   review,
@@ -46,7 +51,7 @@ export function LoadedEditor({
   const archived = review.status === 'archive';
   const suggestions = useQuery({
     ...reviewQueries.tagSuggestions(repository, review.id),
-    enabled: review.lookup_status === 'done',
+    enabled: shouldLoadSuggestions(review),
   });
   useLookupSync(review.id, review.lookup_status);
   useStatusSync(review.id, review.status);
@@ -98,7 +103,10 @@ export function LoadedEditor({
       )}
 
       {archived ? (
-        <ArchiveTexts review={review} />
+        <>
+          <ArchiveParts review={review} />
+          <ArchiveTexts review={review} />
+        </>
       ) : (
         <Panel label="Review post">
           <ReviewBodyEditor

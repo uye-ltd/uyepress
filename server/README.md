@@ -56,8 +56,9 @@ Sign-in and public reads ([public reader guide](docs/agents/features/reader.md))
 | `GET /public/reviews?q=&tags=&decade=&year=&sort=&cursor=&limit=` | Published reviews with tag, decade, and year facets and a cursor. |
 | `GET /public/reviews/{slug}` | A published or archive review with its rendered text, source posts, links, and albums; an old ID answers 308 to the slug path. |
 | `GET /public/reviews/{slug}/related`, `/dossier` | Same artist, label, and hashtags; the dossier without errors, metrics, discrepancies, and external IDs. |
+| `GET /public/reviews/{slug}/part-references` | Ordered public dossiers for a multi-release archive card, with a null dossier for each part without a confirmed match. |
 | `GET /public/reviews/{slug}/albums/{service}/tracks`, `.../tracks/{id}/stream`, `GET /public/spotify-client` | The album player for the review's own album. |
-| `GET /public/covers/{id}/image`, `/thumbnail` | Selected covers of published and archive reviews. |
+| `GET /public/covers/{id}/image`, `/thumbnail` | Selected covers of visible reviews and covers of their archive release parts. |
 | `GET /public/meta?path=` | `<head>` tags (title, description, canonical, Open Graph) for nginx SSI; never an error. |
 
 Public reads show `published` and `archive` reviews, answer 404 for drafts, scheduled, and missed ones, and send `Cache-Control: public, max-age=60, stale-while-revalidate=300`.

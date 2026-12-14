@@ -170,6 +170,7 @@ class Review(Schema):
                 date_reason=review.archive.date_reason,
                 vk_url=review.archive.vk_url,
                 posts=posts,
+                parts=[AdminReleasePart.model_validate(part) for part in review.archive.parts],
             )
         return cls.model_validate({**data, "archive": archive})
 
@@ -298,6 +299,23 @@ class AdminArchivePost(Schema):
     entities: list[PostEntity]
 
 
+class ReleasePartIdentity(Schema):
+    """The catalog identity and order of one release on a card."""
+
+    part_index: int
+    artist: str
+    title: str
+    year: int | None
+    label: str | None
+
+
+class AdminReleasePart(ReleasePartIdentity):
+    """An imported catalog part and its confirmed lookup outcome."""
+
+    cover: Cover | None
+    status: Literal["matched", "no_match"]
+
+
 class AdminArchive(Schema):
     """Historical metadata of an archive card."""
 
@@ -307,6 +325,7 @@ class AdminArchive(Schema):
     date_reason: str | None
     vk_url: str | None = Field(description="VK post the public card opens")
     posts: list[AdminArchivePost]
+    parts: list[AdminReleasePart] = Field(default_factory=list, exclude_if=lambda parts: not parts)
 
 
 class PostProblem(Schema):
@@ -636,6 +655,12 @@ class PublicPostText(Schema):
     body: PublicBody
 
 
+class PublicReleasePart(ReleasePartIdentity):
+    """One release in the public archive detail."""
+
+    cover: PublicCover | None
+
+
 class PublicReview(PublicReviewCard):
     """A visible review with its text, links, and playable albums."""
 
@@ -646,6 +671,7 @@ class PublicReview(PublicReviewCard):
     )
     links: list[PublicLink]
     albums: list[PublicAlbum] = Field(description="Use with the public album routes")
+    parts: list[PublicReleasePart] = Field(default_factory=list, exclude_if=lambda parts: not parts)
 
     @classmethod
     def of_review(cls, review: reader.PublishedReview) -> Self:
@@ -666,6 +692,7 @@ class PublicReview(PublicReviewCard):
                 ],
                 "links": review.links,
                 "albums": review.albums,
+                "parts": review.parts,
             },
         )
 
@@ -715,6 +742,13 @@ class PublicDossier(BaseModel):
         dossier = cls.model_validate(payload)
         identity = dossier.identity.model_copy(update={"external_ids": [], "discrepancies": []})
         return dossier.model_copy(update={"identity": identity})
+
+
+class PublicPartReference(Schema):
+    """Public reference data of one catalog release, keyed by its position on the card."""
+
+    part_index: int
+    dossier: PublicDossier | None
 
 
 # `Review` refers to the archive schemas defined after `PostEntity`.

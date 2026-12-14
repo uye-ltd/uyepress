@@ -75,6 +75,44 @@ describe('ReaderPanel', () => {
     expect(screen.getByRole('region', { name: 'Genre' })).toBeVisible();
   });
 
+  it('groups identities by part and combines reference sources without enabling playback', async () => {
+    const bundle = makePublishedReview({
+      status: 'archive',
+      parts: ['First', 'Second', 'Third'].map((title, index) => ({
+        part_index: index + 1,
+        artist: 'Bundle artist',
+        title,
+        cover: null,
+        year: 2017,
+        label: 'Bundle label',
+      })),
+    });
+    const dossier = publicDossier();
+    renderWithProviders(<ReaderPanel slug={bundle.slug} player={<p>Player</p>} />, {
+      publishedReviewRepository: createFakePublishedReviewRepository([bundle]),
+      dossierRepository: createFakeDossierRepository(
+        {},
+        {},
+        {
+          [bundle.slug]: [
+            { part_index: 1, dossier },
+            { part_index: 2, dossier },
+            { part_index: 3, dossier: null },
+          ],
+        },
+      ),
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Part 1: Bundle artist — First' }),
+    ).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Part 3: Bundle artist — Third' })).toBeVisible();
+    const genre = screen.getByRole('region', { name: 'Genre' });
+    expect(within(genre).getAllByText('Dark Ambient')).toHaveLength(1);
+    expect(within(genre).getAllByText('4 sources').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Player')).not.toBeInTheDocument();
+  });
+
   it('says when the record has no reference data', async () => {
     renderPanel();
 

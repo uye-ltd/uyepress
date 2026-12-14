@@ -609,3 +609,89 @@ def test_scheduled_and_missed_reviews_are_not_public(
         assert_problem(client.get(f"/api/v1/public/reviews/{slug}"), 404)
         assert_problem(client.get(f"/api/v1/public/reviews/{slug}/related"), 404)
         assert_problem(client.get(f"/api/v1/public/reviews/{slug}/dossier"), 404)
+
+
+def test_multi_release_archive_has_part_covers_and_sanitized_references(
+    client: TestClient, database_url: str
+) -> None:
+    review_id = archive(client, database_url)
+    admin_path = f"/api/v1/reviews/{review_id}"
+    before = client.get(admin_path).json()
+    path = f"/api/v1/public/reviews/{before['slug']}"
+    assert "parts" not in before["archive"]
+    assert "parts" not in client.get(path).json()
+    assert client.get(f"{path}/part-references").status_code == 404
+    assert client.get(path).json()["albums"][0]["service"] == "bandcamp"
+    second_cover = client.post(
+        f"{admin_path}/covers", files={"file": ("second.png", png())}
+    ).json()["id"]
+
+    with psycopg.connect(postgres.libpq_url(database_url)) as conn:
+        conn.execute(
+            "INSERT INTO archive_release_parts"
+            " (id, review_id, part_index, artist, title, year, label, dossier,"
+            " deadwax_version, cover_id)"
+            " SELECT 'part-one', id, 1, 'First artist', 'First record', 2016, 'Label',"
+            " dossiers.payload, '0.8.0', cover_id"
+            " FROM reviews JOIN dossiers ON dossiers.review_id = reviews.id WHERE id = %s",
+            (review_id,),
+        )
+        conn.execute(
+            "INSERT INTO archive_release_parts"
+            " (id, review_id, part_index, artist, title, deadwax_version, cover_id)"
+            " VALUES ('part-two', %s, 2, 'Second artist', 'Second record', '0.8.0', %s),"
+            " ('part-three', %s, 3, 'Third artist', 'Third record', '0.8.0', NULL)",
+            (review_id, second_cover, review_id),
+        )
+        conn.execute(
+            "UPDATE archive_release_parts SET dossier ="
+            " (SELECT payload FROM dossiers WHERE review_id = %s) WHERE id = 'part-two'",
+            (review_id,),
+        )
+
+    admin = client.get(admin_path).json()
+    assert [part["status"] for part in admin["archive"]["parts"]] == [
+        "matched",
+        "matched",
+        "no_match",
+    ]
+    assert client.patch(admin_path, json={"cover_id": second_cover}).status_code == 409
+    assert (
+        client.post(f"{admin_path}/covers", files={"file": ("third.png", png())}).status_code == 409
+    )
+    assert client.patch(admin_path, json={"tech": tech("Edited", "Bundle")}).is_success
+    client.cookies.clear()
+
+    response = client.get(path)
+    assert response.status_code == 200
+    detail = response.json()
+    assert detail["artist"] == "Edited"
+    assert detail["albums"] == []
+    assert [part["title"] for part in detail["parts"]] == [
+        "First record",
+        "Second record",
+        "Third record",
+    ]
+    assert all("status" not in part for part in detail["parts"])
+    assert detail["parts"][0]["cover"] == detail["cover"]
+    assert detail["parts"][2]["cover"] is None
+    cover = detail["parts"][1]["cover"]
+    assert client.get(cover["image_url"]).status_code == 200
+    assert client.get(cover["thumbnail_url"]).status_code == 200
+
+    item = client.get("/api/v1/public/reviews").json()["items"][0]
+    assert "parts" not in item
+    assert item["cover"] == detail["cover"]
+    meta = client.get("/api/v1/public/meta", params={"path": item["path"]}).text
+    assert detail["cover"]["image_url"] in meta
+    assert second_cover not in meta
+    references = client.get(f"{path}/part-references").json()
+    assert [part["part_index"] for part in references] == [1, 2, 3]
+    assert references[1]["dossier"] is not None
+    assert references[2]["dossier"] is None
+    dossier = references[0]["dossier"]
+    assert "external_ids" not in dossier["identity"]
+    assert "discrepancies" not in dossier["identity"]
+    assert "errors" not in dossier
+    assert client.get(f"{path}/albums/bandcamp/tracks").status_code == 404
+    assert client.get(f"{path}/albums/bandcamp/tracks/1/stream").status_code == 404

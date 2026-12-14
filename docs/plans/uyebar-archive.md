@@ -361,3 +361,15 @@ Inputs verified: 1 074 unique posts (sha256 `f93c441b…f1d2`) and 2 022 unique 
   second cover, retry, and a bundle whose first part has no cover.
 - Full server `poe check` passed (651 tests, 96.79% coverage). FastAPI started against a
   dedicated scratch database at `0004`. `:8010/live` and `:8011/` returned HTTP 200.
+
+## Multi-release cards — Stage 3 verified (2026-12-15)
+
+- The public detail and admin expose ordered parts. The reader shows the part covers
+  together and groups the reference identities, summing source counts across distinct
+  parts. The album player follows the same bundle restriction in the UI and API.
+- API tests verify visibility of secondary part covers, the first cover in lists and
+  Open Graph, reference sanitization, and admin cover guards. The typed client and
+  OpenAPI were regenerated.
+- The full server `poe check` passed (652 tests, 96.81% coverage), `pnpm check` passed
+  (730 tests), and Playwright passed all 56 tests with two workers. FastAPI was restarted
+  on the scratch database. Both local health probes returned HTTP 200.

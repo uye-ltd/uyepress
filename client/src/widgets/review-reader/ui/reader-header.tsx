@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { CoverSleeve } from '@/entities/cover';
+import { CoverSleeve, CoverThumbnail } from '@/entities/cover';
 import { formatPublishedDate } from '@/entities/published-review';
 import type { PublishedReview } from '@/entities/published-review';
 import { AlbumCaption } from '@/entities/review';
@@ -21,13 +21,31 @@ export interface ReaderHeaderProps {
 /** Black header block: the cover sleeve, the actions, the publication, and the record as the title. */
 export function ReaderHeader({ review, titleId, actions }: ReaderHeaderProps): ReactNode {
   const copyLink = useCopyLink();
+  const parts = review.parts ?? [];
   const published = [formatPublishedDate(review.published_at, 'long'), review.channel_title]
     .filter((part) => part !== null && part !== '')
     .join(' · ');
   return (
     <header className={styles.header}>
       <div className={styles.headerTop}>
-        <CoverSleeve cover={review.cover} />
+        {parts.length > 1 ? (
+          <ul className={styles.partCovers} aria-label="Release covers">
+            {parts.map((part) => (
+              <li key={part.part_index} className={styles.partCover}>
+                <CoverThumbnail
+                  src={part.cover?.thumbnail_url ?? part.cover?.image_url ?? null}
+                  alt={
+                    part.cover === null ? `No cover for ${part.title}` : `Cover of ${part.title}`
+                  }
+                  size="fill"
+                />
+                <span data-selectable>{part.title}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <CoverSleeve cover={review.cover} />
+        )}
         <div className={styles.actions}>
           {actions}
           {review.vk_url !== null && (

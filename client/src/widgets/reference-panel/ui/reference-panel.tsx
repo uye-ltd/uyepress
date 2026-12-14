@@ -18,7 +18,7 @@ export function ReferencePanel({ reviewId }: { readonly reviewId: string }): Rea
     return <Skeleton label="Loading reference" lines={6} />;
   }
   // A failed background refetch keeps its data and the panel.
-  if (review.data === undefined) {
+  if (review.data === undefined || (review.data.archive?.parts?.length ?? 0) > 1) {
     return null;
   }
   return <ReviewReference review={review.data} />;

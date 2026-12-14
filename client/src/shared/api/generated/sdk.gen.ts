@@ -76,6 +76,9 @@ import type {
   PublicMetaData,
   PublicMetaErrors,
   PublicMetaResponses,
+  PublicPartReferencesData,
+  PublicPartReferencesErrors,
+  PublicPartReferencesResponses,
   PublicReadData,
   PublicReadErrors,
   PublicReadResponses,
@@ -178,6 +181,8 @@ import {
   zPublicListResponse,
   zPublicMetaQuery,
   zPublicMetaResponse,
+  zPublicPartReferencesPath,
+  zPublicPartReferencesResponse,
   zPublicReadPath,
   zPublicReadResponse,
   zPublicRelatedPath,
@@ -722,6 +727,32 @@ export const publicDossier = <ThrowOnError extends boolean = false>(
         .parseAsync(data),
     responseValidator: async (data) => await zPublicDossierResponse.parseAsync(data),
     url: '/api/v1/public/reviews/{slug}/dossier',
+    ...options,
+  });
+
+/**
+ * Part-References
+ *
+ * Return sanitized reference dossiers in catalog part order.
+ */
+export const publicPartReferences = <ThrowOnError extends boolean = false>(
+  options: Options<PublicPartReferencesData, ThrowOnError>,
+): RequestResult<PublicPartReferencesResponses, PublicPartReferencesErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    PublicPartReferencesResponses,
+    PublicPartReferencesErrors,
+    ThrowOnError
+  >({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: zPublicPartReferencesPath,
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zPublicPartReferencesResponse.parseAsync(data),
+    url: '/api/v1/public/reviews/{slug}/part-references',
     ...options,
   });
 

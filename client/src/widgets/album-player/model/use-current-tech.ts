@@ -7,5 +7,6 @@ import { useDraftTech } from '@/features/autosave-review';
 /** Tech part of a review as it is being edited; undefined until the review loads. */
 export function useCurrentTech(reviewId: string): TechPart | undefined {
   const review = useQuery(reviewQueries.detail(useReviewRepository(), reviewId));
-  return useDraftTech(reviewId) ?? review.data?.tech;
+  const draft = useDraftTech(reviewId);
+  return (review.data?.archive?.parts?.length ?? 0) > 1 ? undefined : (draft ?? review.data?.tech);
 }

@@ -5,6 +5,7 @@ import { publishedReviewQueries, usePublishedReviewRepository } from '@/entities
 import { ScrollRegion, Skeleton, Tabs } from '@/shared/ui';
 
 import { ListenTab } from './listen-tab';
+import { PartReferences } from './part-references';
 import { ReferenceTabs } from './reference-tabs';
 
 import styles from './reader-panel.module.css';
@@ -28,6 +29,17 @@ export function ReaderPanel({ slug, player }: ReaderPanelProps): ReactNode {
     ) : null;
   }
   const data = review.data;
+  if ((data.parts?.length ?? 0) > 1) {
+    return (
+      <aside className={styles.root} aria-label="Reference">
+        <ScrollRegion label="Reference">
+          <div className={styles.padded}>
+            <PartReferences review={data} />
+          </div>
+        </ScrollRegion>
+      </aside>
+    );
+  }
   return (
     <aside className={styles.root} aria-label="Listen and reference">
       <Tabs

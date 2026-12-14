@@ -41,6 +41,10 @@ export type AdminArchive = {
    */
   date_source: 'post' | 'playlist' | 'none';
   /**
+   * Parts
+   */
+  parts?: Array<AdminReleasePart>;
+  /**
    * Posts
    */
   posts: Array<AdminArchivePost>;
@@ -102,6 +106,39 @@ export type AdminArchivePost = {
    * Vk Id
    */
   vk_id: string;
+};
+
+/**
+ * AdminReleasePart
+ *
+ * An imported catalog part and its confirmed lookup outcome.
+ */
+export type AdminReleasePart = {
+  /**
+   * Artist
+   */
+  artist: string;
+  cover: Cover | null;
+  /**
+   * Label
+   */
+  label: string | null;
+  /**
+   * Part Index
+   */
+  part_index: number;
+  /**
+   * Status
+   */
+  status: 'matched' | 'no_match';
+  /**
+   * Title
+   */
+  title: string;
+  /**
+   * Year
+   */
+  year: number | null;
 };
 
 /**
@@ -1227,6 +1264,19 @@ export type PublicLink = {
 };
 
 /**
+ * PublicPartReference
+ *
+ * Public reference data of one catalog release, keyed by its position on the card.
+ */
+export type PublicPartReference = {
+  dossier: PublicDossier | null;
+  /**
+   * Part Index
+   */
+  part_index: number;
+};
+
+/**
  * PublicPostText
  *
  * One source VK post of an archive card, rendered for the public page.
@@ -1266,6 +1316,35 @@ export type PublicRelated = {
 };
 
 /**
+ * PublicReleasePart
+ *
+ * One release in the public archive detail.
+ */
+export type PublicReleasePart = {
+  /**
+   * Artist
+   */
+  artist: string;
+  cover: PublicCover | null;
+  /**
+   * Label
+   */
+  label: string | null;
+  /**
+   * Part Index
+   */
+  part_index: number;
+  /**
+   * Title
+   */
+  title: string;
+  /**
+   * Year
+   */
+  year: number | null;
+};
+
+/**
  * PublicReview
  *
  * A visible review with its text, links, and playable albums.
@@ -1301,6 +1380,10 @@ export type PublicReview = {
    * Links
    */
   links: Array<PublicLink>;
+  /**
+   * Parts
+   */
+  parts?: Array<PublicReleasePart>;
   /**
    * Path
    *
@@ -2428,6 +2511,77 @@ export type DeadwaxCoreModelsEntityType =
   'recording' | 'release' | 'artist' | 'label' | 'work' | 'mix' | 'broadcast' | 'chart';
 
 /**
+ * AdminArchive
+ *
+ * Historical metadata of an archive card.
+ */
+export type AdminArchiveWritable = {
+  /**
+   * Date Reason
+   */
+  date_reason: string | null;
+  /**
+   * Date Source
+   */
+  date_source: 'post' | 'playlist' | 'none';
+  /**
+   * Parts
+   */
+  parts?: Array<AdminReleasePartWritable>;
+  /**
+   * Posts
+   */
+  posts: Array<AdminArchivePost>;
+  /**
+   * Published At
+   */
+  published_at: string | null;
+  /**
+   * Release Key
+   */
+  release_key: string;
+  /**
+   * Vk Url
+   *
+   * VK post the public card opens
+   */
+  vk_url: string | null;
+};
+
+/**
+ * AdminReleasePart
+ *
+ * An imported catalog part and its confirmed lookup outcome.
+ */
+export type AdminReleasePartWritable = {
+  /**
+   * Artist
+   */
+  artist: string;
+  cover: CoverWritable | null;
+  /**
+   * Label
+   */
+  label: string | null;
+  /**
+   * Part Index
+   */
+  part_index: number;
+  /**
+   * Status
+   */
+  status: 'matched' | 'no_match';
+  /**
+   * Title
+   */
+  title: string;
+  /**
+   * Year
+   */
+  year: number | null;
+};
+
+/**
  * Cover
  *
  * A cover candidate of a review.
@@ -2505,6 +2659,35 @@ export type PublicRelatedWritable = {
 };
 
 /**
+ * PublicReleasePart
+ *
+ * One release in the public archive detail.
+ */
+export type PublicReleasePartWritable = {
+  /**
+   * Artist
+   */
+  artist: string;
+  cover: PublicCoverWritable | null;
+  /**
+   * Label
+   */
+  label: string | null;
+  /**
+   * Part Index
+   */
+  part_index: number;
+  /**
+   * Title
+   */
+  title: string;
+  /**
+   * Year
+   */
+  year: number | null;
+};
+
+/**
  * PublicReview
  *
  * A visible review with its text, links, and playable albums.
@@ -2540,6 +2723,10 @@ export type PublicReviewWritable = {
    * Links
    */
   links: Array<PublicLink>;
+  /**
+   * Parts
+   */
+  parts?: Array<PublicReleasePartWritable>;
   /**
    * Posts
    *
@@ -2691,6 +2878,72 @@ export type RelatedGroupWritable = {
    * Reviews
    */
   reviews: Array<PublicReviewCardWritable>;
+};
+
+/**
+ * Review
+ *
+ * A review with its tech part, lookup state, and channel publication.
+ */
+export type ReviewWritable = {
+  /**
+   * Album Query
+   */
+  album_query: string;
+  /**
+   * Source posts and historical date of an archive card
+   */
+  archive?: AdminArchiveWritable | null;
+  /**
+   * Artist Query
+   */
+  artist_query: string;
+  /**
+   * Body
+   *
+   * ProseMirror document
+   */
+  body: {
+    [key: string]: JsonValue;
+  } | null;
+  /**
+   * Cover Id
+   */
+  cover_id: string | null;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Lookup Error
+   */
+  lookup_error: string | null;
+  lookup_status: LookupStatus;
+  post_mode: PostMode;
+  /**
+   * Channel post of the review: scheduled, published, or missed
+   */
+  publication: Publication | null;
+  /**
+   * Slug
+   *
+   * Readable URL name of the public page; fixed once the review is published
+   */
+  slug?: string | null;
+  status: ReviewStatus;
+  tech: TechPart;
+  /**
+   * Tech part derived from the dossier
+   */
+  tech_auto: TechPart | null;
+  /**
+   * Updated At
+   */
+  updated_at: string;
 };
 
 export type AlbumsSpotifyClientData = {
@@ -3689,6 +3942,52 @@ export type PublicDossierResponses = {
 };
 
 export type PublicDossierResponse = PublicDossierResponses[keyof PublicDossierResponses];
+
+export type PublicPartReferencesData = {
+  body?: never;
+  path: {
+    /**
+     * Slug
+     */
+    slug: string;
+  };
+  query?: never;
+  url: '/api/v1/public/reviews/{slug}/part-references';
+};
+
+export type PublicPartReferencesErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type PublicPartReferencesError =
+  PublicPartReferencesErrors[keyof PublicPartReferencesErrors];
+
+export type PublicPartReferencesResponses = {
+  /**
+   * Response Public-Part-References
+   *
+   * Successful Response
+   */
+  200: Array<PublicPartReference>;
+};
+
+export type PublicPartReferencesResponse =
+  PublicPartReferencesResponses[keyof PublicPartReferencesResponses];
 
 export type PublicRelatedData = {
   body?: never;

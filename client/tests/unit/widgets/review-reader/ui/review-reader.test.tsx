@@ -74,6 +74,33 @@ describe('ReviewReader', () => {
     expect(screen.getByRole('link', { name: 'bandcamp' })).toHaveAttribute('target', '_blank');
   });
 
+  it('renders part covers together and keeps their catalog order', async () => {
+    const bundle = makePublishedReview({
+      status: 'archive',
+      parts: [
+        {
+          part_index: 1,
+          artist: 'Artist',
+          title: 'First',
+          year: null,
+          label: null,
+          cover: review.cover,
+        },
+        { part_index: 2, artist: 'Artist', title: 'Second', year: null, label: null, cover: null },
+      ],
+    });
+    renderReader({}, [bundle]);
+
+    const covers = await screen.findByRole('list', { name: 'Release covers' });
+    expect(
+      within(covers)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['First', 'Second']);
+    expect(within(covers).getByRole('img', { name: 'Cover of First' })).toBeVisible();
+    expect(within(covers).getByRole('img', { name: 'No cover for Second' })).toBeVisible();
+  });
+
   it('toggles the list filter with a hashtag', async () => {
     const { onToggleTag } = renderReader();
 

@@ -62,3 +62,17 @@ Everything under `/api/v1/public/` is anonymous and read-only, and shows `status
 ## Telegram site link
 
 `PublishingService` gets `site_url=settings.site_link_base_url`: `UYEPRESS_PUBLIC_BASE_URL`, or none when its host is loopback (`localhost`, `127.0.0.1`, `::1`, `*.localhost`), because Telegram cannot open such links. With it, every render, preview with a `review_id`, publish, test send, scheduled send, and update appends `uyepress` → `<base>/reviews/<slug>` as the last link; see the [Telegram guide](../../../../docs/agents/telegram.md).
+
+## Multi-release archive details
+
+The public detail includes an ordered `parts` array for bundles, with catalog identity and
+public cover and thumbnail URLs. The detail header shows all the part covers together.
+Lists, related cards, and link previews use the main cover selection, which comes from
+the first part. Public cover routes also serve other covers referenced by visible archive
+parts.
+
+`GET /api/v1/public/reviews/{slug}/part-references` returns the public dossier of each
+part in order. A part without a confirmed match has a null dossier. The reader shows the
+identities under part headings and combines repeated tags and links, counting a source
+once per part. Bundles return no playable albums and their track and stream routes answer
+404.

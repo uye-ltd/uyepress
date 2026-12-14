@@ -69,6 +69,13 @@
             "title": "Date Source",
             "type": "string"
           },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/AdminReleasePart"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
           "posts": {
             "items": {
               "$ref": "#/components/schemas/AdminArchivePost"
@@ -189,6 +196,74 @@
           "entities"
         ],
         "title": "AdminArchivePost",
+        "type": "object"
+      },
+      "AdminReleasePart": {
+        "description": "An imported catalog part and its confirmed lookup outcome.",
+        "properties": {
+          "artist": {
+            "title": "Artist",
+            "type": "string"
+          },
+          "cover": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cover"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "part_index": {
+            "title": "Part Index",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "matched",
+              "no_match"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "part_index",
+          "artist",
+          "title",
+          "year",
+          "label",
+          "cover",
+          "status"
+        ],
+        "title": "AdminReleasePart",
         "type": "object"
       },
       "AlbumQuery": {
@@ -2109,6 +2184,31 @@
         "title": "PublicLink",
         "type": "object"
       },
+      "PublicPartReference": {
+        "description": "Public reference data of one catalog release, keyed by its position on the card.",
+        "properties": {
+          "dossier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicDossier"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "part_index": {
+            "title": "Part Index",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "part_index",
+          "dossier"
+        ],
+        "title": "PublicPartReference",
+        "type": "object"
+      },
       "PublicPostText": {
         "description": "One source VK post of an archive card, rendered for the public page.",
         "properties": {
@@ -2175,6 +2275,65 @@
         "title": "PublicRelated",
         "type": "object"
       },
+      "PublicReleasePart": {
+        "description": "One release in the public archive detail.",
+        "properties": {
+          "artist": {
+            "title": "Artist",
+            "type": "string"
+          },
+          "cover": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicCover"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "part_index": {
+            "title": "Part Index",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "part_index",
+          "artist",
+          "title",
+          "year",
+          "label",
+          "cover"
+        ],
+        "title": "PublicReleasePart",
+        "type": "object"
+      },
       "PublicReview": {
         "description": "A visible review with its text, links, and playable albums.",
         "properties": {
@@ -2235,6 +2394,13 @@
               "$ref": "#/components/schemas/PublicLink"
             },
             "title": "Links",
+            "type": "array"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/PublicReleasePart"
+            },
+            "title": "Parts",
             "type": "array"
           },
           "path": {
@@ -6720,6 +6886,103 @@
           }
         },
         "summary": "Dossier",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/v1/public/reviews/{slug}/part-references": {
+      "get": {
+        "description": "Return sanitized reference dossiers in catalog part order.",
+        "operationId": "public-part-references",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PublicPartReference"
+                  },
+                  "title": "Response Public-Part-References",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Part-References",
         "tags": [
           "public"
         ]

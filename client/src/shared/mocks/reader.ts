@@ -4,6 +4,7 @@ import type {
   Dossier,
   PublicDossier,
   PublicLink,
+  PublicPartReference,
   PublicReview,
   PublicReviewCard,
   PublicReviewPage,
@@ -13,6 +14,7 @@ import type {
   YearFacet,
 } from '@/shared/api';
 
+import { createDossierFixture } from './dossier-fixture';
 import { renderBodyMock } from './render-post';
 import type { ReviewsDb } from './reviews-db';
 
@@ -42,6 +44,7 @@ export interface Reader {
   read(slugOrId: string): PublicReview | undefined;
   related(slug: string): RelatedGroup[] | undefined;
   dossier(slug: string): PublicDossier | undefined;
+  partReferences(slug: string): PublicPartReference[] | undefined;
   /** The album link of a review on `service`, if it has one. */
   albumUrl(slug: string, service: AlbumSource): string | undefined;
   /** Whether a published review has selected the cover. */
@@ -153,6 +156,7 @@ function postOf({ publication }: Review) {
 }
 
 function albumUrlOf(review: Review, service: AlbumSource): string | undefined {
+  if ((review.archive?.parts?.length ?? 0) > 1) return undefined;
   return review.tech.links.find((slot) => slot.service === service)?.url ?? undefined;
 }
 
@@ -182,19 +186,31 @@ function page(listed: PublicReviewCard[], query: ReaderQuery, offset: number) {
   };
 }
 
+function archivePublishedAt(review: Review): string | null {
+  return review.status === 'archive'
+    ? (review.archive?.published_at ?? null)
+    : postOf(review).published_at;
+}
+
 /** Creates the reader over `db`; only published reviews with a slug are visible. */
 export function createReader(db: ReviewsDb): Reader {
   const published = (): Review[] =>
-    db.all().filter((review) => review.status === 'published' && given(review.slug));
+    db
+      .all()
+      .filter(
+        (review) =>
+          (review.status === 'published' || review.status === 'archive') && given(review.slug),
+      );
 
   const card = (review: Review): PublicReviewCard => ({
     ...recordOf(review),
     ...postOf(review),
+    published_at: archivePublishedAt(review),
     id: review.id,
     slug: review.slug ?? '',
     path: `/reviews/${review.slug ?? ''}`,
-    status: 'published',
-    vk_url: null,
+    status: review.status === 'archive' ? 'archive' : 'published',
+    vk_url: review.archive?.vk_url ?? null,
     cover: publicCover(review.cover_id === null ? undefined : db.findCover(review.cover_id)),
   });
 
@@ -245,6 +261,18 @@ export function createReader(db: ReviewsDb): Reader {
             ...card(review),
             body: renderBodyMock(review.body),
             links: publicLinks(review),
+            ...(review.archive?.parts === undefined || review.archive.parts.length < 2
+              ? {}
+              : {
+                  parts: review.archive.parts.map((part) => ({
+                    part_index: part.part_index,
+                    artist: part.artist,
+                    title: part.title,
+                    year: part.year,
+                    label: part.label,
+                    cover: publicCover(part.cover ?? undefined),
+                  })),
+                }),
             albums: ALBUM_SERVICES.flatMap((service) => {
               const url = albumUrlOf(review, service);
               return url === undefined ? [] : [{ service, url }];
@@ -260,10 +288,30 @@ export function createReader(db: ReviewsDb): Reader {
       const dossier = review === undefined ? undefined : db.dossier(review.id);
       return dossier === undefined ? undefined : publicDossier(dossier);
     },
+    partReferences: (slug) => {
+      const review = find(slug);
+      const parts = review?.archive?.parts ?? [];
+      return parts.length < 2
+        ? undefined
+        : parts.map((part) => ({
+            part_index: part.part_index,
+            dossier:
+              part.status === 'matched'
+                ? publicDossier(
+                    createDossierFixture(part.artist, part.title, review?.updated_at ?? ''),
+                  )
+                : null,
+          }));
+    },
     albumUrl: (slug, service) => {
       const review = find(slug);
       return review === undefined ? undefined : albumUrlOf(review, service);
     },
-    hasCover: (coverId) => published().some((review) => review.cover_id === coverId),
+    hasCover: (coverId) =>
+      published().some(
+        (review) =>
+          review.cover_id === coverId ||
+          review.archive?.parts?.some((part) => part.cover?.id === coverId) === true,
+      ),
   };
 }

@@ -10,7 +10,13 @@ import { FactRow } from './fact-row';
 import { SourceList } from './source-list';
 
 /** Pages of the record and its artist on services. */
-export function LinksList({ links }: { readonly links: readonly Link[] }): ReactNode {
+export function LinksList({
+  links,
+  sourceCount,
+}: {
+  readonly links: readonly Link[];
+  readonly sourceCount?: (link: Link) => number;
+}): ReactNode {
   if (links.length === 0) {
     return <EmptyNote>No links.</EmptyNote>;
   }
@@ -20,7 +26,12 @@ export function LinksList({ links }: { readonly links: readonly Link[] }): React
         <FactRow
           key={link.url}
           label={humanize(link.target)}
-          detail={<SourceList sources={link.sources} />}
+          detail={
+            <>
+              {sourceCount !== undefined && `${String(sourceCount(link))} sources `}
+              <SourceList sources={link.sources} />
+            </>
+          }
         >
           <ExternalLink url={link.url}>{humanize(link.service)}</ExternalLink>
         </FactRow>
