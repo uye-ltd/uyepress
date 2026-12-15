@@ -272,7 +272,7 @@ async def test_apply_creates_cards_texts_dossier_and_cover(
     cache = cache_with(paths, cards)
     session = open_session(database_url)
     try:
-        created = await apply(
+        created, updated = await apply(
             session,
             cards,
             cache,
@@ -283,6 +283,7 @@ async def test_apply_creates_cards_texts_dossier_and_cover(
         session.close()
 
     assert created == ["k1", "k2"]
+    assert updated == []
     session = open_session(database_url)
     try:
         assert session.scalar(select(func.count()).select_from(Review)) == 2
@@ -335,7 +336,273 @@ async def test_second_apply_creates_nothing(
     finally:
         session.close()
 
-    assert again == []
+    assert again == ([], [])
+
+
+async def test_update_existing_rewrites_card_from_the_cache(
+    planned: tuple[Paths, list[PlannedCard]], database_url: str
+) -> None:
+    paths, cards = planned
+    card = cards[0]
+    cache = cache_with(paths, [card])
+    with open_session(database_url) as session:
+        created, _ = await apply(session, [card], cache, paths)
+        assert created == [card.release_key]
+
+    checksum = cache.store_cover(
+        CoverChoice("https://covers.example/fresh.jpg", "itunes", 2000, 2000, png(2000, 2000))
+    )
+    cache.entries[card.release_key] = replace(
+        cache.entries[card.release_key],
+        result=result_to_json(replace(result(), deadwax_version="0.9.0")),
+        lookup_version="0.9.0",
+        cover={
+            "url": "https://covers.example/fresh.jpg",
+            "source": "itunes",
+            "width": 2000,
+            "height": 2000,
+            "sha256": checksum,
+        },
+    )
+    cache.save()
+
+    with open_session(database_url) as session:
+        created, updated = await apply(session, [card], cache, paths, update_existing=True)
+        assert created == []
+        assert updated == [card.release_key]
+        review = session.scalar(select(Review).where(Review.album_query == "Album"))
+        assert review is not None
+        assert review.slug == "artist-album"
+        assert review.cover_id == import_vk_archive.stable_id("k1:cover")
+        dossier = session.get(Dossier, review.id)
+        assert dossier is not None
+        assert dossier.deadwax_version == "0.9.0"
+        cover = session.get(Cover, review.cover_id)
+        assert cover is not None
+        assert (cover.source, cover.width, cover.height) == ("itunes", 2000, 2000)
+        assert (paths.covers / str(review.id) / f"{cover.id}.jpg").is_file()
+        assert (
+            session.scalar(
+                select(func.count()).select_from(Cover).where(Cover.review_id == review.id)
+            )
+            == 1
+        )
+        assert session.scalar(select(func.count()).select_from(ArchiveCardPost)) == 1
+    assert not cache.prepared
+    assert cache.committed == {"k1"}
+
+
+async def test_update_existing_confirmed_absence_drops_dossier_and_cover(
+    planned: tuple[Paths, list[PlannedCard]], database_url: str
+) -> None:
+    paths, cards = planned
+    card = cards[0]
+    cache = cache_with(paths, [card])
+    with open_session(database_url) as session:
+        created, _ = await apply(session, [card], cache, paths)
+        assert created == [card.release_key]
+
+    cache.entries[card.release_key] = replace(
+        cache.entries[card.release_key],
+        status="no_match",
+        cover=None,
+        reason="deadwax found no record identity",
+    )
+    cache.save()
+
+    with open_session(database_url) as session:
+        _, updated = await apply(session, [card], cache, paths, update_existing=True)
+        assert updated == [card.release_key]
+        review = session.scalar(select(Review).where(Review.album_query == "Album"))
+        assert review is not None
+        assert review.cover_id is None
+        assert review.lookup_status == "failed"
+        assert review.lookup_error == "deadwax found no record identity"
+        assert session.get(Dossier, review.id) is None
+        assert (
+            session.scalar(
+                select(func.count()).select_from(Cover).where(Cover.review_id == review.id)
+            )
+            == 0
+        )
+        assert not list((paths.covers / str(review.id)).glob("*.jpg"))
+
+
+async def test_update_existing_preserves_slug_and_requires_the_flag(
+    planned: tuple[Paths, list[PlannedCard]], database_url: str
+) -> None:
+    paths, cards = planned
+    card = cards[0]
+    cache = cache_with(paths, [card])
+    with open_session(database_url) as session:
+        created, _ = await apply(session, [card], cache, paths)
+        assert created == [card.release_key]
+        review = session.scalar(select(Review).where(Review.album_query == "Album"))
+        assert review is not None
+        review.slug = "curated-slug"
+        review.tech = {"tags": ["manual"]}
+        session.commit()
+
+        _, skipped = await apply(session, [card], cache, paths)
+        assert skipped == []
+        session.expire_all()
+        review = session.scalar(select(Review).where(Review.album_query == "Album"))
+        assert review is not None
+        assert review.slug == "curated-slug"
+        assert review.tech["tags"] == ["manual"]
+
+        _, updated = await apply(session, [card], cache, paths, update_existing=True)
+        assert updated == [card.release_key]
+        session.expire_all()
+        review = session.scalar(select(Review).where(Review.album_query == "Album"))
+        assert review is not None
+        assert review.slug == "curated-slug"
+        assert review.tech["tags"] == ["techno"]
+
+
+async def test_update_existing_refuses_a_changed_authorial_post_body(
+    planned: tuple[Paths, list[PlannedCard]], database_url: str
+) -> None:
+    paths, cards = planned
+    card = cards[0]
+    cache = cache_with(paths, [card])
+    with open_session(database_url) as session:
+        created, _ = await apply(session, [card], cache, paths)
+        assert created == [card.release_key]
+        post = session.get(VkPost, "p1")
+        assert post is not None
+        post.body = {"type": "doc", "content": []}
+        session.commit()
+
+        with pytest.raises(ImportFailureError, match="already has different text"):
+            await apply(session, [card], cache, paths, update_existing=True)
+
+        session.expire_all()
+        review = session.scalar(select(Review).where(Review.album_query == "Album"))
+        assert review is not None
+        assert review.cover_id == import_vk_archive.stable_id("k1:cover")
+        assert (paths.covers / str(review.id) / f"{review.cover_id}.jpg").is_file()
+        assert review.slug == "artist-album"
+    assert "k1" in cache.prepared
+
+
+async def test_update_existing_replaces_bundle_parts_and_stale_covers(
+    planned: tuple[Paths, list[PlannedCard]], database_url: str
+) -> None:
+    paths, cards = planned
+    bundle = replace(cards[0], parts=(*cards[0].parts, Part("Artist", "Second", None, None)))
+    cache = cache_with(paths, [bundle])
+    with open_session(database_url) as session:
+        created, _ = await apply(session, [bundle], cache, paths)
+        assert created == [bundle.release_key]
+
+    checksum = cache.store_cover(
+        CoverChoice(
+            "https://covers.example/second-fresh.jpg", "bandcamp", 1200, 1200, png(1200, 1200)
+        )
+    )
+    cache.entries["k1#p1"] = replace(
+        cache.entries["k1#p1"],
+        status="no_match",
+        cover=None,
+        reason="deadwax found no record identity",
+    )
+    cache.entries["k1#p2"] = replace(
+        cache.entries["k1#p2"],
+        cover={
+            "url": "https://covers.example/second-fresh.jpg",
+            "source": "bandcamp",
+            "width": 1200,
+            "height": 1200,
+            "sha256": checksum,
+        },
+    )
+    cache.save()
+
+    with open_session(database_url) as session:
+        created, updated = await apply(session, [bundle], cache, paths, update_existing=True)
+        assert created == []
+        assert updated == [bundle.release_key]
+        review = session.scalar(select(Review).where(Review.album_query == "Album"))
+        assert review is not None
+        assert review.cover_id is None
+        assert session.get(Dossier, review.id) is None
+        parts = session.scalars(
+            select(ArchiveReleasePart).order_by(ArchiveReleasePart.part_index)
+        ).all()
+        first, second = parts
+        assert (first.title, first.dossier, first.cover_id) == ("Album", None, None)
+        assert second.dossier is not None
+        assert second.cover_id == import_vk_archive.stable_id("k1#p2:cover")
+        cover_rows = session.scalars(select(Cover).where(Cover.review_id == review.id)).all()
+        assert [row.id for row in cover_rows] == [second.cover_id]
+        directory = paths.covers / str(review.id)
+        assert sorted(path.name for path in directory.glob("*.jpg")) == [
+            f"{second.cover_id}.jpg",
+            f"{second.cover_id}_thumb.jpg",
+        ]
+    assert not cache.prepared
+    assert cache.committed == {"k1"}
+
+
+async def test_update_existing_requires_the_apply_mode(
+    planned: tuple[Paths, list[PlannedCard]],
+) -> None:
+    paths, _ = planned
+    with pytest.raises(ImportFailureError, match="--update-existing requires --apply"):
+        await main_async(
+            [
+                "--posts",
+                str(paths.posts),
+                "--playlists",
+                str(paths.playlists),
+                "--ledger",
+                str(paths.ledger),
+                "--cache",
+                str(paths.cache),
+                "--update-existing",
+            ]
+        )
+
+
+async def test_apply_update_existing_through_the_cli(
+    planned: tuple[Paths, list[PlannedCard]], database_url: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    paths, cards = planned
+    cache_with(paths, cards)
+    common = [
+        "--posts",
+        str(paths.posts),
+        "--playlists",
+        str(paths.playlists),
+        "--ledger",
+        str(paths.ledger),
+        "--cache",
+        str(paths.cache),
+        "--covers-dir",
+        str(paths.covers),
+        "--report",
+        str(paths.report),
+        "--database-url",
+        database_url,
+    ]
+
+    code = await main_async([*common, "--apply"])
+    assert code == 0
+    output = capsys.readouterr().out
+    assert "Created 2 archive cards" in output
+    assert "Updated 0 archive cards" in output
+    assert "Cards updated: 0" in paths.report.read_text()
+
+    code = await main_async([*common, "--apply", "--update-existing"])
+    assert code == 0
+    output = capsys.readouterr().out
+    assert "Created 0 archive cards" in output
+    assert "Updated 2 archive cards" in output
+    report_text = paths.report.read_text()
+    assert "Cards updated: 2" in report_text
+    assert "- `k1`" in report_text
+    assert "- `k2`" in report_text
 
 
 async def test_apply_without_a_lookup_entry_is_refused(
@@ -741,8 +1008,8 @@ async def test_apply_bundle_keeps_part_order_and_primary_cover_contract(
             await apply(session, [bundle], cache, paths)
         assert not paths.covers.exists()
         cache.entries["k1#p1"] = replace(first, status="no_match", cover=None)
-        assert await apply(session, [bundle], cache, paths) == ["k1"]
-        assert await apply(session, [bundle], cache, paths) == []
+        assert await apply(session, [bundle], cache, paths) == (["k1"], [])
+        assert await apply(session, [bundle], cache, paths) == ([], [])
         review = session.scalar(select(Review))
         assert review is not None
         assert review.cover_id is None
@@ -785,7 +1052,7 @@ async def test_apply_bundle_recovers_after_a_failure_on_the_second_cover(
         assert not list(paths.covers.rglob("*.jpg"))
         assert session.scalar(select(func.count()).select_from(Review)) == 0
         assert session.scalar(select(func.count()).select_from(ArchiveReleasePart)) == 0
-        assert await apply(session, [bundle], LookupCache(paths.cache), paths) == ["k1"]
+        assert await apply(session, [bundle], LookupCache(paths.cache), paths) == (["k1"], [])
         review = session.scalar(select(Review))
         first = session.scalar(select(ArchiveReleasePart).where(ArchiveReleasePart.part_index == 1))
         assert review is not None
@@ -989,7 +1256,10 @@ async def test_apply_accepts_v08_completed_dossier_with_v09_parts(
     cache.save()
 
     with open_session(database_url) as session:
-        assert await apply(session, [card], LookupCache(paths.cache), paths) == [card.release_key]
+        assert await apply(session, [card], LookupCache(paths.cache), paths) == (
+            [card.release_key],
+            [],
+        )
         parts = session.scalars(select(ArchiveReleasePart).order_by(ArchiveReleasePart.part_index))
         assert [(part.deadwax_version, part.cover_id is not None) for part in parts] == [
             ("0.8.0", True),
@@ -1320,5 +1590,6 @@ async def test_lock_survives_import_transactions(
             return await save(store, review_id, cover_id, data)
 
         monkeypatch.setattr(FileCoverStore, "save", checked_save)
-        assert len(await apply(session, cards, cache, paths)) == 2
+        created, _ = await apply(session, cards, cache, paths)
+        assert len(created) == 2
         assert other.scalar(text("SELECT pg_try_advisory_lock(:key)"), {"key": IMPORT_LOCK}) is True

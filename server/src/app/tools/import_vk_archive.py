@@ -7,7 +7,8 @@ Usage:
 
 ``--dry-run`` is the default and only reads the database. ``--enrich`` performs one deadwax
 lookup per release part and caches the request, result, version, and cover candidate.
-``--apply`` writes the cards from the ledger and cache in one transaction per release.
+``--apply`` writes the cards from the ledger and cache in one transaction per release;
+with ``--update-existing`` it also rewrites already imported releases from the cache.
 """
 
 import argparse
@@ -1548,6 +1549,57 @@ def stable_id(value: str) -> str:
     return str(uuid.uuid5(uuid.NAMESPACE_URL, f"uyebar-archive:{value}"))
 
 
+def sync_source_posts(session: Session, card: PlannedCard, review_id: str, now: datetime) -> None:
+    """Insert missing source posts, guard authorial bodies, and re-link the card."""
+    linked = {post.vk_id for post in card.texts}
+    for row in session.scalars(
+        select(ArchiveCardPost).where(ArchiveCardPost.review_id == review_id)
+    ):
+        if row.vk_id not in linked:
+            session.delete(row)
+    for post in card.texts:
+        body = post.body or EMPTY_DOC
+        existing = session.get(VkPost, post.vk_id)
+        if existing is None:
+            session.add(
+                VkPost(
+                    vk_id=post.vk_id,
+                    post_url=post.url,
+                    published_at=post.published_at,
+                    signature=post.signature,
+                    body=body,
+                    created_at=now,
+                )
+            )
+            session.flush()
+        elif existing.body != body:
+            raise ImportFailureError(f"VK post {post.vk_id} already has different text")
+        if session.get(ArchiveCardPost, (review_id, post.vk_id)) is None:
+            session.add(ArchiveCardPost(review_id=review_id, vk_id=post.vk_id))
+    session.flush()
+
+
+def replace_dossier(
+    session: Session, review_id: str, result: LookupResult | None, now: datetime
+) -> None:
+    """Drop the stored dossier and write the fresh one when the lookup matched."""
+    row = session.get(Dossier, review_id)
+    if row is not None:
+        session.delete(row)
+        session.flush()
+    if result is not None:
+        session.add(
+            Dossier(
+                review_id=review_id,
+                payload=result.dossier_json,
+                deadwax_version=result.deadwax_version,
+                tag_suggestions=[suggestion_to_json(item) for item in rank_tags(result.tags)],
+                generated_at=now,
+            )
+        )
+        session.flush()
+
+
 def apply_card_data(  # noqa: PLR0913 - one persisted value per argument
     session: Session,
     card: PlannedCard,
@@ -1599,46 +1651,20 @@ def apply_card_data(  # noqa: PLR0913 - one persisted value per argument
         )
     )
     session.flush()
-    for post in card.texts:
-        body = post.body or EMPTY_DOC
-        existing = session.get(VkPost, post.vk_id)
-        if existing is None:
-            session.add(
-                VkPost(
-                    vk_id=post.vk_id,
-                    post_url=post.url,
-                    published_at=post.published_at,
-                    signature=post.signature,
-                    body=body,
-                    created_at=now,
-                )
-            )
-            session.flush()
-        elif existing.body != body:
-            raise ImportFailureError(f"VK post {post.vk_id} already has different text")
-        session.add(ArchiveCardPost(review_id=review_id, vk_id=post.vk_id))
-    if result is not None:
-        session.add(
-            Dossier(
-                review_id=review_id,
-                payload=result.dossier_json,
-                deadwax_version=result.deadwax_version,
-                tag_suggestions=[suggestion_to_json(item) for item in rank_tags(result.tags)],
-                generated_at=now,
-            )
-        )
-    session.flush()
+    sync_source_posts(session, card, review_id, now)
+    replace_dossier(session, review_id, result, now)
     return review
 
 
-async def apply(
+async def apply(  # noqa: PLR0913 - the shared import context plus store and mode flags
     session: Session,
     cards: Sequence[PlannedCard],
     cache: LookupCache,
     paths: Paths,
     *,
     store: FileCoverStore | None = None,
-) -> list[str]:
+    update_existing: bool = False,
+) -> tuple[list[str], list[str]]:
     """Hold an advisory lock on a dedicated connection through the entire import."""
     engine = session.get_bind()
     if not isinstance(engine, Engine):
@@ -1651,10 +1677,14 @@ async def apply(
             taken = set(session.scalars(select(Review.slug)))
             session.commit()
             new = [card for card in cards if card.release_key not in existing]
+            update = [card for card in cards if card.release_key in existing]
             cache_ready(cards, cache)
-            return await apply_new(
-                session, new, cache, store or FileCoverStore(paths.covers), taken
+            cover_store = store or FileCoverStore(paths.covers)
+            created = await apply_new(session, new, cache, cover_store, taken)
+            updated = (
+                await apply_update(session, update, cache, cover_store) if update_existing else []
             )
+            return created, updated
         finally:
             lock.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": IMPORT_LOCK})
 
@@ -1821,6 +1851,199 @@ async def apply_bundle(
     cache.save()
 
 
+def load_imported(session: Session, card: PlannedCard) -> tuple[Review, ArchiveCard]:
+    """Load the imported review and card rows of an already present release."""
+    archive_card = session.scalars(
+        select(ArchiveCard).where(ArchiveCard.release_key == card.release_key)
+    ).one()
+    review = session.scalars(select(Review).where(Review.id == archive_card.review_id)).one()
+    return review, archive_card
+
+
+def rewrite_review(
+    review: Review, card: PlannedCard, entry: CacheEntry | None, now: datetime
+) -> LookupResult | None:
+    """Reset the import-owned review fields from the current cache entry."""
+    matched = entry is not None and entry.status == "matched"
+    result = (
+        result_from_json(entry.result)
+        if matched and entry is not None and entry.result is not None
+        else None
+    )
+    tech, auto = build_tech(card, result)
+    review.artist_query = card.artist
+    review.album_query = card.title
+    review.year_query = card.year
+    review.label_query = card.label
+    review.tech = tech_to_json(tech)
+    review.tech_auto = tech_to_json(auto)
+    review.lookup_status = "done" if entry is None or matched else "failed"
+    review.lookup_error = entry.reason if entry is not None and not matched else None
+    review.updated_at = now
+    return result
+
+
+def rewrite_archive_card(archive_card: ArchiveCard, card: PlannedCard, now: datetime) -> None:
+    """Reset the historical card metadata from the ledger."""
+    archive_card.published_at = card.published_at
+    archive_card.date_source = card.date_source
+    archive_card.date_reason = card.date_reason
+    archive_card.source_playlists = list(card.source_playlists)
+    archive_card.primary_post_id = card.primary_post_id
+    archive_card.updated_at = now
+
+
+def upsert_cover_row(session: Session, cover: Cover) -> None:
+    """Insert or refresh the stored row of a deterministic cover id."""
+    row = session.get(Cover, cover.id)
+    if row is None:
+        session.add(cover)
+        session.flush()
+        return
+    row.origin = cover.origin
+    row.source = cover.source
+    row.public_url = cover.public_url
+    row.path = cover.path
+    row.thumbnail_path = cover.thumbnail_path
+    row.width = cover.width
+    row.height = cover.height
+    row.position = cover.position
+    row.source_format = cover.source_format
+    row.created_at = cover.created_at
+    session.flush()
+
+
+async def drop_stale_covers(
+    session: Session, store: FileCoverStore, review_id: str, keep: Collection[str]
+) -> None:
+    """Remove stored covers of the review that the fresh import no longer selects."""
+    rows = session.scalars(select(Cover).where(Cover.review_id == review_id)).all()
+    for row in rows:
+        if row.id in keep:
+            continue
+        await store.delete(review_id, row.id)
+        session.delete(row)
+    session.flush()
+
+
+async def update_one(
+    session: Session, card: PlannedCard, cache: LookupCache, store: FileCoverStore
+) -> None:
+    """Rewrite one imported release from the current cache in a single transaction."""
+    entry = cache.entries[card.release_key]
+    data = cached_cover(cache, entry)
+    review_id = stable_id(f"{card.release_key}:review")
+    cover_id = stable_id(f"{card.release_key}:cover")
+    cache.prepared[card.release_key] = {"review_id": review_id, "cover_id": cover_id}
+    cache.save()
+    written: list[str] = []
+    try:
+        with session.begin():
+            review, archive_card = load_imported(session, card)
+            now = datetime.now(UTC)
+            result = rewrite_review(review, card, entry, now)
+            rewrite_archive_card(archive_card, card, now)
+            sync_source_posts(session, card, review.id, now)
+            replace_dossier(session, review.id, result, now)
+            cover = await store_archive_cover(store, entry, data, review.id, cover_id)
+            if cover is not None:
+                upsert_cover_row(session, cover)
+                written.append(cover.id)
+            review.cover_id = cover.id if cover is not None else None
+            await drop_stale_covers(
+                session, store, review.id, {cover_id} if cover is not None else set()
+            )
+    except BaseException:
+        for written_id in written:
+            await store.delete(review_id, written_id)
+        raise
+    cache.prepared.pop(card.release_key, None)
+    cache.committed.add(card.release_key)
+    cache.save()
+
+
+async def update_bundle(
+    session: Session, card: PlannedCard, cache: LookupCache, store: FileCoverStore
+) -> None:
+    """Rewrite an imported bundle and its parts from the current cache."""
+    review_id = stable_id(f"{card.release_key}:review")
+    parts = card.lookup_parts
+    cover_ids = {part.key: stable_id(f"{part.key}:cover") for part in parts}
+    cache.prepared.update(
+        {key: {"review_id": review_id, "cover_id": cover_id} for key, cover_id in cover_ids.items()}
+    )
+    cache.save()
+    written: list[str] = []
+    try:
+        with session.begin():
+            review, archive_card = load_imported(session, card)
+            now = datetime.now(UTC)
+            rewrite_review(review, card, None, now)
+            rewrite_archive_card(archive_card, card, now)
+            sync_source_posts(session, card, review.id, now)
+            replace_dossier(session, review.id, None, now)
+            for row in session.scalars(
+                select(ArchiveReleasePart).where(ArchiveReleasePart.review_id == review.id)
+            ):
+                session.delete(row)
+            session.flush()
+            keep: set[str] = set()
+            for index, part in enumerate(parts, start=1):
+                entry = cache.entries[part.key]
+                cover = await store_archive_cover(
+                    store, entry, cached_cover(cache, entry), review.id, cover_ids[part.key]
+                )
+                if cover is not None:
+                    cover.position = index - 1
+                    upsert_cover_row(session, cover)
+                    written.append(cover.id)
+                    keep.add(cover.id)
+                if index == 1:
+                    review.cover_id = cover.id if cover is not None else None
+                result = (
+                    result_from_json(entry.result)
+                    if entry.status == "matched" and entry.result is not None
+                    else None
+                )
+                session.add(
+                    ArchiveReleasePart(
+                        id=stable_id(part.key),
+                        review_id=review_id,
+                        part_index=index,
+                        artist=part.artist,
+                        title=part.title,
+                        year=part.year,
+                        label=part.label,
+                        dossier=result.dossier_json if result is not None else None,
+                        deadwax_version=entry.lookup_version,
+                        cover_id=cover.id if cover is not None else None,
+                    )
+                )
+            await drop_stale_covers(session, store, review.id, keep)
+    except BaseException:
+        for written_id in written:
+            await store.delete(review_id, written_id)
+        raise
+    for part in parts:
+        cache.prepared.pop(part.key, None)
+    cache.committed.add(card.release_key)
+    cache.save()
+
+
+async def apply_update(
+    session: Session, cards: Sequence[PlannedCard], cache: LookupCache, store: FileCoverStore
+) -> list[str]:
+    """Rewrite already imported releases from the current cache."""
+    updated: list[str] = []
+    for card in cards:
+        if len(card.parts) > 1:
+            await update_bundle(session, card, cache, store)
+        else:
+            await update_one(session, card, cache, store)
+        updated.append(card.release_key)
+    return updated
+
+
 def write_covers_csv(paths: Paths, cards: Sequence[PlannedCard], cache: LookupCache) -> Path:
     """Write one row per selected release with its cover URL, size, or absence reason."""
     target = paths.report.with_suffix(".covers.csv")
@@ -1868,7 +2091,11 @@ def write_covers_csv(paths: Paths, cards: Sequence[PlannedCard], cache: LookupCa
 
 
 def report(
-    paths: Paths, cache: LookupCache, cards: Sequence[PlannedCard], created: Sequence[str]
+    paths: Paths,
+    cache: LookupCache,
+    cards: Sequence[PlannedCard],
+    created: Sequence[str],
+    updated: Sequence[str] = (),
 ) -> None:
     """Write the import report and its per-release cover table."""
     selected_entries = {
@@ -1891,6 +2118,7 @@ def report(
         "",
         f"Cards selected: {len(cards)}",
         f"Cards created: {len(created)}",
+        f"Cards updated: {len(updated)}",
         f"Lookups matched: {matched}",
         f"Lookups without a match: {no_match}",
         f"Lookups failed: {failed}",
@@ -1901,6 +2129,10 @@ def report(
         "## Created",
         "",
         *[f"- `{key}`" for key in created],
+        "",
+        "## Updated",
+        "",
+        *[f"- `{key}`" for key in updated],
         "",
         "## Matched with a date difference",
         "",
@@ -1938,6 +2170,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--limit", type=int)
     parser.add_argument("--retry-failed", action="store_true")
     parser.add_argument("--retry-no-match", action="store_true")
+    parser.add_argument("--update-existing", action="store_true")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--dry-run", action="store_true")
     modes.add_argument("--enrich", action="store_true")
@@ -1975,6 +2208,8 @@ def cache_lock(path: Path) -> Iterator[None]:
 async def main_async(argv: Sequence[str] | None = None) -> int:
     """Run the selected import mode."""
     args = parse_args(argv)
+    if args.update_existing and not args.apply:
+        raise ImportFailureError("--update-existing requires --apply")
     paths = paths_from(args)
     ledger = json.loads(paths.ledger.read_text())
     cards = select_cards(validate_ledger(ledger, paths), args.release_key, args.limit)
@@ -2006,9 +2241,12 @@ async def run_mode(
     session = open_session(database_url(args.database_url))
     try:
         if args.apply:
-            created = await apply(session, cards, cache, paths)
-            report(paths, cache, cards, created)
+            created, updated = await apply(
+                session, cards, cache, paths, update_existing=args.update_existing
+            )
+            report(paths, cache, cards, created, updated)
             sys.stdout.write(f"Created {len(created)} archive cards\n")
+            sys.stdout.write(f"Updated {len(updated)} archive cards\n")
             return 0
         checks = check_database(session, cards, cache)
         print_dry_run(cards, checks)

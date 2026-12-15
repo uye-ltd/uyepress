@@ -128,6 +128,15 @@ public reader are read-only for them.
   under `pg_try_advisory_lock` on a dedicated connection. Existing `release_key`s are
   skipped. The cache keeps the prepared review and cover ids so a retry can recover
   files owned by the import. Enrich and apply share an exclusive lock per cache path.
+- `--update-existing` (only with `--apply`) rewrites selected releases already present
+  in the database from the current cache instead of skipping them: the ledger queries,
+  tech and auto tech parts, lookup status and error, the historical card fields,
+  source post links, the dossier, bundle parts, and covers. One transaction per release
+  under the same import lock, and the report lists `Created` and `Updated` separately.
+  The slug, the review status, and the body stay untouched; a source VK post whose
+  authorial body changed is still a hard error. A confirmed absence drops the dossier
+  and cover. Covers keep their deterministic ids, and stored covers the fresh import no
+  longer selects are deleted with their files.
 - The canonical VK URL is built from the VK id, so the two posts without a source
   `post_url` still open. Author hashtags and verified listening links override deadwax;
   deadwax fills the rest and supplies the references. A card without a match is imported
