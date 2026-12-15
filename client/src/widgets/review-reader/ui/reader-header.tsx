@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { CoverSleeve, CoverThumbnail } from '@/entities/cover';
+import { CoverThumbnail } from '@/entities/cover';
 import { formatPublishedDate } from '@/entities/published-review';
 import type { PublishedReview } from '@/entities/published-review';
 import { AlbumCaption } from '@/entities/review';
@@ -18,7 +18,7 @@ export interface ReaderHeaderProps {
   readonly actions?: ReactNode;
 }
 
-/** Black header block: the cover sleeve, the actions, the publication, and the record as the title. */
+/** Review header with actions, publication details, the record title, and covers for bundles. */
 export function ReaderHeader({ review, titleId, actions }: ReaderHeaderProps): ReactNode {
   const copyLink = useCopyLink();
   const parts = review.parts ?? [];
@@ -27,27 +27,29 @@ export function ReaderHeader({ review, titleId, actions }: ReaderHeaderProps): R
     .join(' · ');
   return (
     <header className={styles.header}>
-      <div className={styles.headerTop}>
-        {parts.length > 1 ? (
-          <ul className={styles.partCovers} aria-label="Release covers">
-            {parts.map((part) => (
-              <li key={part.part_index} className={styles.partCover}>
-                <div className={styles.partSleeve}>
-                  <CoverThumbnail
-                    src={part.cover?.thumbnail_url ?? part.cover?.image_url ?? null}
-                    alt={
-                      part.cover === null ? `No cover for ${part.title}` : `Cover of ${part.title}`
-                    }
-                    size="fill"
-                  />
-                </div>
-                <span data-selectable>{part.title}</span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <CoverSleeve cover={review.cover} />
-        )}
+      {parts.length > 1 && (
+        <ul className={styles.partCovers} aria-label="Release covers">
+          {parts.map((part) => (
+            <li key={part.part_index} className={styles.partCover}>
+              <div className={styles.partSleeve}>
+                <CoverThumbnail
+                  src={part.cover?.thumbnail_url ?? part.cover?.image_url ?? null}
+                  alt={
+                    part.cover === null ? `No cover for ${part.title}` : `Cover of ${part.title}`
+                  }
+                  size="fill"
+                />
+              </div>
+              <span data-selectable>{part.title}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className={styles.headerMeta}>
+        <p className={styles.published}>
+          <Badge tone="highlight">{review.status === 'archive' ? 'Archive' : 'Published'}</Badge>
+          <span data-selectable>{published}</span>
+        </p>
         <div className={styles.actions}>
           {actions}
           {review.vk_url !== null && (
@@ -91,10 +93,6 @@ export function ReaderHeader({ review, titleId, actions }: ReaderHeaderProps): R
           </Button>
         </div>
       </div>
-      <p className={styles.published}>
-        <Badge tone="highlight">{review.status === 'archive' ? 'Archive' : 'Published'}</Badge>
-        <span data-selectable>{published}</span>
-      </p>
       <h1 id={titleId} className={styles.record} data-selectable>
         <AlbumCaption
           artist={review.artist}

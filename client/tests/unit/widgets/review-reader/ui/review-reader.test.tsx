@@ -60,11 +60,12 @@ afterEach(() => {
 
 describe('ReviewReader', () => {
   it('shows the record, the publication, and the text', async () => {
-    renderReader();
+    renderReader({}, [review]);
 
     expect(
       await screen.findByRole('heading', { level: 1, name: /GB.*Herzsprung, 2026.*AD 93/s }),
     ).toBeVisible();
+    expect(screen.queryByAltText('')).not.toBeInTheDocument();
     expect(screen.getByText('10 December 2026 · uyebar radio')).toBeVisible();
     expect(screen.getByText('cold', { selector: 'strong' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Open in Telegram ↗' })).toHaveAttribute(
