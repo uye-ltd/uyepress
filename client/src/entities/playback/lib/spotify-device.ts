@@ -28,6 +28,7 @@ export function connectSpotifyDevice(
   sdk: SpotifySdk,
   session: Pick<SpotifySession, 'accessToken' | 'end'>,
   events: {
+    readonly onConnectionEvent: (event: 'ready' | 'not_ready') => void;
     readonly onState: (state: SdkState | null) => void;
     /** The track failed; the device is still usable. */
     readonly onTrackError: (error: PlaybackError) => void;
@@ -72,10 +73,14 @@ export function connectSpotifyDevice(
   }, SDK_TIMEOUT_MS);
 
   player.addListener('ready', ({ device_id }) => {
+    if (closed) return;
+    events.onConnectionEvent('ready');
     clearTimeout(timer);
     resolve(device_id);
   });
   player.addListener('not_ready', () => {
+    if (closed) return;
+    events.onConnectionEvent('not_ready');
     lose(DEVICE_LOST);
   });
   player.addListener('initialization_error', () => {
@@ -92,10 +97,10 @@ export function connectSpotifyDevice(
     }
   });
   player.addListener('autoplay_failed', () => {
-    events.onTrackError(new PlaybackError(BLOCKED));
+    if (!closed) events.onTrackError(new PlaybackError(BLOCKED));
   });
   player.addListener('playback_error', ({ message }) => {
-    if (!NOTHING_LOADED.test(message)) {
+    if (!closed && !NOTHING_LOADED.test(message)) {
       events.onTrackError(new PlaybackError(TRACK_FAILED));
     }
   });

@@ -87,7 +87,7 @@ export function createDependencies(
     sessionRepository: createHttpSessionRepository(apiClient),
     publishedReviewRepository: createHttpPublishedReviewRepository(apiClient),
     playbackAdapters: [
-      createSpotifyAdapter(spotifySession),
+      createSpotifyAdapter(spotifySession, logger),
       createBandcampAdapter(albumRepository),
     ],
   };

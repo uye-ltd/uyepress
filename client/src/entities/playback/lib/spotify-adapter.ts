@@ -1,3 +1,5 @@
+import type { Logger } from '@/shared/lib/logger';
+
 import type { PlaybackAdapter, PlaybackRequest, StartContext } from '../model/playback-adapter';
 import { PlaybackError } from '../model/playback-error';
 import type { SpotifySession } from '../model/spotify-session';
@@ -8,7 +10,7 @@ import { createSpotifyPlayback } from './spotify-playback';
 import type { SpotifyPlayback } from './spotify-playback';
 import { loadSpotifySdk } from './spotify-sdk';
 import type { SdkState, SpotifySdk } from './spotify-sdk';
-import { sendCommand, sendWithRetries } from './spotify-web-api';
+import { sendCommand, sendWithRetries, SpotifyDeviceNotFoundError } from './spotify-web-api';
 
 /** How long after a stop a late start or a recommendation is silenced. */
 const SILENCE_MS = 5000;
@@ -20,8 +22,12 @@ const ignore = (): undefined => undefined;
  * Creates an adapter that plays Spotify albums in this browser. It keeps one device until
  * `release`, because Spotify needs seconds to learn of a new one.
  */
-export function createSpotifyAdapter(session: SpotifySession): PlaybackAdapter {
+export function createSpotifyAdapter(
+  session: SpotifySession,
+  logger?: Pick<Logger, 'info'>,
+): PlaybackAdapter {
   let device: SpotifyDevice | null = null;
+  const usedDevices = new WeakSet<SpotifyDevice>();
   let playback: SpotifyPlayback | null = null;
   let silentUntil = 0;
   /** Commands run one after another, so that an old one does not land after a new one. */
@@ -60,6 +66,7 @@ export function createSpotifyAdapter(session: SpotifySession): PlaybackAdapter {
       onState,
       onTrackError: (error) => playback?.fail(error),
       onLost: lose,
+      onConnectionEvent: (event) => logger?.info('Spotify SDK connection event', { event }),
     });
 
   session.state.subscribe(({ status, problem }) => {
@@ -82,12 +89,15 @@ export function createSpotifyAdapter(session: SpotifySession): PlaybackAdapter {
   };
 
   const play = async (
-    { player }: SpotifyDevice,
+    opened: SpotifyDevice,
     deviceId: string,
     request: PlaybackRequest,
     context: StartContext,
   ): Promise<void> => {
     const { album, track } = request;
+    const { player } = opened;
+    const freshDevice = !usedDevices.has(opened);
+    usedDevices.add(opened);
     const own = createSpotifyPlayback(player, request, context, {
       onStop: () => {
         if (playback === own) {
@@ -127,8 +137,43 @@ export function createSpotifyAdapter(session: SpotifySession): PlaybackAdapter {
           }
         }),
       isDone,
+      freshDevice,
+      (fields) => logger?.info('Spotify playback command refused', fields),
     );
     own.expect();
+  };
+
+  const discardDevice = (opened: SpotifyDevice): void => {
+    device = null;
+    playback?.session.stop();
+    opened.close();
+  };
+
+  const tryDevice = async (
+    sdk: SpotifySdk,
+    request: PlaybackRequest,
+    context: StartContext,
+    canReconnect: boolean,
+  ): Promise<boolean> => {
+    if (!context.current()) return false;
+    if (device === null) {
+      device = connect(sdk);
+      device.player.activateElement().catch(ignore);
+    }
+    const opened = device;
+    const stillCurrent = () => context.current() && device === opened;
+    const deviceId = await opened.ready;
+    if (!stillCurrent()) return false;
+    try {
+      await play(opened, deviceId, request, context);
+      return false;
+    } catch (error) {
+      if (!stillCurrent()) return false;
+      if (!(error instanceof SpotifyDeviceNotFoundError)) throw error;
+      discardDevice(opened);
+      if (!canReconnect) throw error;
+      return true;
+    }
   };
 
   return {
@@ -145,14 +190,8 @@ export function createSpotifyAdapter(session: SpotifySession): PlaybackAdapter {
       if (!context.current()) {
         return;
       }
-      if (device === null) {
-        device = connect(sdk);
-        device.player.activateElement().catch(ignore);
-      }
-      const opened = device;
-      const deviceId = await opened.ready;
-      if (context.current()) {
-        await play(opened, deviceId, request, context);
+      if (await tryDevice(sdk, request, context, true)) {
+        await tryDevice(sdk, request, context, false);
       }
     },
     release: () => {

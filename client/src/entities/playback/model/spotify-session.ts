@@ -83,6 +83,10 @@ export function createSpotifySession(
     if (isUsable(token, rejected)) {
       return token.access;
     }
+    const isCurrent = () => {
+      const current = readToken();
+      return current?.access === token.access && current.refresh === token.refresh;
+    };
     try {
       const next = await requestToken(
         {
@@ -93,7 +97,7 @@ export function createSpotifySession(
         token.refresh,
       );
       // A sign-out or another sign-in during the request wins.
-      if (readToken()?.refresh !== token.refresh) {
+      if (!isCurrent()) {
         throw new PlaybackError(EXPIRED);
       }
       writeToken(next);
@@ -102,7 +106,7 @@ export function createSpotifySession(
       if (!(error instanceof GrantRejectedError)) {
         throw error;
       }
-      end(EXPIRED);
+      if (isCurrent()) end(EXPIRED);
       throw new PlaybackError(EXPIRED, { cause: error });
     }
   };

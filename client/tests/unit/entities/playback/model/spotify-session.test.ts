@@ -248,6 +248,26 @@ describe('the token', () => {
     await expect(session.accessToken()).rejects.toThrow(/has ended/);
   });
 
+  it('keeps a new sign-in when an older refresh is rejected', async () => {
+    const started = Promise.withResolvers<undefined>();
+    const finish = Promise.withResolvers<undefined>();
+    stubTokens(async () => {
+      started.resolve(undefined);
+      await finish.promise;
+      return HttpResponse.json({ error: 'invalid_grant' }, { status: 400 });
+    });
+    const session = createSignedInSession({ expiresAt: 0 });
+    const rejected = session.accessToken().catch((error: unknown) => error);
+    await started.promise;
+    const next = { access: 'new-access', refresh: 'new-refresh', expiresAt: Date.now() + 3600000 };
+    writeToken(next);
+    finish.resolve(undefined);
+
+    await expect(rejected).resolves.toMatchObject({ message: expect.stringMatching(/has ended/) });
+    expect(readToken()).toEqual(next);
+    expect(session.state.getState().status).toBe('signed-in');
+  });
+
   it('is kept when the refresh fails for another reason', async () => {
     stubTokens(() => new HttpResponse(null, { status: 503 }));
     const session = createSignedInSession({ expiresAt: 0 });

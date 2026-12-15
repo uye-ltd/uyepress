@@ -106,6 +106,65 @@ describe('starting', () => {
     expect(player.disconnect).toHaveBeenCalledOnce();
   });
 
+  const missingDevice = () =>
+    HttpResponse.json({ error: { status: 404, message: 'Device not found' } }, { status: 404 });
+
+  it('replaces a missing device and preserves the requested track and position', async () => {
+    const calls = stubPlay([missingDevice, missingDevice, missingDevice]);
+    const { adapter } = setUp();
+    const { context } = makeContext();
+
+    await adapter.start(request(three, 12.5), context);
+
+    expect(calls.map(({ device }) => device)).toEqual([
+      'device-1',
+      'device-1',
+      'device-1',
+      'device-2',
+    ]);
+    expect(calls.at(-1)?.body).toMatchObject({
+      offset: { uri: `spotify:track:${three!.id}` },
+      position_ms: 12_500,
+    });
+    expect(fakePlayers[0]?.disconnect).toHaveBeenCalledOnce();
+  });
+
+  it('drops a reused device immediately and stops after one replacement fails', async () => {
+    const { playback, failure, reaches, player } = await playing();
+    const calls = stubPlay(Array.from({ length: 4 }, () => missingDevice));
+    playback.play(album, three!.id);
+
+    await expect(failure()).resolves.toMatch(/could not find this browser/);
+    expect(calls.map(({ device }) => device)).toEqual([
+      'device-1',
+      'device-2',
+      'device-2',
+      'device-2',
+    ]);
+    expect(player.disconnect).toHaveBeenCalledOnce();
+    expect(fakePlayers[1]?.disconnect).toHaveBeenCalledOnce();
+
+    playback.play(album, three!.id);
+    await reaches('playing');
+    expect(calls.at(-1)?.device).toBe('device-3');
+  });
+
+  it('does not reconnect for a superseded request', async () => {
+    const pending = Promise.withResolvers<Response>();
+    const calls = stubPlay([() => pending.promise]);
+    const { playback, reaches } = setUp();
+    playback.play(album, one!.id);
+    await vi.waitFor(() => {
+      expect(calls).toHaveLength(1);
+    });
+    playback.play(album, three!.id);
+    pending.resolve(missingDevice());
+    await reaches('playing');
+
+    expect(calls.map(({ device }) => device)).toEqual(['device-1', 'device-1']);
+    expect(fakePlayers).toHaveLength(1);
+  });
+
   it('retries while Spotify does not see the device, and waits as long as it is told', async () => {
     const calls = stubPlay([
       refusal(404, 'NO_ACTIVE_DEVICE'),
@@ -441,7 +500,8 @@ describe('playing', () => {
 describe('failures', () => {
   it.each([
     ['PREMIUM_REQUIRED', refusal(403, 'PREMIUM_REQUIRED'), /Premium/],
-    ['another refusal', refusal(403, 'UNKNOWN'), /not available/],
+    ['another refusal', refusal(403, 'UNKNOWN'), /refused playback/],
+    ['insufficient scope', refusal(403, 'INSUFFICIENT_SCOPE'), /playback permission/],
     [
       'an account outside the app',
       () => new HttpResponse('User not registered in the Developer Dashboard', { status: 403 }),
