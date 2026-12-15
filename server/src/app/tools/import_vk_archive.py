@@ -20,7 +20,7 @@ import re
 import sys
 import uuid
 from collections import defaultdict
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -30,6 +30,7 @@ from typing import Final, Literal, Protocol, TypedDict, final
 from urllib.parse import urlsplit
 
 import httpx
+from deadwax import AdapterCheckpoint, InvalidQueryError
 from PIL import ImageOps
 from sqlalchemy import Engine, create_engine, select, text
 from sqlalchemy.orm import Session, sessionmaker
@@ -39,7 +40,12 @@ from app.config import Settings, load_settings
 from app.infra.cover_downloader import HttpCoverDownloader
 from app.infra.covers import FileCoverStore, normalize, open_image
 from app.infra.db import MIGRATION_DRIVER, with_driver
-from app.infra.deadwax import ALBUM_LOOKUP_SOURCES, album_source_states, open_archive_lookup
+from app.infra.deadwax import (
+    ALBUM_LOOKUP_SOURCES,
+    AlbumLookupRequest,
+    album_source_states,
+    open_deadwax_lookup,
+)
 from app.infra.models import (
     ArchiveCard,
     ArchiveCardPost,
@@ -69,6 +75,7 @@ from app.services.techpart import (
 
 FORMAT: Final[str] = "uyebar-archive-ledger/1"
 CACHE_VERSION: Final[int] = 5
+LEGACY_LOOKUP_VERSION: Final[str] = "0.8.0"
 IMPORT_LOCK: Final[int] = 728_913_461
 MAX_ATTEMPTS: Final[int] = 3
 MAX_PARTS: Final[int] = 4
@@ -242,7 +249,11 @@ class ArchiveLookup(Protocol):
     """An archive lookup with evidence of which adapters ran."""
 
     async def lookup_archive(
-        self, artist: str, album: str, *, year: int | None, label: str | None
+        self,
+        query: AlbumLookupRequest,
+        *,
+        resume: Collection[AdapterCheckpoint],
+        on_checkpoint: Callable[[AdapterCheckpoint], None],
     ) -> tuple[LookupResult, frozenset[str]]:
         """Return the merged result and the adapters that finished."""
         ...
@@ -1110,7 +1121,7 @@ def source_outcomes(
         if global_errors or failed:
             outcomes[source] = {"status": "failed", "reason": "; ".join(global_errors + failed)}
         elif source not in completed:
-            outcomes[source] = {"status": "failed", "reason": "no adapter completion event"}
+            outcomes[source] = {"status": "failed", "reason": "no adapter checkpoint"}
         elif items:
             outcomes[source] = {"status": "absent", "reason": "; ".join(r for _, r in items)}
         else:
@@ -1118,16 +1129,7 @@ def source_outcomes(
     return outcomes
 
 
-class ReleaseRequest(TypedDict):
-    """The arguments sent to deadwax and pinned in the archive cache."""
-
-    artist: str
-    album: str
-    year: int | None
-    label: str | None
-
-
-def release_request(part: LookupPart) -> ReleaseRequest:
+def release_request(part: LookupPart) -> AlbumLookupRequest:
     """Return the inputs sent to deadwax for this release."""
     return {
         "artist": part.artist_query if part.artist_query is not None else part.artist,
@@ -1135,6 +1137,75 @@ def release_request(part: LookupPart) -> ReleaseRequest:
         "year": part.year_query if part.year_query is not None else part.year,
         "label": part.label_query if part.label_query is not None else part.label,
     }
+
+
+@final
+class ReleaseCheckpoints:
+    """Atomic per-part storage for replayable adapter outputs."""
+
+    def __init__(self, cache: LookupCache, part: LookupPart, request: AlbumLookupRequest) -> None:
+        directory = cache.path.with_name(f"{cache.path.name}.checkpoints")
+        key = hashlib.sha256(part.key.encode()).hexdigest()
+        self.path = directory / f"{key}.json"
+        self._binding = {
+            "request": request,
+            "deadwax_version": version("deadwax"),
+            "sources": sorted(cache.sources),
+        }
+        self._entries = {self._key(entry): entry for entry in self._load()}
+
+    @staticmethod
+    def _key(entry: AdapterCheckpoint) -> tuple[str, str, str]:
+        return entry.pass_, entry.source, entry.context_key
+
+    def _load(self) -> tuple[AdapterCheckpoint, ...]:
+        try:
+            data = json.loads(self.path.read_text())
+            if not isinstance(data, dict) or data.get("binding") != self._binding:
+                return ()
+            entries = data.get("entries")
+            if not isinstance(entries, list):
+                return ()
+            return tuple(AdapterCheckpoint.model_validate(entry) for entry in entries)
+        except FileNotFoundError, ValueError:
+            return ()
+
+    def entries(self) -> tuple[AdapterCheckpoint, ...]:
+        """Snapshot the checkpoints before starting a lookup."""
+        return tuple(self._entries.values())
+
+    def save(self, entry: AdapterCheckpoint) -> None:
+        """Save a terminal result before the next await in the lookup."""
+        if entry.outcome == "failed":
+            return
+        self._entries[self._key(entry)] = entry
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self.path.with_suffix(".tmp")
+        data = {
+            "binding": self._binding,
+            "entries": [saved.model_dump(mode="json") for saved in self._entries.values()],
+        }
+        temporary.write_text(json.dumps(data, ensure_ascii=False))
+        temporary.replace(self.path)
+
+    def clear(self) -> None:
+        """Remove checkpoints after committing the dossier or before starting fresh."""
+        self.path.unlink(missing_ok=True)
+        self._entries.clear()
+
+
+async def lookup_from_checkpoints(
+    lookup: ArchiveLookup, request: AlbumLookupRequest, checkpoints: ReleaseCheckpoints
+) -> tuple[LookupResult, frozenset[str]]:
+    """Restart from scratch if deadwax rejects a saved checkpoint set."""
+    saved = checkpoints.entries()
+    try:
+        return await lookup.lookup_archive(request, resume=saved, on_checkpoint=checkpoints.save)
+    except InvalidQueryError:
+        if not saved:
+            raise
+        checkpoints.clear()
+        return await lookup.lookup_archive(request, resume=(), on_checkpoint=checkpoints.save)
 
 
 def pending_sources(entry: CacheEntry) -> dict[str, str]:
@@ -1155,13 +1226,17 @@ def save_entry(cache: LookupCache, part: LookupPart, entry: CacheEntry) -> None:
 async def lookup_with_retries(
     lookup: ArchiveLookup, part: LookupPart, previous: CacheEntry | None, cache: LookupCache
 ) -> CacheEntry:
-    """Retry the full deadwax pipeline and checkpoint the outcome of every attempt."""
+    """Retry unresolved adapters and record the outcome of every attempt."""
     request = release_request(part)
+    checkpoints = ReleaseCheckpoints(cache, part, request)
     count = previous.attempts if previous is not None else 0
+    if previous is not None and previous.status == "no_match":
+        checkpoints.clear()
+        save_entry(cache, part, CacheEntry(status="failed", request=request, attempts=count))
     for attempt in range(1, MAX_ATTEMPTS + 1):
         result: LookupResult | None = None
         try:
-            found, completed = await lookup.lookup_archive(**request)
+            found, completed = await lookup_from_checkpoints(lookup, request, checkpoints)
         except Exception as exc:  # noqa: BLE001 - a lookup failure is local to this release
             reason = str(exc) or type(exc).__name__
             outcomes: dict[str, SourceOutcome] = {
@@ -1184,6 +1259,7 @@ async def lookup_with_retries(
             entry.status = "cover_pending" if status == "matched" else status
             entry.result = result_to_json(result)
             save_entry(cache, part, entry)
+            checkpoints.clear()
             return entry
 
         entry.reason = "; ".join(f"{name}: {reason}" for name, reason in unresolved.items())
@@ -1298,7 +1374,7 @@ async def enrich(
         ]
 
     async with (
-        open_archive_lookup(settings, include=cache.sources) as lookup,
+        open_deadwax_lookup(settings, include=cache.sources) as lookup,
         httpx.AsyncClient(follow_redirects=True, timeout=30.0) as client,
     ):
         downloader = _downloader(client)
@@ -1328,13 +1404,23 @@ def _downloader(client: httpx.AsyncClient) -> CoverDownloader:
 
 
 def current_entry(part: LookupPart, cache: LookupCache) -> bool:
-    """Check the request, deadwax version, and exact source set."""
+    """Check whether the entry can be used with the current request and source set."""
     entry = cache.entries.get(part.key)
     return (
         entry is not None
-        and entry.lookup_version == version("deadwax")
         and entry.request == release_request(part)
         and entry.source_outcomes.keys() == set(cache.sources)
+        and (entry.lookup_version == version("deadwax") or reusable_legacy_lookup(entry))
+    )
+
+
+def reusable_legacy_lookup(entry: CacheEntry) -> bool:
+    """Accept fully covered v0.8.0 dossiers, including those awaiting their cover."""
+    return (
+        entry.lookup_version == LEGACY_LOOKUP_VERSION
+        and entry.status in {"matched", "no_match", "cover_pending"}
+        and entry.result is not None
+        and not pending_sources(entry)
     )
 
 

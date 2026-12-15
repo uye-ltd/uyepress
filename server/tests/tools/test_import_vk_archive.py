@@ -3,19 +3,20 @@ import hashlib
 import io
 import json
 from argparse import Namespace
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from deadwax import AdapterCheckpoint
 from PIL import Image
 from sqlalchemy import func, select, text
 
 from app.config import Settings
 from app.infra.covers import FileCoverStore
-from app.infra.deadwax import ALBUM_LOOKUP_SOURCES
+from app.infra.deadwax import ALBUM_LOOKUP_SOURCES, AlbumLookupRequest
 from app.infra.models import (
     ArchiveCard,
     ArchiveCardPost,
@@ -37,6 +38,7 @@ from app.tools.import_vk_archive import (
     Part,
     Paths,
     PlannedCard,
+    ReleaseCheckpoints,
     apply,
     choose_cover,
     enrich_card,
@@ -200,9 +202,13 @@ class FakeLookup:
         self.calls: list[tuple[str, str]] = []
 
     async def lookup_archive(
-        self, artist: str, album: str, *, year: int | None = None, label: str | None = None
+        self,
+        query: AlbumLookupRequest,
+        *,
+        resume: Collection[AdapterCheckpoint],
+        on_checkpoint: Callable[[AdapterCheckpoint], None],
     ) -> tuple[LookupResult, frozenset[str]]:
-        self.calls.append((artist, album))
+        self.calls.append((query["artist"], query["album"]))
         assert self.value is not None
         return self.value, frozenset(SOURCES)
 
@@ -219,7 +225,11 @@ class FakeDownloader:
 
 class FailingLookup:
     async def lookup_archive(
-        self, artist: str, album: str, *, year: int | None = None, label: str | None = None
+        self,
+        query: AlbumLookupRequest,
+        *,
+        resume: Collection[AdapterCheckpoint],
+        on_checkpoint: Callable[[AdapterCheckpoint], None],
     ) -> tuple[LookupResult, frozenset[str]]:
         raise RuntimeError("temporary; Retry-After: 0")
 
@@ -442,7 +452,7 @@ def test_missing_record_is_a_normal_source_response() -> None:
 
     assert outcomes == {
         "discogs": {"status": "absent", "reason": "not_found"},
-        "soundcloud": {"status": "failed", "reason": "no adapter completion event"},
+        "soundcloud": {"status": "failed", "reason": "no adapter checkpoint"},
     }
 
 
@@ -469,12 +479,22 @@ class RoutingLookup:
         self.answer = answer
         self.calls: list[str] = []
         self.requests: list[tuple[str, str, int | None, str | None]] = []
+        self.started: dict[str, tuple[AdapterCheckpoint, ...]] = {}
+        self.checkpoint: dict[str, AdapterCheckpoint] = {}
 
     async def lookup_archive(
-        self, artist: str, album: str, *, year: int | None, label: str | None
+        self,
+        query: AlbumLookupRequest,
+        *,
+        resume: Collection[AdapterCheckpoint],
+        on_checkpoint: Callable[[AdapterCheckpoint], None],
     ) -> FakeAnswer:
+        album = query["album"]
         self.calls.append(album)
-        self.requests.append((artist, album, year, label))
+        self.requests.append((query["artist"], album, query["year"], query["label"]))
+        self.started[album] = tuple(resume)
+        if album in self.checkpoint:
+            on_checkpoint(self.checkpoint[album])
         return await self.answer(album)
 
 
@@ -488,7 +508,7 @@ def install_lookup(monkeypatch: pytest.MonkeyPatch, lookup: RoutingLookup) -> No
 
     states = dict.fromkeys(SOURCES, "ready")
     monkeypatch.setattr(import_vk_archive, "album_source_states", lambda _settings: states)
-    monkeypatch.setattr(import_vk_archive, "open_archive_lookup", open_lookup)
+    monkeypatch.setattr(import_vk_archive, "open_deadwax_lookup", open_lookup)
 
 
 def set_ledger_parts(ledger: dict[str, object], parts: object) -> None:
@@ -854,7 +874,9 @@ async def test_rate_limited_release_fails_fast_without_futile_retries(
 
 
 async def test_interrupted_enrichment_keeps_completed_release(
-    planned: tuple[Paths, list[PlannedCard]], monkeypatch: pytest.MonkeyPatch
+    planned: tuple[Paths, list[PlannedCard]],
+    monkeypatch: pytest.MonkeyPatch,
+    itunes_checkpoint: AdapterCheckpoint,
 ) -> None:
     paths, cards = planned
     cards.append(
@@ -871,7 +893,9 @@ async def test_interrupted_enrichment_keeps_completed_release(
             await waiting.wait()
         return healthy, frozenset(SOURCES)
 
-    install_lookup(monkeypatch, RoutingLookup(answer))
+    lookup = RoutingLookup(answer)
+    lookup.checkpoint["Later"] = itunes_checkpoint
+    install_lookup(monkeypatch, lookup)
     run = asyncio.create_task(
         import_vk_archive.enrich(cards, LookupCache(paths.cache), Settings(), retry_no_match=False)
     )
@@ -888,6 +912,8 @@ async def test_interrupted_enrichment_keeps_completed_release(
     install_lookup(monkeypatch, retry)
     assert await import_vk_archive.enrich(cards, cache, Settings(), retry_no_match=False) == []
     assert set(retry.calls) == {"Record", "Later"}
+    assert retry.started == {"Record": (), "Later": (itunes_checkpoint,)}
+    assert not list(paths.cache.with_name(f"{paths.cache.name}.checkpoints").glob("*.json"))
 
 
 def test_cache_pins_query_version_and_source_set(planned: tuple[Paths, list[PlannedCard]]) -> None:
@@ -912,6 +938,65 @@ def test_cache_pins_query_version_and_source_set(planned: tuple[Paths, list[Plan
     assert not import_vk_archive.current_entry(card, cache)
 
 
+@pytest.fixture
+def itunes_checkpoint() -> AdapterCheckpoint:
+    return AdapterCheckpoint.model_validate(
+        {
+            "schema_version": 1,
+            "deadwax_version": "0.9.0",
+            "request_key": "request",
+            "sources": sorted(SOURCES),
+            "pass_": "enrich",
+            "source": "itunes",
+            "context_key": "context",
+            "outcome": "ok",
+            "partial": {"source": "itunes"},
+        }
+    )
+
+
+def test_checkpoint_file_survives_reload_and_ignores_corruption(
+    planned: tuple[Paths, list[PlannedCard]], itunes_checkpoint: AdapterCheckpoint
+) -> None:
+    paths, cards = planned
+    part = cards[0].lookup_parts[0]
+    request = import_vk_archive.release_request(part)
+    cache = LookupCache(paths.cache)
+    checkpoints = ReleaseCheckpoints(cache, part, request)
+    checkpoints.save(itunes_checkpoint)
+    assert ReleaseCheckpoints(LookupCache(paths.cache), part, request).entries() == (
+        itunes_checkpoint,
+    )
+    assert ReleaseCheckpoints(cache, part, {**request, "label": "Other"}).entries() == ()
+    checkpoints.path.write_text("{")
+    assert ReleaseCheckpoints(cache, part, request).entries() == ()
+
+
+async def test_apply_accepts_v08_completed_dossier_with_v09_parts(
+    planned: tuple[Paths, list[PlannedCard]], database_url: str
+) -> None:
+    paths, cards = planned
+    card = replace(cards[0], parts=(*cards[0].parts, Part("Artist", "Second", None, None)))
+    cache = cache_with(paths, [card])
+    first, second = card.lookup_parts
+    entry = cache.entries[first.key]
+    entry.lookup_version = "0.8.0"
+    assert import_vk_archive.current_entry(first, cache)
+    entry.status = "failed"
+    assert not import_vk_archive.current_entry(first, cache)
+    entry.status = "matched"
+    cache.entries[second.key].result = result_to_json(replace(result(), deadwax_version="0.9.0"))
+    cache.save()
+
+    with open_session(database_url) as session:
+        assert await apply(session, [card], LookupCache(paths.cache), paths) == [card.release_key]
+        parts = session.scalars(select(ArchiveReleasePart).order_by(ArchiveReleasePart.part_index))
+        assert [(part.deadwax_version, part.cover_id is not None) for part in parts] == [
+            ("0.8.0", True),
+            ("0.9.0", True),
+        ]
+
+
 async def test_archive_preflight_ignores_adapters_outside_the_shared_set(
     planned: tuple[Paths, list[PlannedCard]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -934,7 +1019,7 @@ async def test_archive_preflight_ignores_adapters_outside_the_shared_set(
         assert include == SOURCES
         yield FakeLookup(replace(result(), cover_candidates=()))
 
-    monkeypatch.setattr(import_vk_archive, "open_archive_lookup", open_lookup)
+    monkeypatch.setattr(import_vk_archive, "open_deadwax_lookup", open_lookup)
     cache = LookupCache(paths.cache)
     assert await import_vk_archive.enrich(cards[:1], cache, Settings(), retry_no_match=False) == []
     assert cache.entries["k1"].status == "matched"
@@ -957,7 +1042,7 @@ async def test_enrichment_preflight_requires_every_shared_source(
         yield FakeLookup(replace(result(), cover_candidates=()))
 
     monkeypatch.setattr(import_vk_archive, "album_source_states", lambda _settings: states)
-    monkeypatch.setattr(import_vk_archive, "open_archive_lookup", open_lookup)
+    monkeypatch.setattr(import_vk_archive, "open_deadwax_lookup", open_lookup)
     cache = LookupCache(paths.cache)
     queue = await import_vk_archive.enrich(cards[:1], cache, Settings(), retry_no_match=False)
     assert ("k1", "discogs", "missing_credential") in queue
@@ -1154,7 +1239,7 @@ async def test_enrich_reconfirms_a_cached_no_match_release(
 
     states = dict.fromkeys(SOURCES, "ready")
     monkeypatch.setattr(import_vk_archive, "album_source_states", lambda _settings: states)
-    monkeypatch.setattr(import_vk_archive, "open_archive_lookup", open_lookup)
+    monkeypatch.setattr(import_vk_archive, "open_deadwax_lookup", open_lookup)
 
     queue = await import_vk_archive.enrich([cards[0]], cache, Settings(), retry_no_match=False)
 

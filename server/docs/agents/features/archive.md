@@ -90,23 +90,21 @@ public reader are read-only for them.
   queued and frees a slot for the next one. At the end, the command prints the completed
   release count and each pending release and source with its reason. A nonempty queue
   returns exit code 2.
-- Cache v5 atomically records each attempt, including the request, deadwax version, and
-  the outcome of every selected source. A source must emit a completion event to count
-  as successful or absent. Failed, blocked, rate-limited, timed-out, skipped, and
-  unconfirmed adapters keep the release queued. Cache v4 entries lack this evidence and
-  require a fresh lookup, and so do entries recorded with the former 25-adapter archive
-  set: the exact source-set check marks them stale, and the affected releases must
-  complete `--enrich` with the shared set before the next `--apply`. The full dossier is
-  saved once coverage is complete, before downloading the cover. The cover winner is
-  recorded with its SHA-256.
-- Restart with the same cache path to reuse completed releases and finished lookups
-  awaiting cover selection. Each `--enrich` pass first re-runs the current confirmation
-  over complete cached no-match entries: a release whose cached dossier now matches
-  becomes cover-pending and only needs its cover, without a new lookup. For a release
-  with unfinished sources, deadwax v0.8.0 reruns the full pipeline. See
-  [deadwax](../../../../docs/agents/deadwax.md#archive-resume) for the replay API
-  needed to reuse individual adapter results. `--retry-no-match` also rechecks
-  completed releases with no confirmed match through the sources.
+- Cache v5 records the request, deadwax version, and every selected source's outcome
+  after each attempt. A source must have a fresh or replayed adapter checkpoint.
+  Failed, skipped, and unconfirmed sources keep the release queued. Cache v4 entries
+  and entries with a different source set require a fresh lookup.
+- With deadwax v0.9.0, `--enrich` saves each successful result or confirmed absence
+  in an atomic per-part file next to the main cache, under `<cache filename>.checkpoints/`.
+  Restart with the same cache path to reuse the results. Deadwax retries the failed
+  and missing sources and refreshes later passes when their inputs change. The importer
+  discards unusable checkpoints and clears the file after the full dossier is saved.
+- Fully covered v0.8.0 dossiers remain usable with their original version when the
+  request and all 22 sources match. This includes dossiers awaiting cover selection.
+  Cover files are checked against their recorded SHA-256. Incomplete v0.8.0 lookups
+  start fresh on v0.9.0. Each `--enrich` pass rechecks cached no-match dossiers against
+  the current confirmation rules. A newly confirmed match goes straight to cover
+  selection. `--retry-no-match` starts a fresh lookup for releases still unconfirmed.
 - Confirm a matching normalized artist and title with compatible edition metadata, or
   use a verified listening link shared by the ledger and the deadwax album result.
   Matching tolerates label corporate suffixes, function words, and joint credits;

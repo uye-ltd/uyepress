@@ -5,7 +5,9 @@ from typing import Final
 from unittest.mock import AsyncMock
 
 import httpx
+import pytest
 from deadwax import (
+    AdapterCheckpoint,
     AlbumQuery,
     ArtistIdentity,
     ArtistQuery,
@@ -32,7 +34,6 @@ from app.infra.deadwax import (
     ALBUM_LOOKUP_SOURCES,
     DeadwaxLookup,
     lookup_config,
-    open_archive_lookup,
     open_deadwax_lookup,
     to_lookup_result,
 )
@@ -225,11 +226,40 @@ async def test_archive_lookup_confirms_adapter_completion(tmp_path: Path) -> Non
         items = [ITUNES_ALBUM] if "Daniel" in request.url.params["term"] else []
         return httpx.Response(200, json={"results": items})
 
-    async with open_archive_lookup(
+    checkpoints: list[AdapterCheckpoint] = []
+    async with open_deadwax_lookup(
         Settings(data_dir=tmp_path), include=["itunes"], transport=httpx.MockTransport(handler)
     ) as lookup:
-        found, found_sources = await lookup.lookup_archive("Daniel Crommie", "Animosity")
-        missing, missing_sources = await lookup.lookup_archive("Other", "Unknown")
+        found, found_sources = await lookup.lookup_archive(
+            {"artist": "Daniel Crommie", "album": "Animosity", "year": None, "label": None},
+            on_checkpoint=checkpoints.append,
+        )
+        missing, missing_sources = await lookup.lookup_archive(
+            {"artist": "Other", "album": "Unknown", "year": None, "label": None},
+            on_checkpoint=checkpoints.append,
+        )
+
+    def unexpected(request: httpx.Request) -> httpx.Response:
+        pytest.fail(f"Replay requested {request.url}")
+
+    async with open_deadwax_lookup(
+        Settings(data_dir=tmp_path / "empty"),
+        include=["itunes"],
+        transport=httpx.MockTransport(unexpected),
+    ) as lookup:
+        replayed, replayed_sources = await lookup.lookup_archive(
+            {"artist": "Daniel Crommie", "album": "Animosity", "year": None, "label": None},
+            resume=checkpoints[:1],
+        )
+        absent, absent_sources = await lookup.lookup_archive(
+            {"artist": "Other", "album": "Unknown", "year": None, "label": None},
+            resume=checkpoints[1:],
+        )
+
+    assert [entry.outcome for entry in checkpoints] == ["ok", "absent"]
+    assert replayed_sources == absent_sources == frozenset({"itunes"})
+    assert replayed.title == found.title
+    assert absent.dossier_json["errors"] == missing.dossier_json["errors"]
 
     assert found_sources == missing_sources == frozenset({"itunes"})
     assert found.title == "Animosity"
@@ -242,6 +272,57 @@ async def test_archive_lookup_confirms_adapter_completion(tmp_path: Path) -> Non
             "access": None,
         }
     ]
+
+
+async def test_archive_replay_retries_a_failed_adapter_and_rebuilds_later_context(
+    tmp_path: Path,
+) -> None:
+    async def blocked(request: httpx.Request) -> httpx.Response:
+        assert request.url.host == "itunes.apple.com"
+        return httpx.Response(403)
+
+    checkpoints: list[AdapterCheckpoint] = []
+    sources = ["itunes", "odesli"]
+    async with open_deadwax_lookup(
+        Settings(data_dir=tmp_path / "first"),
+        include=sources,
+        transport=httpx.MockTransport(blocked),
+    ) as lookup:
+        await lookup.lookup_archive(
+            {"artist": "Daniel Crommie", "album": "Animosity", "year": None, "label": None},
+            on_checkpoint=checkpoints.append,
+        )
+
+    assert {entry.source: entry.outcome for entry in checkpoints} == {
+        "itunes": "failed",
+        "odesli": "absent",
+    }
+
+    requests: list[str] = []
+
+    def recovered(request: httpx.Request) -> httpx.Response:
+        requests.append(request.url.host)
+        if request.url.host == "itunes.apple.com":
+            return httpx.Response(200, json={"results": [ITUNES_ALBUM]})
+        return httpx.Response(404)
+
+    fresh: list[AdapterCheckpoint] = []
+    async with open_deadwax_lookup(
+        Settings(data_dir=tmp_path / "second"),
+        include=sources,
+        transport=httpx.MockTransport(recovered),
+    ) as lookup:
+        found, completed = await lookup.lookup_archive(
+            {"artist": "Daniel Crommie", "album": "Animosity", "year": None, "label": None},
+            resume=checkpoints,
+            on_checkpoint=fresh.append,
+        )
+
+    assert requests == ["itunes.apple.com", "song.link"]
+    assert fresh[-1].source == "odesli"
+    assert fresh[-1].context_key != checkpoints[-1].context_key
+    assert found.title == "Animosity"
+    assert completed == frozenset(sources)
 
 
 def test_front_covers_of_the_album_map_to_candidates_in_order() -> None:

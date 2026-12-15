@@ -4,15 +4,15 @@
 
 ## Dependency pin
 
-`server/pyproject.toml` pins a git tag through a uv source (`uv add "deadwax @ git+https://github.com/rwrotson/deadwax@<tag>"` writes both entries):
+`server/pyproject.toml` pins a git tag through a uv source (`uv add "deadwax[stealth] @ git+https://github.com/rwrotson/deadwax@<tag>"` writes both entries):
 
 ```toml
 dependencies = [
-  "deadwax",
+  "deadwax[stealth]",
 ]
 
 [tool.uv.sources]
-deadwax = { git = "https://github.com/rwrotson/deadwax", rev = "v0.8.0" }
+deadwax = { git = "https://github.com/rwrotson/deadwax", rev = "v0.9.0" }
 ```
 
 Bump the tag only to a released deadwax version with the same `uv add` command in `server/`, and commit `pyproject.toml` with `uv.lock`.
@@ -43,8 +43,8 @@ supports it. FastAPI starts and serves `/live` when TRAWL is down.
   The container healthcheck calls `http://127.0.0.1:8191/health`. The host probe uses
   `http://127.0.0.1:8192/health`. See the [local runbook](local-dev.md#trawl).
 
-- Only `app.infra` calls `deadwax`. `app.infra.deadwax.open_deadwax_lookup()` opens the single `Deadwax(LookupConfig(...))` per lifespan (`open_container()` in `server/src/app/container.py` enters it): the response cache is `deadwax-cache.sqlite` in the data directory, `adapter_timeout` and `concurrency` come from `UYEPRESS_DEADWAX__*` (the adapter timeout also sets deadwax's per-request HTTP timeout, which caps TRAWL's scrape deadline two seconds below it), and the Last.fm, Discogs, Spotify, and YouTube credentials are passed as `SecretStr`. Lookups ask for an `AlbumQuery` with every facet from the shared album sources.
-- `ALBUM_LOOKUP_SOURCES` in `server/src/app/infra/deadwax.py` is the single source of truth for that set: the 22 album adapters that ordinary review lookups and the UYEBAR archive `--enrich` share, pinned by name (MusicBrainz, YouTube, and ListenBrainz stay out) so a deadwax upgrade adds an adapter only when the constant is edited. `lookup_config()` passes the tuple as `LookupConfig.default_sources`, so a lookup opened without `include` runs exactly that set; the archive importer assigns the same tuple to `LookupCache.sources` and passes it as the `include` of `open_archive_lookup()`. Excluding the `youtube` adapter limits lookups only — the tech part's YouTube slot still fills from other adapters and from original VK links.
+- Only `app.infra` runs deadwax lookups. `app.infra.deadwax.open_deadwax_lookup()` opens the single `Deadwax(LookupConfig(...))` per lifespan (`open_container()` in `server/src/app/container.py` enters it): the response cache is `deadwax-cache.sqlite` in the data directory, `adapter_timeout` and `concurrency` come from `UYEPRESS_DEADWAX__*` (the adapter timeout also sets deadwax's per-request HTTP timeout, which caps TRAWL's scrape deadline two seconds below it), and the Last.fm, Discogs, Spotify, and YouTube credentials are passed as `SecretStr`. Lookups ask for an `AlbumQuery` with every facet from the shared album sources.
+- `ALBUM_LOOKUP_SOURCES` in `server/src/app/infra/deadwax.py` is the single source of truth for that set: the 22 album adapters that ordinary review lookups and the UYEBAR archive `--enrich` share, pinned by name (MusicBrainz, YouTube, and ListenBrainz stay out) so a deadwax upgrade adds an adapter only when the constant is edited. `lookup_config()` passes the tuple as `LookupConfig.default_sources`, so a lookup opened without `include` runs exactly that set; the archive importer assigns the same tuple to `LookupCache.sources` and passes it as the `include` of `open_deadwax_lookup()`. Excluding the `youtube` adapter limits lookups only — the tech part's YouTube slot still fills from other adapters and from original VK links.
 - `ReferenceLookup.lookup(artist, album, *, year=None, label=None)` fills `AlbumQuery(year=, label=)` (from v0.5.0). The hints only rank the matches for the artist and title, and a match that contradicts them is still returned when it is the only one. For a compilation (artist `VA`, `Various` and the like, from v0.6.0) the label also identifies it on Bandcamp, where the label is often the credited artist; the tech part always shows `VA`. Reviews store them as `year_query` and `label_query` and pass them on every lookup, repeated ones included. When Discogs ties on rank (v0.4.1+), it reports an "ambiguous" source error; deadwax records it for that source and the dossier is built from the others.
 - `to_lookup_result()` maps `Dossier` into the service-level `LookupResult`: identity artist, title, date, and label names; tags (without episode-context tags) and links with their distinct source counts; `cover_candidates` from `Dossier.artwork`: only `front` artwork with an album scope (`release` or `release_group`, not artist or label), as `CoverCandidate(url, width, height, source, thumbnail_url)` with the distinct source names joined by `, `, in deadwax's order with repeated URLs dropped. Requests set `artwork_min_size` to `UYEPRESS_COVERS__MIN_SIZE`. Downloading happens in `app.services.cover_collection`, never in the mapping.
 - `app.api` may use deadwax's Pydantic `Dossier` as a `response_model`, so the client gets full types through OpenAPI. It must not call deadwax.
@@ -53,23 +53,16 @@ supports it. FastAPI starts and serves `/live` when TRAWL is down.
 
 ## Archive resume
 
-The archive importer keeps the whole `Deadwax.lookup` call intact. In v0.8.0
-(`6ebdf130e75a867477476cfde883d3432d6f499f`), the client returns a merged `Dossier` and
-accepts source filters. The `adapter.end` trace marks completion, and the final dossier
-preserves adapter errors. The trace carries summaries, and the HTTP cache stores
-responses. Neither supplies replayable adapter output. The internal `Partial` results
-also include facts the final merge discards. Before each pass (`identity`, `enrich`,
-`links`), deadwax merges earlier partials to supply identity, IDs, and links to the
-next adapters.
+The archive importer calls `Deadwax.lookup` with `resume` and `on_checkpoint` from
+v0.9.0. It stores terminal `AdapterCheckpoint` results per release part by pass,
+source, and context. Deadwax validates the request, selected sources, and version,
+replays matching results in adapter order, and reruns failed or missing work. Changes
+to merged inputs invalidate the affected later checkpoints. The importer uses the
+final dossier's diagnostics and the adapter checkpoints to verify source coverage.
 
-Source-level resume needs a public checkpoint interface on `Deadwax.lookup`. It must
-emit each adapter's validated, serializable `Partial` and completion outcome as soon as
-the adapter finishes, and accept saved partials keyed by pass, adapter, and effective
-lookup context. Bind the checkpoint to the original request, source set, and deadwax
-version. On replay, the orchestrator must insert reusable partials in the original
-adapter order, retry failed or missing work, and rebuild each later pass's context
-through the existing merge. It must rerun later adapters whose input context changed,
-then use the existing final merge and request trimming.
+The SQLite HTTP cache also stores host rate-limit deadlines across runs. Cache hits
+can still succeed during a cooldown. Archive retries use the existing bounded
+backoff and report the remaining wait from deadwax.
 
 ## Tests
 

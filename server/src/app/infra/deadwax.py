@@ -1,13 +1,11 @@
-import logging
-from collections.abc import AsyncIterator, Collection, Iterable
+from collections.abc import AsyncIterator, Callable, Collection, Iterable
 from contextlib import asynccontextmanager
-from contextvars import ContextVar
 from importlib.metadata import version
-from typing import Final, final, override
+from typing import Final, TypedDict, final
 
 import httpx
 from deadwax import (
-    TRACE_ATTRIBUTE,
+    AdapterCheckpoint,
     AlbumQuery,
     Artwork,
     ArtworkKind,
@@ -24,7 +22,6 @@ from deadwax import (
     Request,
     Scope,
     Tag,
-    TraceEvent,
     describe_sources,
 )
 
@@ -63,19 +60,14 @@ ALBUM_LOOKUP_SOURCES: Final[tuple[str, ...]] = (
 # Artwork scopes that depict the album itself, not its artist or label.
 ALBUM_SCOPES: Final[frozenset[Scope]] = frozenset({Scope.RELEASE, Scope.RELEASE_GROUP})
 
-_archive_sources: ContextVar[set[str] | None] = ContextVar("archive_sources", default=None)
 
+class AlbumLookupRequest(TypedDict):
+    """The effective album lookup inputs."""
 
-@final
-class _ArchiveTrace(logging.Handler):
-    @override
-    def emit(self, record: logging.LogRecord) -> None:
-        completed = _archive_sources.get()
-        if completed is None or record.msg != TraceEvent.ADAPTER_END:
-            return
-        fields = getattr(record, TRACE_ATTRIBUTE, None)
-        if isinstance(fields, dict) and isinstance(source := fields.get("source"), str):
-            completed.add(source)
+    artist: str
+    album: str
+    year: int | None
+    label: str | None
 
 
 def lookup_config(settings: Settings) -> LookupConfig:
@@ -219,19 +211,24 @@ class DeadwaxLookup:
 
     async def lookup_archive(
         self,
-        artist: str,
-        album: str,
+        query: AlbumLookupRequest,
         *,
-        year: int | None = None,
-        label: str | None = None,
+        resume: Collection[AdapterCheckpoint] = (),
+        on_checkpoint: Callable[[AdapterCheckpoint], None] | None = None,
     ) -> tuple[LookupResult, frozenset[str]]:
-        """Return the full-size lookup and adapters that emitted a completion event."""
-        completed: set[str] = set()
-        token = _archive_sources.set(completed)
-        try:
-            result = await self._lookup(artist, album, year=year, label=label, min_size=None)
-        finally:
-            _archive_sources.reset(token)
+        """Return the full-size lookup with evidence from fresh and replayed adapter results."""
+        completed = {entry.source for entry in resume if entry.outcome != "failed"}
+
+        def capture(entry: AdapterCheckpoint) -> None:
+            completed.add(entry.source)
+            if on_checkpoint is not None:
+                on_checkpoint(entry)
+
+        request = album_request(**query, min_size=None)
+        dossier = await self._client.lookup(
+            request, include=self._include, resume=resume, on_checkpoint=capture
+        )
+        result = to_lookup_result(dossier, self._version)
         return result, frozenset(completed)
 
     async def _lookup(
@@ -243,13 +240,19 @@ class DeadwaxLookup:
         label: str | None,
         min_size: int | None,
     ) -> LookupResult:
-        # Unset facets mean every facet, artwork included.
-        request = Request(
-            query=AlbumQuery(artist=artist, title=album, year=year, label=label),
-            artwork_min_size=min_size,
-        )
+        request = album_request(artist, album, year=year, label=label, min_size=min_size)
         dossier = await self._client.lookup(request, include=self._include)
         return to_lookup_result(dossier, self._version)
+
+
+def album_request(
+    artist: str, album: str, *, year: int | None, label: str | None, min_size: int | None
+) -> Request:
+    """Request all facets of an album."""
+    return Request(
+        query=AlbumQuery(artist=artist, title=album, year=year, label=label),
+        artwork_min_size=min_size,
+    )
 
 
 @asynccontextmanager
@@ -262,25 +265,3 @@ async def open_deadwax_lookup(
     """Open the deadwax client and its response cache for one application lifespan."""
     async with Deadwax(lookup_config(settings), transport=transport) as client:
         yield DeadwaxLookup(client, include=include, artwork_min_size=settings.covers.min_size)
-
-
-@asynccontextmanager
-async def open_archive_lookup(
-    settings: Settings,
-    *,
-    include: Collection[str],
-    transport: httpx.AsyncBaseTransport | None = None,
-) -> AsyncIterator[DeadwaxLookup]:
-    """Capture v0.8.0 adapter completion events for this archive run."""
-    # Deadwax emits completion events through this standard-library logger.
-    logger = logging.getLogger("deadwax.core.orchestrator")  # noqa: TID251
-    level = logger.level
-    handler = _ArchiveTrace()
-    logger.addHandler(handler)
-    logger.setLevel(logging.DEBUG)
-    try:
-        async with open_deadwax_lookup(settings, transport=transport, include=include) as lookup:
-            yield lookup
-    finally:
-        logger.removeHandler(handler)
-        logger.setLevel(level)
