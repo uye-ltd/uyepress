@@ -442,3 +442,31 @@ Inputs verified: 1 074 unique posts (sha256 `f93c441b…f1d2`) and 2 022 unique 
 - Follow-up: the 14 failed window cards await the beatport/odesli source fix;
   the remaining ~1 919 ledger cards are unenriched. An importer update mode is
   planned so this applied window can be rewritten from newer cache data.
+
+## Importer update mode (2026-12-15)
+
+- `--update-existing` (only with `--apply`) rewrites selected releases already
+  present in the database instead of skipping them. One transaction per release
+  under the same import lock rewrites the ledger queries, tech and auto tech
+  parts, lookup status and error, the historical card fields, source post links,
+  the dossier, bundle parts, and covers; the slug, review status, and body stay
+  untouched, and a changed authorial VK post body is still a hard error. A
+  confirmed absence drops the dossier and cover. Covers keep their deterministic
+  ids and stored covers the fresh import no longer selects are deleted with
+  their files; cover files an attempt actually wrote are removed again when the
+  transaction fails. The report and CLI print `Created` and `Updated`
+  separately, and `--update-existing` without `--apply` is refused.
+- `sync_source_posts` and `replace_dossier` are shared by the create and update
+  paths; the create path no longer duplicates the VK post and dossier blocks.
+  Seven focused tests cover the rewrite of a matched card, the confirmed
+  absence, slug preservation with and without the flag, the authorial post
+  guard, bundle part replacement with stale cover cleanup, and the CLI wiring.
+- The full `uv run poe check` passed with four workers: 678 tests, 96.76%
+  coverage. FastAPI was restarted and both `:8010/live` and `:8011/` answered
+  HTTP 200. Client code did not change.
+- Live acceptance on the local target: `--apply --update-existing` with the
+  136 imported keys reported `Created 0, Updated 136`
+  (`recheck/target-update-136.md`). Every database count was unchanged after
+  the rewrite (139 reviews, 136 archive cards, 11 parts, 56 posts and links,
+  121 dossiers, 114 archive covers) and the reader served the same card data,
+  including the four-part bundle with its part covers.
