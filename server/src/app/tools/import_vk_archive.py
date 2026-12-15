@@ -836,6 +836,10 @@ def strip_suffix_words(words: list[str], drop: frozenset[str]) -> list[str]:
     return words
 
 
+def _canonical_label(label: str) -> str:
+    return "self-released" if normalized(label) in {"not on label", "self released"} else label
+
+
 def label_matches(found: str, curated: str) -> bool:
     """Confirm a label against corporate suffixes, function words, and joint credits.
 
@@ -843,8 +847,8 @@ def label_matches(found: str, curated: str) -> bool:
     corporate suffix words or pure function words dropped, or when one credit
     contains the other, as joint ventures and catalog listings do.
     """
-    curated_words = normalized(curated).split()
-    found_words = normalized(found).split()
+    curated_words = normalized(_canonical_label(curated)).split()
+    found_words = normalized(_canonical_label(found)).split()
     if not curated_words or not found_words:
         return False
     curated_core = strip_suffix_words(curated_words, LABEL_SUFFIX_WORDS)
@@ -933,6 +937,12 @@ def title_matches(curated: str, found: str) -> bool:
         return True
     if not curated_core or not found_core:
         return False
+    if (
+        len(curated_core) >= MIN_NAME_WORDS
+        and found_core[:-1] == curated_core
+        and re.fullmatch(r"(?:19|20)[0-9]{2}", found_core[-1])
+    ):
+        return True
     if _prefix_matches(curated_core, found_core):
         return True
     return _series_segment(curated, found_core) or _series_segment(found, curated_core)
@@ -1017,15 +1027,18 @@ def author_links(
 
 def build_tech(card: PlannedCard, result: LookupResult | None) -> tuple[TechPart, TechPart]:
     """Build the edited and dossier-derived tech parts."""
+    label = _canonical_label(card.label) if card.label is not None else None
+    source = initial_tech(card.artist, card.title, card.year, label)
     auto = (
-        derive_tech(result, card.artist, card.title, card.year, card.label)
+        derive_tech(result, card.artist, card.title, card.year, label)
         if result is not None
-        else initial_tech(card.artist, card.title, card.year, card.label)
+        else source
     )
     tags = author_tags(card)
-    source = initial_tech(card.artist, card.title, card.year, card.label)
     if len(card.parts) == 1 and card.parts[0].has_query_override:
         auto = replace(source, tags=auto.tags, links=auto.links)
+    if auto.label is not None:
+        auto = replace(auto, label=_canonical_label(auto.label))
     tech = replace(auto, artist=source.artist, title=source.title, tags=tags or auto.tags)
     links, extras = author_links(card, tech.links)
     return normalize_tech(replace(tech, links=links, extra_links=extras)), auto

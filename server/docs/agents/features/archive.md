@@ -112,7 +112,10 @@ public reader are read-only for them.
   Matching tolerates label corporate suffixes, function words, and joint credits;
   artist aliases in parentheses, leading articles, and collaborator credit lists; and
   title edition qualifiers, release-format suffixes, leading articles, one leading
-  alias word, and series prefixes before a colon. A year difference on a confirmed
+  alias word, and series prefixes before a colon. A found title with exactly one
+  trailing year also matches an otherwise identical title of at least two words.
+  `Not On Label` and `self-released` are equivalent and display as `self-released`
+  in the tech part. A year difference on a confirmed
   identity records a date note in the report instead of a rejection. Keep the curated
   artist and title on the card. Record unconfirmed editions in the import report for
   review.

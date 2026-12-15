@@ -1036,9 +1036,68 @@ def test_match_result_keeps_edition_traps_unmatched(
     assert match_result(card, result("Mecanica IV"))[0] == "no_match"
     card = replace(cards[0].lookup_parts[0], title="BLD (& Remixes)")
     assert match_result(card, result("BLD Remixes A"))[0] == "no_match"
-    card = replace(cards[0].lookup_parts[0], title="Live at College Street Music Hall May 26")
-    found = result("Live At College Street Music Hall May 26, 2017")
-    assert match_result(card, found)[0] == "no_match"
+
+
+@pytest.mark.parametrize(
+    ("curated", "found"),
+    [
+        ("Album", "Album 2"),
+        ("Album", "Album 2017"),
+        ("Concert Album 2017", "Concert Album"),
+        ("Concert Album", "Concert Album 2100"),
+        ("Concert Album", "Concert Album 2017 2018"),
+        ("Concert Album", "Alias Concert Album 2017"),
+        ("Concert Album", "Series: Concert Album 2017"),
+    ],
+)
+def test_trailing_year_does_not_relax_other_titles(curated: str, found: str) -> None:
+    assert not import_vk_archive.title_matches(curated, found)
+
+
+def test_self_release_aliases_are_canonical_in_tech(
+    planned: tuple[Paths, list[PlannedCard]],
+) -> None:
+    _, cards = planned
+    assert import_vk_archive.label_matches("Not On Label", "self-released")
+    assert import_vk_archive.label_matches("Self Released", "not on label")
+    assert not import_vk_archive.label_matches("not on label", "Real Records")
+    found = replace(result(), labels=("not on label",))
+    for label in (None, "Not On Label", "self-released"):
+        tech, auto = import_vk_archive.build_tech(replace(cards[0], label=label), found)
+        assert tech.label == auto.label == "self-released"
+    assert found.labels == ("not on label",)
+
+
+def test_reconfirm_cached_self_release_with_trailing_year(
+    planned: tuple[Paths, list[PlannedCard]],
+) -> None:
+    paths, cards = planned
+    part = replace(
+        cards[0].lookup_parts[0],
+        artist="Animal Collective",
+        title="Live at College Street Music Hall May 26",
+        year=2017,
+        label="self-released",
+    )
+    found = replace(
+        result("Live At College Street Music Hall May 26, 2017"),
+        artist=part.artist,
+        date="2017-12-21",
+        labels=("not on label",),
+    )
+    assert match_result(part, found) == ("matched", None)
+    cache = LookupCache(paths.cache)
+    request = import_vk_archive.release_request(part)
+    cache.entries[part.key] = CacheEntry(
+        status="no_match",
+        request=request,
+        result=result_to_json(found),
+        source_outcomes={name: {"status": "ok", "reason": None} for name in cache.sources},
+    )
+    assert import_vk_archive.reconfirm_no_match([part], cache) == 1
+    entry = LookupCache(paths.cache).entries[part.key]
+    assert entry.status == "cover_pending"
+    assert entry.request == request
 
 
 def test_reconfirm_no_match_flips_only_confirmable_entries(
