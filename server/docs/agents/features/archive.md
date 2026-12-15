@@ -99,10 +99,11 @@ public reader are read-only for them.
   Restart with the same cache path to reuse the results. Deadwax retries the failed
   and missing sources and refreshes later passes when their inputs change. The importer
   discards unusable checkpoints and clears the file after the full dossier is saved.
-- Fully covered v0.8.0 dossiers remain usable with their original version when the
-  request and all 22 sources match. This includes dossiers awaiting cover selection.
-  Cover files are checked against their recorded SHA-256. Incomplete v0.8.0 lookups
-  start fresh on v0.9.0. Each `--enrich` pass rechecks cached no-match dossiers against
+- Fully covered v0.8.0 and v0.9.0 dossiers remain usable with their original
+  version when the request and all 22 sources match. This includes dossiers
+  awaiting cover selection. The importer checks cover readability and the
+  recorded SHA-256. Incomplete lookups from older versions start fresh with the
+  current version. Each `--enrich` pass rechecks cached no-match dossiers against
   the current confirmation rules. A newly confirmed match goes straight to cover
   selection. `--retry-no-match` starts a fresh lookup for releases still unconfirmed.
 - Confirm a matching normalized artist and title with compatible edition metadata, or
@@ -141,6 +142,44 @@ public reader are read-only for them.
   `post_url` still open. Author hashtags and verified listening links override deadwax;
   deadwax fills the rest and supplies the references. A card without a match is imported
   with its ledger metadata and no dossier.
+
+## Batch enrichment
+
+Run the tracked package command from `server/` with the original VK exports,
+ledger, and shared lookup cache. For an existing run, use its existing runs
+directory and set `UYEPRESS_DATA_DIR` to the same location used for deadwax HTTP
+responses and rate-limit deadlines.
+
+```sh
+uv run python -m app.tools.enrich_vk_archive_batches \
+  --posts "$posts" --playlists "$playlists" --ledger "$ledger" \
+  --cache "$cache" --runs-dir "$runs"
+```
+
+- A new run starts at the beginning of the ledger. The command processes one
+  100-card window at a time by default. Change the size with `--window-size`
+  and use `--chain` to process multiple windows with `--pause` seconds between
+  them (600 by default). These flags affect new windows.
+- The command adopts the existing `state.json` and active batch snapshot when
+  present. It locks the runs directory and the shared lookup cache. An
+  interrupted run resumes the same window and reuses current completed parts.
+  Changing the ledger while a tracked snapshot is active requires completing
+  that window with the original ledger or starting a separate runs directory.
+- Each window keeps its snapshot, log, and Markdown report in the runs
+  directory. The report refreshes every 50 processed parts and records ready
+  card keys, pending source reasons, scheduled retries, and parts the run has
+  yet to reach. It preserves the current batch's manual notes.
+- Parts waiting on a known cooldown stay queued until their latest source
+  deadline. Other parts proceed. The next window includes unresolved parts
+  that are ready for a retry. Once all windows have been scanned, rerunning
+  works through the remaining queue. A chain stops after a window where the
+  queue grows by more than ten parts or where more than half of the unique
+  work parts have an unresolved source failure.
+- Exit code 0 means the selected windows have no pending parts. Exit code 2
+  indicates outstanding work. Operational failures exit 1 without advancing
+  the failed window. Use the same arguments after interruptions. Batch
+  enrichment writes only the cache and local artifacts. Use the importer's
+  `--apply` mode separately with the ready release keys.
 
 ## Cards with several releases
 

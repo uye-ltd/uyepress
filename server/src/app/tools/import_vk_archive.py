@@ -27,7 +27,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
-from typing import Final, Literal, Protocol, TypedDict, final
+from typing import Final, Literal, NotRequired, Protocol, TypedDict, final
 from urllib.parse import urlsplit
 
 import httpx
@@ -76,7 +76,7 @@ from app.services.techpart import (
 
 FORMAT: Final[str] = "uyebar-archive-ledger/1"
 CACHE_VERSION: Final[int] = 5
-LEGACY_LOOKUP_VERSION: Final[str] = "0.8.0"
+LEGACY_LOOKUP_VERSIONS: Final[frozenset[str]] = frozenset({"0.8.0", "0.9.0"})
 IMPORT_LOCK: Final[int] = 728_913_461
 MAX_ATTEMPTS: Final[int] = 3
 MAX_PARTS: Final[int] = 4
@@ -244,6 +244,17 @@ class SourceOutcome(TypedDict):
 
     status: Literal["ok", "absent", "failed"]
     reason: str | None
+    retry_at: NotRequired[str]
+
+
+@dataclass(frozen=True, slots=True)
+@final
+class SourceDiagnostic:
+    """Source failure details extracted from a serialized dossier."""
+
+    kind: str
+    reason: str
+    retry_at: datetime | None
 
 
 class ArchiveLookup(Protocol):
@@ -273,6 +284,15 @@ class CacheEntry:
     cover: dict[str, object] | None = None
     lookup_version: str = field(default_factory=lambda: version("deadwax"))
     source_outcomes: dict[str, SourceOutcome] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+@final
+class EnrichBatch:
+    """Selected work and progress callback for one tracked batch."""
+
+    part_keys: Collection[str]
+    on_part: Callable[[LookupPart, CacheEntry], None]
 
 
 @final
@@ -1100,31 +1120,66 @@ def futile_retry(reason: str, delay: float) -> bool:
     return any(float(wait) > delay for wait in RATE_LIMIT_WAIT.findall(reason))
 
 
+def source_retry_at(raw: object) -> datetime | None:
+    """Read an optional structured deadline from deadwax or the cache."""
+    try:
+        return parse_moment(raw)
+    except ValueError, ImportFailureError:
+        return None
+
+
+def latest_retry_at(outcomes: Collection[SourceOutcome]) -> datetime | None:
+    """Return when all deferred sources for a release can run again."""
+    deadlines = (
+        source_retry_at(outcome.get("retry_at"))
+        for outcome in outcomes
+        if outcome["status"] == "failed"
+    )
+    return max((deadline for deadline in deadlines if deadline is not None), default=None)
+
+
+def failed_outcome(
+    failed: Sequence[SourceDiagnostic], global_errors: Sequence[str]
+) -> SourceOutcome:
+    """Record a source failure and its latest known retry deadline."""
+    outcome: SourceOutcome = {
+        "status": "failed",
+        "reason": "; ".join([*global_errors, *(item.reason for item in failed)]),
+    }
+    deadline = max((item.retry_at for item in failed if item.retry_at is not None), default=None)
+    if deadline is not None:
+        outcome["retry_at"] = deadline.isoformat()
+    return outcome
+
+
 def source_outcomes(
     sources: Sequence[str], result: LookupResult, completed: frozenset[str]
 ) -> dict[str, SourceOutcome]:
     """Combine confirmed adapter completions with the final dossier diagnostics."""
-    diagnostics: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    diagnostics: dict[str, list[SourceDiagnostic]] = defaultdict(list)
     errors = result.dossier_json.get("errors", [])
     if isinstance(errors, list):
         for item in errors:
             if isinstance(item, dict):
                 kind = str(item.get("kind"))
                 reason = f"{kind}: {item['reason']}" if item.get("reason") else kind
-                diagnostics[str(item.get("source"))].append((kind, reason))
+                diagnostics[str(item.get("source"))].append(
+                    SourceDiagnostic(kind, reason, source_retry_at(item.get("retry_at")))
+                )
     global_errors = [
-        reason for name, items in diagnostics.items() if name not in sources for _, reason in items
+        item.reason for name, items in diagnostics.items() if name not in sources for item in items
     ]
     outcomes: dict[str, SourceOutcome] = {}
     for source in sources:
         items = diagnostics[source]
-        failed = [reason for kind, reason in items if kind not in NORMAL_SOURCE_OUTCOMES]
+        failed = [item for item in items if item.kind not in NORMAL_SOURCE_OUTCOMES]
         if global_errors or failed:
-            outcomes[source] = {"status": "failed", "reason": "; ".join(global_errors + failed)}
+            outcomes[source] = failed_outcome(failed, global_errors)
         elif source not in completed:
             outcomes[source] = {"status": "failed", "reason": "no adapter checkpoint"}
         elif items:
-            outcomes[source] = {"status": "absent", "reason": "; ".join(r for _, r in items)}
+            reason = "; ".join(item.reason for item in items)
+            outcomes[source] = {"status": "absent", "reason": reason}
         else:
             outcomes[source] = {"status": "ok", "reason": None}
     return outcomes
@@ -1267,7 +1322,10 @@ async def lookup_with_retries(
         save_entry(cache, part, entry)
         if attempt < MAX_ATTEMPTS:
             delay = retry_delay(entry.reason, attempt)
-            if futile_retry(entry.reason, delay):
+            deadline = latest_retry_at(outcomes.values())
+            if (
+                deadline is not None and (deadline - datetime.now(UTC)).total_seconds() > delay
+            ) or futile_retry(entry.reason, delay):
                 break
             await asyncio.sleep(delay)
     return entry
@@ -1341,19 +1399,23 @@ def reconfirm_no_match(card_parts: Sequence[LookupPart], cache: LookupCache) -> 
     return reconfirmed
 
 
-async def enrich(
+def pending_parts(
     cards: Sequence[PlannedCard],
     cache: LookupCache,
-    settings: Settings,
-    *,
     retry_no_match: bool,
-) -> list[QueueItem]:
-    """Process pending releases at most two at a time and return the unresolved pairs."""
-    card_parts = [part for card in cards for part in card.lookup_parts]
+    batch: EnrichBatch | None,
+) -> list[LookupPart]:
+    """Reconfirm cached results and select the releases that still need work."""
+    card_parts = [
+        part
+        for card in cards
+        for part in card.lookup_parts
+        if batch is None or part.key in batch.part_keys
+    ]
     reconfirmed = reconfirm_no_match(card_parts, cache)
     if reconfirmed:
         sys.stdout.write(f"Reconfirmed {reconfirmed} cached no-match releases\n")
-    pending = [
+    return [
         part
         for part in card_parts
         if not current_entry(part, cache)
@@ -1361,6 +1423,18 @@ async def enrich(
         or invalid_cached_cover(cache, cache.entries[part.key])
         or (retry_no_match and cache.entries[part.key].status == "no_match")
     ]
+
+
+async def enrich(
+    cards: Sequence[PlannedCard],
+    cache: LookupCache,
+    settings: Settings,
+    *,
+    retry_no_match: bool,
+    batch: EnrichBatch | None = None,
+) -> list[QueueItem]:
+    """Process pending releases at most two at a time and return the unresolved pairs."""
+    pending = pending_parts(cards, cache, retry_no_match, batch)
     if not pending:
         return []
     states = album_source_states(settings)
@@ -1368,6 +1442,8 @@ async def enrich(
     unready = {name: state for name, state in unready.items() if state != "ready"}
     if unready:
         details = ", ".join(f"{name} ({state})" for name, state in unready.items())
+        if batch is not None:
+            raise ImportFailureError(f"Archive source preflight failed: {details}")
         return [
             (part.key, name, unready.get(name, f"preflight blocked by {details}"))
             for part in pending
@@ -1385,8 +1461,11 @@ async def enrich(
             for part in work:
                 previous = cache.entries[part.key] if current_entry(part, cache) else None
                 entry = await enrich_card(lookup, downloader, part, previous, cache)
-                sys.stdout.write(f"{part.key}: {entry.status}\n")
-                sys.stdout.flush()
+                if batch is not None:
+                    batch.on_part(part, entry)
+                else:
+                    sys.stdout.write(f"{part.key}: {entry.status}\n")
+                    sys.stdout.flush()
 
         async with asyncio.TaskGroup() as group:
             for _ in range(min(LOOKUP_CONCURRENCY, len(pending))):
@@ -1416,9 +1495,9 @@ def current_entry(part: LookupPart, cache: LookupCache) -> bool:
 
 
 def reusable_legacy_lookup(entry: CacheEntry) -> bool:
-    """Accept fully covered v0.8.0 dossiers, including those awaiting their cover."""
+    """Accept fully covered older dossiers, including those awaiting their cover."""
     return (
-        entry.lookup_version == LEGACY_LOOKUP_VERSION
+        entry.lookup_version in LEGACY_LOOKUP_VERSIONS
         and entry.status in {"matched", "no_match", "cover_pending"}
         and entry.result is not None
         and not pending_sources(entry)
@@ -1449,11 +1528,18 @@ def cached_cover(cache: LookupCache, entry: CacheEntry) -> bytes | None:
     return data
 
 
+def validate_cached_cover(cache: LookupCache, entry: CacheEntry) -> None:
+    """Verify that a local cover can be decoded."""
+    data = cached_cover(cache, entry)
+    if data is not None:
+        image_dimensions(data)
+
+
 def invalid_cached_cover(cache: LookupCache, entry: CacheEntry) -> bool:
     """Report a cover that needs to be downloaded again."""
     try:
-        cached_cover(cache, entry)
-    except ImportFailureError:
+        validate_cached_cover(cache, entry)
+    except ImportFailureError, InvalidImageError:
         return True
     return False
 
@@ -1471,12 +1557,10 @@ def cache_ready(cards: Sequence[PlannedCard], cache: LookupCache) -> None:
     if pending:
         raise ImportFailureError(f"Incomplete deadwax source coverage: {', '.join(pending)}")
     for part in parts:
-        data = cached_cover(cache, cache.entries[part.key])
-        if data is not None:
-            try:
-                image_dimensions(data)
-            except InvalidImageError as exc:
-                raise ImportFailureError(f"Invalid cached cover for {part.key}: {exc}") from exc
+        try:
+            validate_cached_cover(cache, cache.entries[part.key])
+        except InvalidImageError as exc:
+            raise ImportFailureError(f"Invalid cached cover for {part.key}: {exc}") from exc
 
 
 def check_database(

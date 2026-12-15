@@ -470,3 +470,16 @@ Inputs verified: 1 074 unique posts (sha256 `f93c441b…f1d2`) and 2 022 unique 
   the rewrite (139 reviews, 136 archive cards, 11 parts, 56 posts and links,
   121 dossiers, 114 archive covers) and the reader served the same card data,
   including the four-part bundle with its part covers.
+
+## Batch runner and source response handling — verified (2026-12-15)
+
+- deadwax v0.9.1 classifies Odesli error envelopes, persists retry deadlines, and
+  checks AllMusic release identity before caching the page. The full check
+  passed 2074 tests at 97.47% coverage, and the strict docs build passed.
+- The tracked batch command preserves the 22-source apply gate and resumes
+  from the shared cache and the active window snapshot. The uyepress full
+  check passed 704 tests at 96.74% coverage with the released dependency.
+  FastAPI was restarted, and both local health probes returned HTTP 200.
+- A read-only check accepted the legacy batch 003 snapshot at window 450.
+  The live invocation returned the cache-lock error while the earlier shell
+  run held the shared cache. The live retry is pending that run's completion.

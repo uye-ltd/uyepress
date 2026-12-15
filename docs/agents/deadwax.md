@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-deadwax = { git = "https://github.com/rwrotson/deadwax", rev = "v0.9.0" }
+deadwax = { git = "https://github.com/rwrotson/deadwax", rev = "v0.9.1" }
 ```
 
 Bump the tag only to a released deadwax version with the same `uv add` command in `server/`, and commit `pyproject.toml` with `uv.lock`.
@@ -62,7 +62,9 @@ final dossier's diagnostics and the adapter checkpoints to verify source coverag
 
 The SQLite HTTP cache also stores host rate-limit deadlines across runs. Cache hits
 can still succeed during a cooldown. Archive retries use the existing bounded
-backoff and report the remaining wait from deadwax.
+backoff and report the deadline returned by deadwax. From v0.9.1, Odesli pages
+carrying an embedded 429 or 502 and incomplete AllMusic release pages are ignored
+when found in the HTTP cache and are never saved as successful responses.
 
 ## Tests
 

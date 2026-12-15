@@ -6,7 +6,8 @@ from argparse import Namespace
 from collections.abc import AsyncIterator, Awaitable, Callable, Collection
 from contextlib import asynccontextmanager
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from importlib.metadata import version
 from pathlib import Path
 
 import pytest
@@ -1106,10 +1107,12 @@ async def test_enrichment_queue_does_not_stop_later_releases(
     assert retry.calls == ["Album"]
 
 
+@pytest.mark.parametrize("structured", [False, True])
 async def test_rate_limited_release_fails_fast_without_futile_retries(
     planned: tuple[Paths, list[PlannedCard]],
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    structured: bool,
 ) -> None:
     paths, cards = planned
     healthy = replace(result(), cover_candidates=())
@@ -1118,6 +1121,9 @@ async def test_rate_limited_release_fails_fast_without_futile_retries(
         "kind": "rate_limited",
         "reason": "asked to wait 16833 s",
     }
+    if structured:
+        deadline = (datetime.now(UTC) + timedelta(hours=4)).isoformat()
+        limited.update(reason="too many requests", retry_at=deadline)
 
     async def answer(album: str) -> FakeAnswer:
         value = (
@@ -1135,9 +1141,10 @@ async def test_rate_limited_release_fails_fast_without_futile_retries(
     assert lookup.calls.count("Record") == 1
     output = capsys.readouterr().out
     assert "Completed releases: 1/2" in output
-    assert "k1 — spotify: rate_limited: asked to wait 16833 s" in output
+    assert f"k1 — spotify: rate_limited: {limited['reason']}" in output
     cache = LookupCache(paths.cache)
     assert cache.entries["k1"].attempts == 1
+    assert cache.entries["k1"].source_outcomes["spotify"].get("retry_at") == limited.get("retry_at")
 
 
 async def test_interrupted_enrichment_keeps_completed_release(
@@ -1239,20 +1246,24 @@ def test_checkpoint_file_survives_reload_and_ignores_corruption(
     assert ReleaseCheckpoints(cache, part, request).entries() == ()
 
 
-async def test_apply_accepts_v08_completed_dossier_with_v09_parts(
-    planned: tuple[Paths, list[PlannedCard]], database_url: str
+@pytest.mark.parametrize("legacy_version", ["0.8.0", "0.9.0"])
+async def test_apply_accepts_completed_legacy_dossiers_alongside_current_parts(
+    planned: tuple[Paths, list[PlannedCard]], database_url: str, legacy_version: str
 ) -> None:
     paths, cards = planned
     card = replace(cards[0], parts=(*cards[0].parts, Part("Artist", "Second", None, None)))
     cache = cache_with(paths, [card])
     first, second = card.lookup_parts
     entry = cache.entries[first.key]
-    entry.lookup_version = "0.8.0"
+    entry.lookup_version = legacy_version
     assert import_vk_archive.current_entry(first, cache)
     entry.status = "failed"
     assert not import_vk_archive.current_entry(first, cache)
     entry.status = "matched"
-    cache.entries[second.key].result = result_to_json(replace(result(), deadwax_version="0.9.0"))
+    current_version = version("deadwax")
+    cache.entries[second.key].result = result_to_json(
+        replace(result(), deadwax_version=current_version)
+    )
     cache.save()
 
     with open_session(database_url) as session:
@@ -1262,8 +1273,8 @@ async def test_apply_accepts_v08_completed_dossier_with_v09_parts(
         )
         parts = session.scalars(select(ArchiveReleasePart).order_by(ArchiveReleasePart.part_index))
         assert [(part.deadwax_version, part.cover_id is not None) for part in parts] == [
-            ("0.8.0", True),
-            ("0.9.0", True),
+            (legacy_version, True),
+            (current_version, True),
         ]
 
 
@@ -1318,6 +1329,14 @@ async def test_enrichment_preflight_requires_every_shared_source(
     assert ("k1", "discogs", "missing_credential") in queue
     assert not opened
     assert not cache.entries
+    with pytest.raises(ImportFailureError, match=r"discogs \(missing_credential\)"):
+        await import_vk_archive.enrich(
+            cards[:1],
+            cache,
+            Settings(),
+            retry_no_match=False,
+            batch=import_vk_archive.EnrichBatch({"k1"}, lambda _part, _entry: None),
+        )
 
 
 def test_match_result_rejects_another_record(
