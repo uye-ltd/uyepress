@@ -76,6 +76,12 @@ public reader are read-only for them.
   set — MusicBrainz, YouTube, ListenBrainz, Last.fm, Phonica, Rate Your Music — never run,
   and their configuration does not block the preflight. Start [TRAWL](../../../../docs/agents/local-dev.md#trawl)
   before enrichment for browser-backed requests.
+- An explicit ledger part can supply `artist_query`, `title_query`, `year_query`, and
+  `label_query`. Missing or null query fields use that part's curated values. The effective
+  query drives the deadwax request, cache pin, and identity confirmation, including the
+  year used in date notes. Changing the effective query makes the old cache entry stale.
+  A singleton with overrides keeps the card's curated identity in its tech part and uses
+  the confirmed dossier for tags, links, references, and cover selection.
 - Two releases run concurrently with up to three lookup attempts per release per run.
   Retries use exponential backoff or a `Retry-After` from the error message, capped at
   60 seconds. A source that asks to wait longer than the scheduled backoff stops the

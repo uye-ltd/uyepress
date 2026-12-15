@@ -72,6 +72,7 @@ CACHE_VERSION: Final[int] = 5
 IMPORT_LOCK: Final[int] = 728_913_461
 MAX_ATTEMPTS: Final[int] = 3
 MAX_PARTS: Final[int] = 4
+QUERY_FIELDS: Final[tuple[str, ...]] = ("artist_query", "title_query", "year_query", "label_query")
 LOOKUP_CONCURRENCY: Final[int] = 2
 NORMAL_SOURCE_OUTCOMES: Final[frozenset[str]] = frozenset({"not_found", "no_match"})
 RETRY_BASE: Final[float] = 2.0
@@ -130,12 +131,24 @@ class SourcePost:
 
 @dataclass(frozen=True, slots=True)
 class Part:
-    """The catalog identity of one release on a card."""
+    """The curated identity and optional query overrides for one release."""
 
     artist: str
     title: str
     year: int | None
     label: str | None
+    artist_query: str | None = field(default=None, kw_only=True)
+    title_query: str | None = field(default=None, kw_only=True)
+    year_query: int | None = field(default=None, kw_only=True)
+    label_query: str | None = field(default=None, kw_only=True)
+
+    @property
+    def has_query_override(self) -> bool:
+        """Check whether the ledger supplies any query field."""
+        return any(
+            value is not None
+            for value in (self.artist_query, self.title_query, self.year_query, self.label_query)
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -184,6 +197,10 @@ class PlannedCard:
                 part.label,
                 key=self.release_key if single else f"{self.release_key}#p{index}",
                 listening_urls=urls if single else frozenset(),
+                artist_query=part.artist_query,
+                title_query=part.title_query,
+                year_query=part.year_query,
+                label_query=part.label_query,
             )
             for index, part in enumerate(self.parts, start=1)
         )
@@ -236,7 +253,7 @@ class CacheEntry:
     """One pinned deadwax outcome of a release."""
 
     status: MatchStatus | Literal["failed", "cover_pending"]
-    request: dict[str, object]
+    request: Mapping[str, object]
     result: dict[str, object] | None = None
     reason: str | None = None
     attempts: int = 1
@@ -568,6 +585,19 @@ def release_sources(release: Mapping[str, object]) -> tuple[list[str], list[str]
     )
 
 
+def _query_text(value: object, key: str, index: int) -> str | None:
+    if value is not None and (not isinstance(value, str) or not value.strip()):
+        raise ValueError(f"part {index} {key} must be a non-empty string or null")
+    return value
+
+
+def _part_year(value: object, key: str, index: int) -> int | None:
+    year = optional_int(value)
+    if value is not None and year is None:
+        raise ValueError(f"part {index} {key} must be an integer or null")
+    return year
+
+
 def parse_parts(raw: object) -> tuple[Part, ...]:
     """Validate explicitly supplied catalog identities."""
     if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_PARTS:
@@ -581,11 +611,20 @@ def parse_parts(raw: object) -> tuple[Part, ...]:
             raise ValueError(f"part {index} needs a non-empty artist")
         if not isinstance(title, str) or not title.strip():
             raise ValueError(f"part {index} needs a non-empty title")
-        if year is not None and (not isinstance(year, int) or isinstance(year, bool)):
-            raise ValueError(f"part {index} year must be an integer or null")
         if label is not None and not isinstance(label, str):
             raise ValueError(f"part {index} label must be a string or null")
-        parts.append(Part(artist, title, year, label))
+        parts.append(
+            Part(
+                artist,
+                title,
+                _part_year(year, "year", index),
+                label,
+                artist_query=_query_text(item.get("artist_query"), "artist_query", index),
+                title_query=_query_text(item.get("title_query"), "title_query", index),
+                year_query=_part_year(item.get("year_query"), "year_query", index),
+                label_query=_query_text(item.get("label_query"), "label_query", index),
+            )
+        )
     return tuple(parts)
 
 
@@ -597,6 +636,8 @@ def planned_card(
     texts: Mapping[str, object],
 ) -> PlannedCard:
     """Build one release plan and validate its sources and text."""
+    if any(key in release for key in QUERY_FIELDS):
+        raise ValueError("Query overrides must be defined inside parts")
     artist, title = release_identity(release)
     year = optional_int(release.get("year"))
     label = optional_str(release.get("label"))
@@ -907,20 +948,20 @@ def match_result(part: LookupPart, result: LookupResult) -> tuple[MatchStatus, s
     linked = any(
         link.url in part.listening_urls and link.target == "album" for link in result.links
     )
+    request = release_request(part)
+    year, label = request["year"], request["label"]
     found_year = re.match(r"^(\d{4})", result.date or "")
-    date_conflict = (
-        part.year is not None and found_year is not None and part.year != int(found_year.group(1))
-    )
-    same_edition = artist_matches(part.artist, result.artist) and title_matches(
-        part.title, result.title
+    date_conflict = year is not None and found_year is not None and year != int(found_year.group(1))
+    same_edition = artist_matches(request["artist"], result.artist) and title_matches(
+        request["album"], result.title
     )
     label_conflict = (
-        bool(part.label)
+        bool(label)
         and bool(result.labels)
-        and not any(label_matches(label, part.label or "") for label in result.labels)
+        and not any(label_matches(found_label, label or "") for found_label in result.labels)
     )
     if (same_edition and not label_conflict) or linked:
-        note = f"found {result.date}; ledger year {part.year}" if date_conflict else None
+        note = f"found {result.date}; ledger year {year}" if date_conflict else None
         return "matched", note
     return (
         "no_match",
@@ -983,6 +1024,8 @@ def build_tech(card: PlannedCard, result: LookupResult | None) -> tuple[TechPart
     )
     tags = author_tags(card)
     source = initial_tech(card.artist, card.title, card.year, card.label)
+    if len(card.parts) == 1 and card.parts[0].has_query_override:
+        auto = replace(source, tags=auto.tags, links=auto.links)
     tech = replace(auto, artist=source.artist, title=source.title, tags=tags or auto.tags)
     links, extras = author_links(card, tech.links)
     return normalize_tech(replace(tech, links=links, extra_links=extras)), auto
@@ -1062,9 +1105,23 @@ def source_outcomes(
     return outcomes
 
 
-def release_request(part: LookupPart) -> dict[str, object]:
+class ReleaseRequest(TypedDict):
+    """The arguments sent to deadwax and pinned in the archive cache."""
+
+    artist: str
+    album: str
+    year: int | None
+    label: str | None
+
+
+def release_request(part: LookupPart) -> ReleaseRequest:
     """Return the inputs sent to deadwax for this release."""
-    return {"artist": part.artist, "album": part.title, "year": part.year, "label": part.label}
+    return {
+        "artist": part.artist_query if part.artist_query is not None else part.artist,
+        "album": part.title_query if part.title_query is not None else part.title,
+        "year": part.year_query if part.year_query is not None else part.year,
+        "label": part.label_query if part.label_query is not None else part.label,
+    }
 
 
 def pending_sources(entry: CacheEntry) -> dict[str, str]:
@@ -1086,13 +1143,12 @@ async def lookup_with_retries(
     lookup: ArchiveLookup, part: LookupPart, previous: CacheEntry | None, cache: LookupCache
 ) -> CacheEntry:
     """Retry the full deadwax pipeline and checkpoint the outcome of every attempt."""
+    request = release_request(part)
     count = previous.attempts if previous is not None else 0
     for attempt in range(1, MAX_ATTEMPTS + 1):
         result: LookupResult | None = None
         try:
-            found, completed = await lookup.lookup_archive(
-                part.artist, part.title, year=part.year, label=part.label
-            )
+            found, completed = await lookup.lookup_archive(**request)
         except Exception as exc:  # noqa: BLE001 - a lookup failure is local to this release
             reason = str(exc) or type(exc).__name__
             outcomes: dict[str, SourceOutcome] = {
@@ -1104,7 +1160,7 @@ async def lookup_with_retries(
 
         entry = CacheEntry(
             status="failed",
-            request=release_request(part),
+            request=request,
             attempts=count + attempt,
             updated_at=datetime.now(UTC).isoformat(),
             source_outcomes=outcomes,

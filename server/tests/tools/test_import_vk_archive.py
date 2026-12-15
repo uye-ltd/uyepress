@@ -468,11 +468,13 @@ class RoutingLookup:
     def __init__(self, answer: Callable[[str], Awaitable[FakeAnswer]]) -> None:
         self.answer = answer
         self.calls: list[str] = []
+        self.requests: list[tuple[str, str, int | None, str | None]] = []
 
     async def lookup_archive(
         self, artist: str, album: str, *, year: int | None, label: str | None
     ) -> FakeAnswer:
         self.calls.append(album)
+        self.requests.append((artist, album, year, label))
         return await self.answer(album)
 
 
@@ -506,6 +508,10 @@ def set_ledger_parts(ledger: dict[str, object], parts: object) -> None:
         ([{"artist": "Artist", "title": " "}], "non-empty title"),
         ([{"artist": "Artist", "title": "Album", "year": True}], "integer or null"),
         ([{"artist": "Artist", "title": "Album", "label": 17}], "string or null"),
+        ([{"artist": "Artist", "title": "Album", "artist_query": " "}], "artist_query"),
+        ([{"artist": "Artist", "title": "Album", "title_query": 12}], "title_query"),
+        ([{"artist": "Artist", "title": "Album", "year_query": True}], "year_query"),
+        ([{"artist": "Artist", "title": "Album", "label_query": []}], "label_query"),
     ],
 )
 def test_invalid_ledger_parts(tmp_path: Path, parts: object, error: str) -> None:
@@ -537,6 +543,102 @@ def test_single_part_keeps_key_and_caches_catalog_request(tmp_path: Path) -> Non
         "label": None,
     }
     assert not import_vk_archive.current_entry(part, cache)
+
+
+def test_query_override_at_card_level_is_refused(tmp_path: Path) -> None:
+    paths, ledger = ledger_files(tmp_path)
+    releases = ledger["releases"]
+    assert isinstance(releases, dict)
+    releases["k1"]["title_query"] = "Catalog title"
+    with pytest.raises(ImportFailureError, match="Query overrides must be defined inside parts"):
+        validate_ledger(ledger, paths)
+
+
+async def test_query_override_rechecks_cache_and_preserves_curated_tech(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths, ledger = ledger_files(tmp_path)
+    cache = cache_with(paths, validate_ledger(ledger, paths))
+    set_ledger_parts(
+        ledger,
+        [
+            {
+                "artist": "Artist",
+                "title": "Album",
+                "year": 2000,
+                "label": "Label",
+                "artist_query": "Catalog artist",
+                "title_query": "Catalog title",
+                "year_query": 2017,
+                "label_query": "Catalog imprint",
+            },
+        ],
+    )
+    card = validate_ledger(ledger, paths)[0]
+    (part,) = card.lookup_parts
+    expected = ("Catalog artist", "Catalog title", 2017, "Catalog imprint")
+    found = replace(
+        result(),
+        artist=expected[0],
+        title=expected[1],
+        date="2016-01-01",
+        labels=(expected[3],),
+        cover_candidates=(),
+    )
+    assert not import_vk_archive.current_entry(part, cache)
+    assert match_result(part, result())[0] == "no_match"
+    assert match_result(part, replace(found, labels=("Label",)))[0] == "no_match"
+
+    async def answer(_album: str) -> FakeAnswer:
+        return found, frozenset(SOURCES)
+
+    lookup = RoutingLookup(answer)
+    install_lookup(monkeypatch, lookup)
+    assert await import_vk_archive.enrich([card], cache, Settings(), retry_no_match=False) == []
+    assert lookup.requests == [expected]
+    reloaded = LookupCache(paths.cache)
+    entry = reloaded.entries[part.key]
+    assert entry.status == "matched"
+    assert entry.reason == "found 2016-01-01; ledger year 2017"
+    assert entry.request == dict(zip(("artist", "album", "year", "label"), expected, strict=True))
+    assert import_vk_archive.current_entry(part, reloaded)
+
+    card = replace(card, year=None, label=None)
+    tech, auto = import_vk_archive.build_tech(card, found)
+    for fields in (tech, auto):
+        assert (fields.artist, fields.title, fields.year, fields.label) == (
+            "Artist",
+            "Album",
+            None,
+            None,
+        )
+        assert fields.tags
+    assert any(slot.url == card.links[0]["url"] for slot in tech.links)
+
+
+def test_null_query_fields_fall_back_to_curated_part(tmp_path: Path) -> None:
+    paths, ledger = ledger_files(tmp_path)
+    legacy = validate_ledger(ledger, paths)[0]
+    set_ledger_parts(
+        ledger,
+        [
+            {
+                "artist": legacy.artist,
+                "title": legacy.title,
+                "year": legacy.year,
+                "label": legacy.label,
+                "artist_query": None,
+                "title_query": None,
+                "year_query": None,
+                "label_query": None,
+            },
+        ],
+    )
+    card = validate_ledger(ledger, paths)[0]
+    assert card == legacy
+    assert import_vk_archive.build_tech(card, result()) == import_vk_archive.build_tech(
+        legacy, result()
+    )
 
 
 async def test_multi_release_enrichment_resumes_only_pending_parts(
