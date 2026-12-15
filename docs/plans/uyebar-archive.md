@@ -401,3 +401,44 @@ Inputs verified: 1 074 unique posts (sha256 `f93c441b…f1d2`) and 2 022 unique 
   78 of 157 lookup entries needed work, including 17 awaiting cover selection. The
   local continuation saves its report, remaining queue, and exit status under
   `recheck/multi-parts`.
+
+## Target import of the ready window — 136 cards (2026-12-15)
+
+- The resumed batch-150 run finished with 136 of 150 cards complete and 14 failed
+  releases (23 part-source pairs, all beatport 304/Cloudflare/timeout and odesli
+  `unexpected song.link page data`; exit 2). The run read the ledger before the
+  04:47 rebuild, so its "136 completed" counted seven cards whose confirmed
+  title queries (`3198e68`, `d7b4e6d`) had just changed: against the current
+  ledger those seven cache entries are stale and apply would refuse them.
+- A targeted `--release-key` enrich of the seven stale cards against the shared
+  cache matched all seven with their confirmed queries and selected covers
+  (`recheck/query-refresh-7.md`); 14 failed cards stayed excluded. The readiness
+  helper `recheck/select-complete.py` reproduces the apply-time checks and lists
+  exactly 136 ready keys for the window.
+- Backups before the first write: `pg_dump` of `uyepress` and a tar of the
+  application covers directory under `recheck/backups/`. The target was migrated
+  `0003 -> 0004` (archive release parts) and previously held three reviews
+  (two drafts, one published), zero archive cards, zero VK posts.
+- Dry-run with the 136 keys against the target: 136 to create, zero slug
+  suffixes, zero VK post conflicts, zero missing, stale, incomplete, or invalid
+  cover cache entries. `--apply` then created 136 cards, 132 matched lookups,
+  11 confirmed no-match parts, 121 dossiers (the 11 bundle parts keep theirs in
+  `archive_release_parts.dossier`), 114 archive covers, 56 VK posts with 56
+  card-post links, 11 bundle parts, 2 undated cards, 82 cards without text
+  (`recheck/target-apply-136.md`). A repeat apply created zero cards.
+- FastAPI was switched from the scratch agent (`dev.uyepress.archive.parts`,
+  `uyepress_archive_parts_scratch_20261215`) to the standard
+  `dev.uyepress.local` against the target `uyepress` database; `:8010/live` and
+  `:8011/` answered 200.
+- Public API spot checks: the list totals 137 with the archive filter and
+  paginates 100 + 37 across the undated boundary; undated
+  `bamboo-music-bamboo-music` and `akira-inoue-kakuuteienron` sort last. The
+  four-part `33-10-3402-mecanica-i-iv` detail returns ordered parts with part
+  covers (image URL 200) and the historical date; the refreshed
+  `18-artists-untitled` serves dossier tags, service links, playable albums,
+  and a 2560 px cover; the no-match `babyfather-419` serves its text with only
+  VK tags and the original listening link. Admin sign-in stays a browser step
+  for the user: the same-origin CSRF guard answers curl with 403 by design.
+- Follow-up: the 14 failed window cards await the beatport/odesli source fix;
+  the remaining ~1 919 ledger cards are unenriched. An importer update mode is
+  planned so this applied window can be rewritten from newer cache data.
