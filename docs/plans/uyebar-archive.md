@@ -374,7 +374,7 @@ Inputs verified: 1 074 unique posts (sha256 `f93c441b…f1d2`) and 2 022 unique 
   (730 tests), and Playwright passed all 56 tests with two workers. FastAPI was restarted
   on the scratch database. Both local health probes returned HTTP 200.
 
-## Multi-release cards — Stage 4 live verification pending (2026-12-15)
+## Multi-release cards — Stage 4 live verification (2026-12-15)
 
 - The local curation builder reproduces 2,069 cards. The four bundles contain 11 ordered
   catalog releases. The Actress playlist and post share the post card's existing key.
@@ -388,6 +388,16 @@ Inputs verified: 1 074 unique posts (sha256 `f93c441b…f1d2`) and 2 022 unique 
   grouped references, and summed source counts at 1440 and 390 pixels in both themes.
   The final server gate passed (652 tests, 96.81% coverage) and `pnpm check` passed
   (730 tests). Both health probes and the admin sign-in through Vite returned HTTP 200.
-- The one-time local retry is waiting until 03:04:52 MSK on December 15. It resumes the
-  existing cache after the reported Spotify cooldown. Scratch apply, a repeat apply,
-  and live browser verification gate the restart of the `--limit 150` batch.
+- The live retry after the Spotify cooldown completed all 11 part lookups with 11
+  matches and 11 cached covers. All 109 prior entries were unchanged before batch
+  resumption. The report records date differences for Mecanica I (2013 versus 2014)
+  and Aman!!! (2018 versus 2020).
+- Apply on `uyepress_archive_parts_scratch_20261215` created four archive cards, 11
+  parts, and 11 covers. A repeat apply created zero cards. Vite verified each detail,
+  secondary cover URLs, first-part covers in the list and Open Graph, per-part
+  references, and the admin statuses. The four-part detail passed the 1440 and 390
+  pixel checks in both themes. Both local health probes returned HTTP 200.
+- The 150-card window resumed against the shared cache after acceptance. At launch,
+  78 of 157 lookup entries needed work, including 17 awaiting cover selection. The
+  local continuation saves its report, remaining queue, and exit status under
+  `recheck/multi-parts`.
