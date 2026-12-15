@@ -377,9 +377,9 @@ def build_page(cards: Sequence[PublishedCard], query: ReaderQuery) -> ReaderPage
 
 
 def related_groups(
-    card: PublishedCard, others: Sequence[PublishedCard]
+    card: PublishedCard, others: Sequence[PublishedCard], *, shared_tags_min: int
 ) -> tuple[RelatedGroup, ...]:
-    """Reviews of the same artist, the same label, and with shared hashtags; no empty groups."""
+    """Reviews of the same artist, the same label, or sharing enough hashtags; no empty groups."""
     candidates = sorted(
         (item for item in others if item.id != card.id),
         key=lambda item: (
@@ -398,7 +398,7 @@ def related_groups(
     rules: tuple[tuple[RelatedKind, Callable[[PublishedCard], bool]], ...] = (
         ("artist", lambda item: item.artist.casefold() == card.artist.casefold()),
         ("label", lambda item: bool(label) and (item.label or "").casefold() == label),
-        ("tags", lambda item: shared(item) > 0),
+        ("tags", lambda item: shared(item) >= shared_tags_min),
     )
     groups: list[RelatedGroup] = []
     for kind, rule in rules:
@@ -417,11 +417,17 @@ class ReaderService:
     """Public, read-only use cases over published reviews."""
 
     def __init__(
-        self, *, reviews: PublishedReviews, covers: CoverStore, albums: AlbumService
+        self,
+        *,
+        reviews: PublishedReviews,
+        covers: CoverStore,
+        albums: AlbumService,
+        shared_tags_min: int,
     ) -> None:
         self._reviews = reviews
         self._covers = covers
         self._albums = albums
+        self._shared_tags_min = shared_tags_min
 
     async def list_reviews(self, query: ReaderQuery) -> ReaderPage:
         """List published reviews with filters, facets, and a cursor."""
@@ -478,7 +484,7 @@ class ReaderService:
         card = next((item for item in cards if item.slug == slug), None)
         if card is None:
             raise PublishedReviewNotFoundError(slug)
-        return related_groups(card, cards)
+        return related_groups(card, cards, shared_tags_min=self._shared_tags_min)
 
     async def dossier(self, slug: str) -> StoredDossier:
         """Return the dossier of a published review."""

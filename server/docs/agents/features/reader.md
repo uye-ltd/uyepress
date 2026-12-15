@@ -39,7 +39,7 @@ Everything under `/api/v1/public/` is anonymous and read-only, and shows `status
 | --- | --- |
 | `GET /public/reviews?q=&tags=&tags=&decade=&year=&sort=newest\|year\|az&cursor=&limit=` | `{items: [card], total, next_cursor, facets: {tags, decades, years}}` |
 | `GET /public/reviews/{slug}` | card + `body {text, entities}` (author's text without the tech part, rendered as for Telegram), `posts [{vk_id, url, published_at, signature, body}]` for archive cards, `links [{name, url}]` (enabled slots and extras), `albums [{service, url}]`; an old review ID answers 308 to `/api/v1/public/reviews/<slug>` |
-| `GET /public/reviews/{slug}/related` | `{groups: [{kind: artist\|label\|tags, reviews: [card]}]}`, at most 6 per group, no review twice, empty groups left out |
+| `GET /public/reviews/{slug}/related` | `{groups: [{kind: artist\|label\|tags, reviews: [card]}]}`, at most 6 per group, no review twice, empty groups left out; the tags group needs at least `UYEPRESS_READER__SHARED_TAGS_MIN` shared hashtags (default 3) |
 | `GET /public/reviews/{slug}/dossier` | the deadwax dossier without `errors`, `metrics`, `query`, and identity `external_ids`/`discrepancies` |
 | `GET /public/reviews/{slug}/albums/{spotify\|bandcamp}/tracks` | `AlbumTracks` of the review's own album link (as the admin player finds it); no arbitrary URLs, no `refresh` |
 | `GET /public/reviews/{slug}/albums/{service}/tracks/{track_id}/stream` | `{url}`, `no-store` |

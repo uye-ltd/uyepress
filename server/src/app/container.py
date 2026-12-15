@@ -154,6 +154,7 @@ async def open_container(
             reviews=SqlPublishedReviews(database.sessions),
             covers=covers,
             albums=albums,
+            shared_tags_min=settings.reader.shared_tags_min,
         )
 
         yield AppContainer(

@@ -14,7 +14,7 @@ export const SAMPLE_REVIEWS: readonly SeedReview[] = [
   published('GB', 'Herzsprung', '2026-12-10', {
     year: 2026,
     label: 'AD 93',
-    tags: ['electronic', 'rock', 'experimental'],
+    tags: ['electronic', 'rock', 'experimental', 'ambient'],
     body: [
       'A cold, almost documentary record: the guitar works as a signal rather than a melody. The rhythm holds on rustle and short hits, with plenty of air between them.',
       'Best heard whole and quietly; then the last track sounds less like a climax than a long breath out.',
@@ -55,7 +55,7 @@ export const SAMPLE_REVIEWS: readonly SeedReview[] = [
   published('Okra Tape', 'Night Bus Dub', '2026-11-02', {
     year: 2025,
     label: 'Echo Yard',
-    tags: ['dub', 'electronic'],
+    tags: ['dub', 'electronic', 'experimental', 'ambient'],
     body: [
       'Dub for the night bus: the echo stretches over a whole block, the bass soft and patient.',
     ],

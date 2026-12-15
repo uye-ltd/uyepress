@@ -87,10 +87,22 @@ def catalog(client: TestClient) -> dict[str, str]:
     channel_id = channel(client)
     reviews = {
         "herzsprung": write(
-            client, "GB —", "Herzsprung", year=1994, label="Mego", tags=("ambient", "techno")
+            client,
+            "GB —",
+            "Herzsprung",
+            year=1994,
+            label="Mego",
+            tags=("ambient", "techno", "dub", "grime"),
         ),
         "other": write(client, "GB", "Other", year=1999, label="Mego", tags=("techno",)),
-        "late": write(client, "Burial", "Untrue", year=2007, label="Hyperdub", tags=("ambient",)),
+        "late": write(
+            client,
+            "Burial",
+            "Untrue",
+            year=2007,
+            label="Hyperdub",
+            tags=("ambient", "dub", "grime"),
+        ),
         "lone": write(client, "Lone", "Album", body=LONG_BODY),
     }
     for review_id in reviews.values():
@@ -117,7 +129,12 @@ def test_list_shows_published_reviews_with_facets(
     assert page["total"] == 4
     assert page["next_cursor"] is None
     assert page["facets"] == {
-        "tags": [{"tag": "ambient", "count": 2}, {"tag": "techno", "count": 2}],
+        "tags": [
+            {"tag": "ambient", "count": 2},
+            {"tag": "dub", "count": 2},
+            {"tag": "grime", "count": 2},
+            {"tag": "techno", "count": 2},
+        ],
         "decades": [{"value": 2000, "count": 1}, {"value": 1990, "count": 2}],
         "years": [
             {"value": 2007, "count": 1},
@@ -186,7 +203,7 @@ def test_detail_by_slug(client: TestClient, catalog: dict[str, str]) -> None:
     assert (review["year"], review["label"], review["tags"]) == (
         1994,
         "Mego",
-        ["ambient", "techno"],
+        ["ambient", "techno", "dub", "grime"],
     )
     assert review["body"] == {
         "text": "Hi 🎸",
@@ -246,14 +263,18 @@ def test_slug_stays_after_publication(client: TestClient, catalog: dict[str, str
 
 
 def test_related_groups(client: TestClient, catalog: dict[str, str]) -> None:
+    # Near shares only two hashtags with GB — Herzsprung: below the shared-tags minimum.
+    near = write(client, "Near", "Miss", label="Kranky", tags=("ambient", "dub"))
+    publish(client, near, channel(client))
+
     response = client.get("/api/v1/public/reviews/gb-herzsprung/related")
     lone = client.get("/api/v1/public/reviews/lone-album/related")
 
     groups = response.json()["groups"]
     assert [(group["kind"], [item["slug"] for item in group["reviews"]]) for group in groups] == [
-        ("tags", ["burial-untrue"]),
         ("label", ["gb-other"]),
-    ][::-1]
+        ("tags", ["burial-untrue"]),
+    ]
     assert lone.json() == {"groups": []}
     assert_problem(client.get("/api/v1/public/reviews/missing/related"), 404)
 
@@ -308,6 +329,7 @@ def test_playback_uses_the_review_album(
             cache=MemoryAlbumCache(),
             clock=FakeClock(),
         ),
+        shared_tags_min=3,
     )
     app.dependency_overrides[get_reader_service] = lambda: reader
     base = "/api/v1/public/reviews/gb-herzsprung/albums"

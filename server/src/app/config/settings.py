@@ -144,6 +144,16 @@ class LookupSettings(BaseModel):
     )
 
 
+class ReaderSettings(BaseModel):
+    """Related-review groups of the public reader."""
+
+    shared_tags_min: int = Field(
+        default=3,
+        ge=1,
+        description="Hashtags two reviews must share for the shared-tags group",
+    )
+
+
 class AuthSettings(BaseModel):
     """Admin sign-in: one password and a signed session cookie."""
 
@@ -264,6 +274,7 @@ class Settings(BaseSettings):
         default_factory=LookupSettings,
         description="Background reference lookups",
     )
+    reader: ReaderSettings = Field(default_factory=ReaderSettings, description="Public reader")
     auth: AuthSettings = Field(default_factory=AuthSettings, description="Admin sign-in")
 
     @field_validator("public_base_url", mode="before")

@@ -75,6 +75,8 @@ Optional `UYEPRESS_*` environment variables and an untracked `.env` configure th
 
 After a reference lookup, the cover viewer offers up to `UYEPRESS_COVERS__MAX_CANDIDATES` covers (default 6). Downloads favor different sources. The server uses `UYEPRESS_COVERS__MIN_SIZE` (default 1000 px) when requesting and ranking covers, and preserves the author’s selection.
 
+Under every published review, the reader groups related reviews. `UYEPRESS_READER__SHARED_TAGS_MIN` (default 3) is how many hashtags two reviews must share for the shared-tags group.
+
 ## Credentials
 
 Only the database DSN is required; every other credential is optional. Set them in the untracked `server/.env` (see `.env.example`) and restart the server.

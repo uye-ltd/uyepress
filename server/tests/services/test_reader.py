@@ -24,7 +24,7 @@ def card(
         artist=artist,
         title=slug.title(),
         year=2000,
-        label="Label",
+        label=None,
         tags=tags,
         cover=None,
         published_at=at,
@@ -68,7 +68,28 @@ def test_related_group_handles_an_undated_card() -> None:
     current = card("current", None, artist="Same", tags=("techno",))
     other = card("other", datetime(2020, 1, 1, tzinfo=UTC), artist="Same", tags=("techno",))
 
-    groups = related_groups(current, [current, other])
+    groups = related_groups(current, [current, other], shared_tags_min=1)
 
     assert groups[0].kind == "artist"
     assert [item.slug for item in groups[0].reviews] == ["other"]
+
+
+def test_related_groups_need_enough_shared_tags() -> None:
+    current = card("current", None, artist="One", tags=("ambient", "techno", "drone"))
+    pair = card("pair", datetime(2020, 1, 1, tzinfo=UTC), artist="Pair", tags=("ambient", "techno"))
+    match = card(
+        "match",
+        datetime(2020, 1, 1, tzinfo=UTC),
+        artist="Match",
+        tags=("drone", "techno", "ambient"),
+    )
+
+    strict = related_groups(current, [current, pair, match], shared_tags_min=3)
+    loose = related_groups(current, [current, pair, match], shared_tags_min=2)
+
+    assert [(group.kind, [item.slug for item in group.reviews]) for group in strict] == [
+        ("tags", ["match"]),
+    ]
+    assert [(group.kind, [item.slug for item in group.reviews]) for group in loose] == [
+        ("tags", ["match", "pair"]),
+    ]

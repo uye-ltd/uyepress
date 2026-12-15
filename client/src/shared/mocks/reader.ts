@@ -23,6 +23,7 @@ import type { ReviewsDb } from './reviews-db';
 const SORTS = ['newest', 'year', 'az'] as const;
 type Sort = (typeof SORTS)[number];
 const RELATED_LIMIT = 6;
+const RELATED_SHARED_MIN = 3;
 const ALBUM_SERVICES: readonly AlbumSource[] = ['spotify', 'bandcamp'];
 
 /** Query of the public list, as the handlers read it from the URL. */
@@ -221,6 +222,8 @@ export function createReader(db: ReviewsDb): Reader {
     const self = card(review);
     const used = new Set([self.id]);
     const others = published().map(card).sort(compare('newest'));
+    const shared = (other: PublicReviewCard): number =>
+      self.tags.filter((tag) => other.tags.includes(tag)).length;
     const pick = (match: (other: PublicReviewCard) => boolean): PublicReviewCard[] => {
       const found = others.filter((other) => !used.has(other.id) && match(other));
       const picked = found.slice(0, RELATED_LIMIT);
@@ -230,7 +233,7 @@ export function createReader(db: ReviewsDb): Reader {
     const groups: RelatedGroup[] = [
       { kind: 'artist', reviews: pick((other) => other.artist === self.artist) },
       { kind: 'label', reviews: pick((other) => given(self.label) && other.label === self.label) },
-      { kind: 'tags', reviews: pick((other) => other.tags.some((t) => self.tags.includes(t))) },
+      { kind: 'tags', reviews: pick((other) => shared(other) >= RELATED_SHARED_MIN) },
     ];
     return groups.filter((group) => group.reviews.length > 0);
   };
