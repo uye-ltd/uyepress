@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-deadwax = { git = "https://github.com/rwrotson/deadwax", rev = "v0.9.1" }
+deadwax = { git = "https://github.com/rwrotson/deadwax", rev = "v0.9.2" }
 ```
 
 Bump the tag only to a released deadwax version with the same `uv add` command in `server/`, and commit `pyproject.toml` with `uv.lock`.
@@ -65,6 +65,8 @@ can still succeed during a cooldown. Archive retries use the existing bounded
 backoff and report the deadline returned by deadwax. From v0.9.1, Odesli pages
 carrying an embedded 429 or 502 and incomplete AllMusic release pages are ignored
 when found in the HTTP cache and are never saved as successful responses.
+From v0.9.2, deadwax also ignores cached Wikidata overload responses embedded in
+HTTP 200 and reports a retry deadline for fresh overloads.
 
 ## Tests
 
