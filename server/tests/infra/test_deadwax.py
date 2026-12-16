@@ -221,6 +221,31 @@ async def test_lookup_through_mock_transport(tmp_path: Path) -> None:
     assert (tmp_path / "deadwax-cache.sqlite").exists()
 
 
+async def test_archive_lookup_uses_release_url_and_catalog_number(tmp_path: Path) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/lookup"
+        assert request.url.params["id"] == "123"
+        return httpx.Response(200, json={"results": [ITUNES_ALBUM]})
+
+    async with open_deadwax_lookup(
+        Settings(data_dir=tmp_path), include=["itunes"], transport=httpx.MockTransport(handler)
+    ) as lookup:
+        found, sources = await lookup.lookup_archive(
+            {
+                "artist": "Daniel Crommie",
+                "album": "Animosity",
+                "year": None,
+                "label": None,
+                "url": ALBUM_URL,
+                "catalog_number": "TEST001",
+            }
+        )
+
+    assert found.title == "Animosity"
+    assert sources == {"itunes"}
+    assert AlbumQuery.model_validate(found.dossier_json["query"]).catalog_number == "TEST001"
+
+
 async def test_archive_lookup_confirms_adapter_completion(tmp_path: Path) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         items = [ITUNES_ALBUM] if "Daniel" in request.url.params["term"] else []

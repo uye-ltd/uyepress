@@ -30,6 +30,7 @@ from app.tools.import_vk_archive import (
     enrich,
     invalid_cached_cover,
     latest_retry_at,
+    lookup_conflict_reason,
     parse_moment,
     pending_sources,
     source_retry_at,
@@ -264,6 +265,7 @@ def breaker_tripped(progress: Progress, snapshot: BatchSnapshot, state: BatchSta
 
 
 def _quality_notes(window: Window, cache: LookupCache, progress: Progress) -> list[str]:
+    parts = window.parts
     new_cards = set(window.snapshot.new_card_keys)
     scope = set(window.snapshot.work) | {
         part.key
@@ -278,7 +280,8 @@ def _quality_notes(window: Window, cache: LookupCache, progress: Progress) -> li
     for key in sorted(scope.difference(progress.pending)):
         entry = cache.entries[key]
         if entry.status == "no_match":
-            no_match.append(f"- `{key}` — {entry.reason or 'no record identity'}")
+            reason = lookup_conflict_reason(parts[key], entry) or "no record identity"
+            no_match.append(f"- `{key}` — {reason}")
         else:
             matches += 1
             if entry.cover is None:

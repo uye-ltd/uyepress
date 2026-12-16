@@ -31,7 +31,8 @@ from typing import Final, Literal, NotRequired, Protocol, TypedDict, final
 from urllib.parse import urlsplit
 
 import httpx
-from deadwax import AdapterCheckpoint, InvalidQueryError
+from deadwax import AdapterCheckpoint, InvalidQueryError, VersionKind, parse_title
+from deadwax.core.normalize import fold
 from PIL import ImageOps
 from sqlalchemy import Engine, create_engine, select, text
 from sqlalchemy.orm import Session, sessionmaker
@@ -76,11 +77,31 @@ from app.services.techpart import (
 
 FORMAT: Final[str] = "uyebar-archive-ledger/1"
 CACHE_VERSION: Final[int] = 5
-LEGACY_LOOKUP_VERSIONS: Final[frozenset[str]] = frozenset({"0.8.0", "0.9.0"})
+LEGACY_LOOKUP_VERSIONS: Final[frozenset[str]] = frozenset({"0.8.0", "0.9.0", "0.9.1"})
 IMPORT_LOCK: Final[int] = 728_913_461
 MAX_ATTEMPTS: Final[int] = 3
 MAX_PARTS: Final[int] = 4
-QUERY_FIELDS: Final[tuple[str, ...]] = ("artist_query", "title_query", "year_query", "label_query")
+QUERY_FIELDS: Final[tuple[str, ...]] = (
+    "artist_query",
+    "title_query",
+    "year_query",
+    "label_query",
+    "url_query",
+    "catalog_number_query",
+)
+RELEASE_URL_PATHS: Final[Mapping[str, str]] = {
+    "discogs.com": r"/(?:[a-z]{2}/)?(?:release|master)/[0-9]+(?:-[^/]+)?/?",
+    "beatport.com": r"/release/[^/]+/[0-9]+/?",
+    "open.spotify.com": r"/(?:intl-[a-z]+/)?album/[a-zA-Z0-9]+/?",
+    "music.apple.com": r"/(?:[a-z]{2}/)?album/(?:[^/]+/)?[0-9]+/?",
+    "bandcamp.com": r"/album/[^/]+/?",
+}
+FORMAT_SUFFIX: Final[re.Pattern[str]] = re.compile(
+    r"(?:\s+|[-\u2013\u2014]\s*)(?:e\.?p\.?|single)$", re.IGNORECASE
+)
+WITH_REMIXES: Final[re.Pattern[str]] = re.compile(r"(?:[&+]|\band\b)\s*remixes\b", re.IGNORECASE)
+SELF_TITLED: Final[re.Pattern[str]] = re.compile(r"s/t(?:\s+ep)?", re.IGNORECASE)
+REMIX_WORDS: Final[frozenset[str]] = frozenset({"remix", "mix", "version", "edit"})
 LOOKUP_CONCURRENCY: Final[int] = 2
 NORMAL_SOURCE_OUTCOMES: Final[frozenset[str]] = frozenset({"not_found", "no_match"})
 RETRY_BASE: Final[float] = 2.0
@@ -149,13 +170,22 @@ class Part:
     title_query: str | None = field(default=None, kw_only=True)
     year_query: int | None = field(default=None, kw_only=True)
     label_query: str | None = field(default=None, kw_only=True)
+    url_query: str | None = field(default=None, kw_only=True)
+    catalog_number_query: str | None = field(default=None, kw_only=True)
 
     @property
     def has_query_override(self) -> bool:
         """Check whether the ledger supplies any query field."""
         return any(
             value is not None
-            for value in (self.artist_query, self.title_query, self.year_query, self.label_query)
+            for value in (
+                self.artist_query,
+                self.title_query,
+                self.year_query,
+                self.label_query,
+                self.url_query,
+                self.catalog_number_query,
+            )
         )
 
 
@@ -209,6 +239,8 @@ class PlannedCard:
                 title_query=part.title_query,
                 year_query=part.year_query,
                 label_query=part.label_query,
+                url_query=part.url_query,
+                catalog_number_query=part.catalog_number_query,
             )
             for index, part in enumerate(self.parts, start=1)
         )
@@ -630,6 +662,25 @@ def _part_year(value: object, key: str, index: int) -> int | None:
     return year
 
 
+def _query_url(value: object, index: int) -> str | None:
+    url = _query_text(value, "url_query", index)
+    if url is None:
+        return None
+    error = f"part {index} url_query must be a supported HTTPS release URL"
+    parts = urlsplit(url.strip())
+    if parts.scheme != "https" or not parts.hostname or parts.netloc != parts.hostname:
+        raise ValueError(error)
+    host = parts.hostname.removeprefix("www.")
+    if host.endswith(".bandcamp.com"):
+        host = "bandcamp.com"
+    path = RELEASE_URL_PATHS.get(host)
+    if path is None or re.fullmatch(path, parts.path) is None:
+        raise ValueError(error)
+    if host == "music.apple.com" and "i" in httpx.QueryParams(parts.query):
+        raise ValueError(error)
+    return parts._replace(query="", fragment="").geturl()
+
+
 def parse_parts(raw: object) -> tuple[Part, ...]:
     """Validate explicitly supplied catalog identities."""
     if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_PARTS:
@@ -655,6 +706,10 @@ def parse_parts(raw: object) -> tuple[Part, ...]:
                 title_query=_query_text(item.get("title_query"), "title_query", index),
                 year_query=_part_year(item.get("year_query"), "year_query", index),
                 label_query=_query_text(item.get("label_query"), "label_query", index),
+                url_query=_query_url(item.get("url_query"), index),
+                catalog_number_query=_query_text(
+                    item.get("catalog_number_query"), "catalog_number_query", index
+                ),
             )
         )
     return tuple(parts)
@@ -851,8 +906,8 @@ def result_to_json(result: LookupResult) -> dict[str, object]:
 
 
 def normalized(value: str) -> str:
-    """Casefold and strip punctuation for identity matching."""
-    return " ".join(re.sub(r"[^\w\s]|_", " ", value.casefold()).split())
+    """Fold Latin accents, case, and punctuation for identity matching."""
+    return " ".join(re.sub(r"[^\w\s]|_", " ", fold(value)).split())
 
 
 def artist_key(value: str) -> str:
@@ -869,7 +924,11 @@ def strip_suffix_words(words: list[str], drop: frozenset[str]) -> list[str]:
 
 
 def _canonical_label(label: str) -> str:
-    return "self-released" if normalized(label) in {"not on label", "self released"} else label
+    return (
+        "self-released"
+        if normalized(label) in {"not on label", "no label", "self released"}
+        else label
+    )
 
 
 def label_matches(found: str, curated: str) -> bool:
@@ -933,10 +992,22 @@ def artist_matches(curated: str, found: str) -> bool:
 def title_core(value: str) -> list[str]:
     """Strip edition qualifiers and release-format suffixes from a title."""
     words = re.sub(r"\s*[(\[][^)\]]*[)\]]", " ", value)
-    words = re.sub(
-        r"\s+(?:[-\u2013\u2014]\s+)?(?:ep|single)$", "", words.strip(), flags=re.IGNORECASE
+    return normalized(FORMAT_SUFFIX.sub("", words.strip())).split()
+
+
+def _remix_conflict(curated: str, found: str) -> bool:
+    if bool(WITH_REMIXES.search(curated)) != bool(WITH_REMIXES.search(found)):
+        return True
+    versions = (parse_title(curated).version, parse_title(found).version)
+    remix = tuple(version.kind is VersionKind.REMIX for version in versions)
+    if remix[0] != remix[1]:
+        return True
+    if not remix[0]:
+        return False
+    left, right = (
+        set(normalized(version.detail or "").split()) - REMIX_WORDS for version in versions
     )
-    return normalized(words).split()
+    return bool(left and right and left != right)
 
 
 def _prefix_matches(curated_core: list[str], found_core: list[str]) -> bool:
@@ -964,8 +1035,13 @@ def title_matches(curated: str, found: str) -> bool:
     release-format suffixes are dropped. A leading article, one leading alias
     word, and a series prefix before a colon are also accepted on either side.
     """
+    if _remix_conflict(curated, found):
+        return False
+    exact = normalized(FORMAT_SUFFIX.sub("", curated.strip()))
     curated_core, found_core = title_core(curated), title_core(found)
-    if curated_core == found_core:
+    if (exact and exact == normalized(FORMAT_SUFFIX.sub("", found.strip()))) or (
+        curated_core and curated_core == found_core
+    ):
         return True
     if not curated_core or not found_core:
         return False
@@ -982,32 +1058,43 @@ def title_matches(curated: str, found: str) -> bool:
 
 def match_result(part: LookupPart, result: LookupResult) -> tuple[MatchStatus, str | None]:
     """Require a compatible edition identity or a verified album link from the source."""
+    request = release_request(part)
     if not result.artist or not result.title:
-        return "no_match", "deadwax found no record identity"
+        reason = "deadwax found no record identity"
+        if SELF_TITLED.fullmatch(request["album"].strip()):
+            reason += f' (verify the self-titled release "{request["artist"]}" against the source)'
+        return "no_match", reason
     identity = result.dossier_json.get("identity", {})
     if not isinstance(identity, dict) or identity.get("kind") not in {"record", "album"}:
         return "no_match", "deadwax identity is not an album"
     linked = any(
         link.url in part.listening_urls and link.target == "album" for link in result.links
     )
-    request = release_request(part)
     year, label = request["year"], request["label"]
     found_year = re.match(r"^(\d{4})", result.date or "")
     date_conflict = year is not None and found_year is not None and year != int(found_year.group(1))
-    same_edition = artist_matches(request["artist"], result.artist) and title_matches(
-        request["album"], result.title
-    )
+    artist_ok = artist_matches(request["artist"], result.artist)
+    title_ok = title_matches(request["album"], result.title)
     label_conflict = (
         bool(label)
         and bool(result.labels)
         and not any(label_matches(found_label, label or "") for found_label in result.labels)
     )
-    if (same_edition and not label_conflict) or linked:
+    if (artist_ok and title_ok and not label_conflict) or linked:
         note = f"found {result.date}; ledger year {year}" if date_conflict else None
         return "matched", note
-    return (
-        "no_match",
-        f"Unconfirmed edition: {result.artist} — {result.title} ({result.date or 'undated'})",
+    conflicts = ", ".join(
+        field
+        for field, rejected in (
+            ("artist", not artist_ok),
+            ("title", not title_ok),
+            ("label", label_conflict),
+        )
+        if rejected
+    )
+    return "no_match", (
+        f"Unconfirmed edition: {result.artist} — {result.title} ({result.date or 'undated'})"
+        f" [{conflicts}]"
     )
 
 
@@ -1187,12 +1274,17 @@ def source_outcomes(
 
 def release_request(part: LookupPart) -> AlbumLookupRequest:
     """Return the inputs sent to deadwax for this release."""
-    return {
+    request: AlbumLookupRequest = {
         "artist": part.artist_query if part.artist_query is not None else part.artist,
         "album": part.title_query if part.title_query is not None else part.title,
         "year": part.year_query if part.year_query is not None else part.year,
         "label": part.label_query if part.label_query is not None else part.label,
     }
+    if part.url_query is not None:
+        request["url"] = part.url_query
+    if part.catalog_number_query is not None:
+        request["catalog_number"] = part.catalog_number_query.strip()
+    return request
 
 
 @final
@@ -2174,6 +2266,20 @@ def write_covers_csv(paths: Paths, cards: Sequence[PlannedCard], cache: LookupCa
     return target
 
 
+def lookup_conflict_reason(part: LookupPart, entry: CacheEntry) -> str | None:
+    """Report the current confirmation reason for a cached lookup result."""
+    if (
+        entry.status == "no_match"
+        and entry.result is not None
+        and entry.request == release_request(part)
+    ):
+        status, reason = match_result(part, result_from_json(entry.result))
+        if status == "matched":
+            return "cached dossier can be reconfirmed"
+        return reason
+    return entry.reason
+
+
 def report(
     paths: Paths,
     cache: LookupCache,
@@ -2197,6 +2303,12 @@ def report(
         for key, entry in selected_entries.items()
         if entry.status == "matched" and entry.reason
     ]
+    conflicts = {
+        part.key: lookup_conflict_reason(part, entry)
+        for card in cards
+        for part in card.lookup_parts
+        if (entry := selected_entries.get(part.key)) is not None and entry.status != "matched"
+    }
     lines = [
         "# UYEBAR archive import report",
         "",
@@ -2229,11 +2341,7 @@ def report(
         "",
         "## Lookup conflicts",
         "",
-        *[
-            f"- `{key}`: {entry.reason}"
-            for key, entry in sorted(selected_entries.items())
-            if entry.status != "matched" and entry.reason
-        ],
+        *[f"- `{key}`: {reason}" for key, reason in sorted(conflicts.items()) if reason],
         "",
     ]
     paths.report.parent.mkdir(parents=True, exist_ok=True)

@@ -82,6 +82,10 @@ public reader are read-only for them.
   year used in date notes. Changing the effective query makes the old cache entry stale.
   A singleton with overrides keeps the card's curated identity in its tech part and uses
   the confirmed dossier for tags, links, references, and cover selection.
+- A part can also supply `catalog_number_query` to rank editions and `url_query` to
+  seed a lookup from a verified HTTPS release page on Bandcamp, Discogs, Beatport,
+  Spotify, or Apple Music. Both fields are optional and participate in the lookup
+  cache key. The resulting dossier still goes through identity confirmation.
 - Two releases run concurrently with up to three lookup attempts per release per run.
   Retries use exponential backoff or a `Retry-After` from the error message, capped at
   60 seconds. A source that asks to wait longer than the scheduled backoff stops the
@@ -108,16 +112,19 @@ public reader are read-only for them.
   selection. `--retry-no-match` starts a fresh lookup for releases still unconfirmed.
 - Confirm a matching normalized artist and title with compatible edition metadata, or
   use a verified listening link shared by the ledger and the deadwax album result.
-  Matching tolerates label corporate suffixes, function words, and joint credits;
-  artist aliases in parentheses, leading articles, and collaborator credit lists; and
-  title edition qualifiers, release-format suffixes, leading articles, one leading
-  alias word, and series prefixes before a colon. A found title with exactly one
+  Matching tolerates Latin diacritics and typography. Labels also accept corporate
+  suffixes, function words, and joint credits. Artist credits accept aliases in
+  parentheses, leading articles, and collaborator lists. Titles accept edition
+  qualifiers, release-format suffixes, leading articles, one leading alias word,
+  and series prefixes before a colon. A found title with exactly one
   trailing year also matches an otherwise identical title of at least two words.
-  `Not On Label` and `self-released` are equivalent and display as `self-released`
+  Explicit remix names must agree when both titles carry them. `Not On Label`,
+  `NO LABEL`, and `self-released` are equivalent and display as `self-released`
   in the tech part. A year difference on a confirmed
   identity records a date note in the report instead of a rejection. Keep the curated
-  artist and title on the card. Record unconfirmed editions in the import report for
-  review.
+  artist and title on the card. Reports identify the conflicting fields and
+  suggest verifying a self-titled release when an `S/T` or `S/T EP` query has no
+  record identity.
 - The cover winner is the unique front-cover candidate with the largest real width ×
   height after EXIF orientation and before normalization; a tie keeps deadwax order. The
   winner is cached locally and stored through `FileCoverStore` as a JPEG up to 2560 px
@@ -175,6 +182,9 @@ uv run python -m app.tools.enrich_vk_archive_batches \
   works through the remaining queue. A chain stops after a window where the
   queue grows by more than ten parts or where more than half of the unique
   work parts have an unresolved source failure.
+- Reports count pending part and source pairs and show the latest recorded
+  cooldown per source. A chain stops after saving the current window if a
+  pending retry is due later than the next window would start.
 - Exit code 0 means the selected windows have no pending parts. Exit code 2
   indicates outstanding work. Operational failures exit 1 without advancing
   the failed window. Use the same arguments after interruptions. Batch

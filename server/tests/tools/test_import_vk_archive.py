@@ -7,7 +7,6 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Collection
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from importlib.metadata import version
 from pathlib import Path
 
 import pytest
@@ -800,6 +799,24 @@ def set_ledger_parts(ledger: dict[str, object], parts: object) -> None:
         ([{"artist": "Artist", "title": "Album", "title_query": 12}], "title_query"),
         ([{"artist": "Artist", "title": "Album", "year_query": True}], "year_query"),
         ([{"artist": "Artist", "title": "Album", "label_query": []}], "label_query"),
+        (
+            [{"artist": "Artist", "title": "Album", "catalog_number_query": " "}],
+            "catalog_number_query",
+        ),
+        (
+            [{"artist": "Artist", "title": "Album", "url_query": "https://a.bandcamp.com/track/b"}],
+            "url_query",
+        ),
+        (
+            [
+                {
+                    "artist": "Artist",
+                    "title": "Album",
+                    "url_query": "https://music.apple.com/us/album/b/123?i=456",
+                }
+            ],
+            "url_query",
+        ),
     ],
 )
 def test_invalid_ledger_parts(tmp_path: Path, parts: object, error: str) -> None:
@@ -829,6 +846,35 @@ def test_single_part_keeps_key_and_caches_catalog_request(tmp_path: Path) -> Non
         "album": "Catalog title",
         "year": None,
         "label": None,
+    }
+    assert not import_vk_archive.current_entry(part, cache)
+
+
+def test_release_hints_invalidate_the_old_request(tmp_path: Path) -> None:
+    paths, ledger = ledger_files(tmp_path)
+    cards = validate_ledger(ledger, paths)
+    cache = cache_with(paths, cards)
+    set_ledger_parts(
+        ledger,
+        [
+            {
+                "artist": "Artist",
+                "title": "Album",
+                "year": 2000,
+                "label": "Label",
+                "url_query": "https://a.bandcamp.com/album/b?from=discover#more",
+                "catalog_number_query": " TEST001 ",
+            }
+        ],
+    )
+    (part,) = validate_ledger(ledger, paths)[0].lookup_parts
+    assert import_vk_archive.release_request(part) == {
+        "artist": "Artist",
+        "album": "Album",
+        "year": 2000,
+        "label": "Label",
+        "url": "https://a.bandcamp.com/album/b",
+        "catalog_number": "TEST001",
     }
     assert not import_vk_archive.current_entry(part, cache)
 
@@ -1246,21 +1292,26 @@ def test_checkpoint_file_survives_reload_and_ignores_corruption(
     assert ReleaseCheckpoints(cache, part, request).entries() == ()
 
 
-@pytest.mark.parametrize("legacy_version", ["0.8.0", "0.9.0"])
+@pytest.mark.parametrize("legacy_version", ["0.8.0", "0.9.0", "0.9.1"])
 async def test_apply_accepts_completed_legacy_dossiers_alongside_current_parts(
-    planned: tuple[Paths, list[PlannedCard]], database_url: str, legacy_version: str
+    planned: tuple[Paths, list[PlannedCard]],
+    database_url: str,
+    legacy_version: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     paths, cards = planned
     card = replace(cards[0], parts=(*cards[0].parts, Part("Artist", "Second", None, None)))
     cache = cache_with(paths, [card])
     first, second = card.lookup_parts
     entry = cache.entries[first.key]
+    current_version = "0.9.2"
+    monkeypatch.setattr(import_vk_archive, "version", lambda _distribution: current_version)
     entry.lookup_version = legacy_version
     assert import_vk_archive.current_entry(first, cache)
     entry.status = "failed"
     assert not import_vk_archive.current_entry(first, cache)
     entry.status = "matched"
-    current_version = version("deadwax")
+    cache.entries[second.key].lookup_version = current_version
     cache.entries[second.key].result = result_to_json(
         replace(result(), deadwax_version=current_version)
     )
@@ -1410,6 +1461,49 @@ def test_match_result_keeps_edition_traps_unmatched(
     assert match_result(card, result("Mecanica IV"))[0] == "no_match"
     card = replace(cards[0].lookup_parts[0], title="BLD (& Remixes)")
     assert match_result(card, result("BLD Remixes A"))[0] == "no_match"
+    card = replace(card, title="Inner City Life (Burial Remix)")
+    status, reason = match_result(card, result("Inner City Life (Break Remix)"))
+    assert status == "no_match"
+    assert reason is not None
+    assert reason.endswith("[title]")
+    assert match_result(card, result("Inner City Life"))[0] == "no_match"
+    card = replace(card, title="Metro Area 5")
+    assert match_result(card, result("Metro Area 7"))[0] == "no_match"
+    card = replace(card, title="Nómada & Remixes")
+    assert match_result(card, result("Nomada (Remixes)"))[0] == "no_match"
+
+
+def test_missing_identity_suggests_self_titled_lookup(
+    planned: tuple[Paths, list[PlannedCard]],
+) -> None:
+    _, cards = planned
+    part = replace(cards[0].lookup_parts[0], title="S/T EP")
+    status, reason = match_result(part, replace(result(), artist=None, title=None))
+    assert status == "no_match"
+    assert reason is not None
+    assert 'verify the self-titled release "Artist"' in reason
+
+
+@pytest.mark.parametrize(
+    ("artist", "found_artist", "title", "found_title"),
+    [
+        ("Félicia Atkinson", "Felicia Atkinson", "Hand in Hand", "Hand In Hand"),
+        ("Konduku", "Konduku", "K\u0131ran", "Kiran"),
+        ("Gramm", "Gramm", "(Personal_Rock)", "Personal Rock"),
+        ("Gorgon Sound", "Gorgon Sound", "Gorgon Sound", "Gorgon Sound E.P."),
+    ],
+)
+def test_match_result_accepts_typography(
+    planned: tuple[Paths, list[PlannedCard]],
+    artist: str,
+    found_artist: str,
+    title: str,
+    found_title: str,
+) -> None:
+    _, cards = planned
+    part = replace(cards[0].lookup_parts[0], artist=artist, title=title, label="self-released")
+    found = replace(result(found_title), artist=found_artist, labels=("NO LABEL",))
+    assert match_result(part, found) == ("matched", None)
 
 
 @pytest.mark.parametrize(

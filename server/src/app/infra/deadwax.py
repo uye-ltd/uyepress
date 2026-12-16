@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator, Callable, Collection, Iterable
 from contextlib import asynccontextmanager
 from importlib.metadata import version
-from typing import Final, TypedDict, final
+from typing import Final, NotRequired, TypedDict, final
 
 import httpx
 from deadwax import (
@@ -23,6 +23,7 @@ from deadwax import (
     Scope,
     Tag,
     describe_sources,
+    parse_query,
 )
 
 from app.config import Settings
@@ -68,6 +69,8 @@ class AlbumLookupRequest(TypedDict):
     album: str
     year: int | None
     label: str | None
+    url: NotRequired[str]
+    catalog_number: NotRequired[str]
 
 
 def lookup_config(settings: Settings) -> LookupConfig:
@@ -224,7 +227,7 @@ class DeadwaxLookup:
             if on_checkpoint is not None:
                 on_checkpoint(entry)
 
-        request = album_request(**query, min_size=None)
+        request = album_request(query, min_size=None)
         dossier = await self._client.lookup(
             request, include=self._include, resume=resume, on_checkpoint=capture
         )
@@ -240,17 +243,26 @@ class DeadwaxLookup:
         label: str | None,
         min_size: int | None,
     ) -> LookupResult:
-        request = album_request(artist, album, year=year, label=label, min_size=min_size)
+        request = album_request(
+            {"artist": artist, "album": album, "year": year, "label": label}, min_size=min_size
+        )
         dossier = await self._client.lookup(request, include=self._include)
         return to_lookup_result(dossier, self._version)
 
 
-def album_request(
-    artist: str, album: str, *, year: int | None, label: str | None, min_size: int | None
-) -> Request:
+def album_request(query: AlbumLookupRequest, *, min_size: int | None) -> Request:
     """Request all facets of an album."""
+    url = query.get("url")
     return Request(
-        query=AlbumQuery(artist=artist, title=album, year=year, label=label),
+        query=AlbumQuery(
+            artist=query["artist"],
+            title=query["album"],
+            year=query["year"],
+            label=query["label"],
+            url=url,
+            ids=parse_query(url, EntityKind.ALBUM).ids if url else {},
+            catalog_number=query.get("catalog_number"),
+        ),
         artwork_min_size=min_size,
     )
 
