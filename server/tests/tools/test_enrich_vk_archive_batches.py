@@ -240,6 +240,9 @@ async def test_defers_future_deadline_and_retries_only_the_pending_part(
     assert fake.calls == [["k2"]]
     report = (options.runs_dir / "batch-001.problems.md").read_text()
     assert f"- Earliest scheduled retry: {later}" in report
+    assert "## Pending source pairs (2)" in report
+    assert f"- odesli: 1 — cooldown until {soon}" in report
+    assert f"- spotify: 1 — cooldown until {later}" in report
     assert "## Ready cards (1)\n\n- `k2`" in report
     assert "## Work not yet reached (0)" in report
     assert await batches.run_batches(paths, options) == batches.PENDING_EXIT
@@ -356,6 +359,40 @@ async def test_chains_windows_and_exits_when_scan_is_complete(
     assert "Batch 002: 2 ready" in capsys.readouterr().out
     assert await batches.run_batches(paths, options) == 0
     assert "All archive cards are ready" in capsys.readouterr().out
+
+
+async def test_chain_stops_after_recording_the_window_with_a_long_cooldown(
+    run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths, options, cards = run
+    ledger = json.loads(paths.ledger.read_text())
+    set_ledger_parts(
+        ledger, [{"artist": "Artist", "title": "First"}, {"artist": "Artist", "title": "Second"}]
+    )
+    paths.ledger.write_text(json.dumps(ledger))
+    cards = validate_ledger(ledger, paths)
+    cache = LookupCache(paths.cache)
+    _put(
+        cache,
+        cards[0].lookup_parts[0],
+        {
+            "spotify": {
+                "status": "failed",
+                "reason": "limited",
+                "retry_at": (datetime.now(UTC) + timedelta(hours=5)).isoformat(),
+            },
+        },
+    )
+    fake = FakeEnrich()
+    monkeypatch.setattr(batches, "enrich", fake)
+
+    assert await batches.run_batches(paths, replace(options, window_size=1, chain=2)) == 2
+    assert fake.calls == [["k1#p2"]]
+    report = (options.runs_dir / "batch-001.problems.md").read_text()
+    assert "Source cooldown extends beyond the next batch; chain stopped" in report
+    assert not (options.runs_dir / "batch-002.snapshot.json").exists()
+    state = BatchState.model_validate_json((options.runs_dir / "state.json").read_bytes())
+    assert state == BatchState(window=1, next_batch=2, unresolved=("k1#p1",))
 
 
 @pytest.mark.parametrize("status", [200, 503])

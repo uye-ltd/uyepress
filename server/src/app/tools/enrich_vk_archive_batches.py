@@ -4,9 +4,10 @@ import hashlib
 import json
 import signal
 import sys
+from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final, Literal, final
 from urllib.parse import urlsplit, urlunsplit
@@ -31,6 +32,7 @@ from app.tools.import_vk_archive import (
     latest_retry_at,
     parse_moment,
     pending_sources,
+    source_retry_at,
     validate_ledger,
 )
 
@@ -317,9 +319,13 @@ def _write_report(
         lines.append(f"- Notice: {notice}")
     if progress.deadlines:
         lines.append(f"- Earliest scheduled retry: {min(progress.deadlines.values()).isoformat()}")
+    work = set(window.snapshot.work)
+    attempts = sum(cache.entries[key].attempts for key in work.intersection(cache.entries))
+    lines.append(f"- Cumulative lookup attempts for work parts: {attempts}")
 
     lines.extend(["", f"## Ready cards ({len(progress.ready)})", ""])
     lines.extend(f"- `{key}`" for key in progress.ready)
+    lines.extend(_failure_summary(cache, progress))
     lines.extend(["", f"## Pending parts ({len(progress.pending)})", ""])
     for key in progress.pending:
         deadline = progress.deadlines.get(key)
@@ -333,6 +339,28 @@ def _write_report(
     lines.extend(_quality_notes(window, cache, progress))
     lines.extend(["", NOTES_HEADING, "", notes, ""])
     atomic_write(path, "\n".join(lines))
+
+
+def _failure_summary(cache: LookupCache, progress: Progress) -> list[str]:
+    pairs = Counter(source for sources in progress.failures.values() for source in sources)
+    deadlines: dict[str, datetime] = {}
+    now = datetime.now(UTC)
+    for key, sources in progress.failures.items():
+        for source in sources:
+            outcome = cache.entries[key].source_outcomes.get(source)
+            deadline = source_retry_at(outcome.get("retry_at")) if outcome is not None else None
+            if (
+                deadline is not None
+                and deadline > now
+                and (source not in deadlines or deadline > deadlines[source])
+            ):
+                deadlines[source] = deadline
+    lines = ["", f"## Pending source pairs ({pairs.total()})", ""]
+    for source, count in sorted(pairs.items()):
+        deadline = deadlines.get(source)
+        suffix = f" — cooldown until {deadline.isoformat()}" if deadline is not None else ""
+        lines.append(f"- {source}: {count}{suffix}")
+    return lines
 
 
 async def check_trawl(settings: Settings) -> None:
@@ -396,6 +424,18 @@ async def run_window(window: Window, cache: LookupCache, settings: Settings) -> 
     return read_progress(window, cache)
 
 
+def _stop_notice(
+    progress: Progress, snapshot: BatchSnapshot, state: BatchState, next_pause: int | None
+) -> str:
+    if breaker_tripped(progress, snapshot, state):
+        return "Mass-failure breaker stopped the chain"
+    if next_pause is not None:
+        next_window_at = datetime.now(UTC) + timedelta(seconds=next_pause)
+        if any(deadline > next_window_at for deadline in progress.deadlines.values()):
+            return "Source cooldown extends beyond the next batch; chain stopped"
+    return ""
+
+
 async def run_batches(paths: Paths, options: BatchOptions) -> int:
     """Run bounded windows against the shared lookup cache without applying cards."""
     ledger = paths.ledger.read_bytes()
@@ -422,8 +462,9 @@ async def run_batches(paths: Paths, options: BatchOptions) -> int:
                     # Preserve completion if the report or final state write is interrupted.
                     processed_state = state.model_copy(update={"window_processed": True})
                     atomic_write(state_path, processed_state.model_dump_json(indent=2) + "\n")
-                stopped = breaker_tripped(progress, window.snapshot, state)
-                notice = "Mass-failure breaker stopped the chain" if stopped else ""
+                another_window = index + 1 < options.chain and window.snapshot.window < len(cards)
+                next_pause = options.pause if another_window else None
+                notice = _stop_notice(progress, window.snapshot, state, next_pause)
                 _write_report(window, cache, progress, "completed", notice)
                 state = BatchState(
                     window=window.snapshot.window,
@@ -435,7 +476,7 @@ async def run_batches(paths: Paths, options: BatchOptions) -> int:
                 f"Batch {window.snapshot.batch:03d}: {len(progress.ready)} ready, "
                 f"{len(progress.pending)} pending parts.\n"
             )
-            if stopped or state.window == len(cards):
+            if notice or state.window == len(cards):
                 return PENDING_EXIT if state.unresolved else 0
     return PENDING_EXIT if state.unresolved else 0
 
