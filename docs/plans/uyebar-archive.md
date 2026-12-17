@@ -483,3 +483,64 @@ Inputs verified: 1 074 unique posts (sha256 `f93c441b…f1d2`) and 2 022 unique 
 - A read-only check accepted the legacy batch 003 snapshot at window 450.
   The live invocation returned the cache-lock error while the earlier shell
   run held the shared cache. The live retry is pending that run's completion.
+
+## Batch 018 resumed after disk exhaustion (2026-12-17)
+
+- Resumed the original snapshot with deadwax v0.9.2 and the shared lookup cache.
+  The runner finished window 1949 with 1893 ready cards, up from 1873 at resume.
+  All parts in the snapshot were reached. The queue grew from 14 parts in
+  `state.json` to 56, so the mass-failure breaker stopped the chain with exit 2.
+- The 56 parts have 70 pending source pairs: AllMusic 42, Album of the Year 23,
+  Boomkat 2, Wikipedia 2, and Bleep 1. In 60 of those pairs, the adapter could
+  not identify a release on the returned page. The final report lists no active
+  retry deadline.
+- The report and saved state agree on the 56 unresolved keys. Batch 019 is next,
+  with 119 cards beyond the completed window in the 2068-card ledger. FastAPI,
+  Vite, and TRAWL returned HTTP 200 after the run. The data volume had 5.4 GiB
+  available at the final check. No cards were applied to PostgreSQL.
+
+## Album of the Year parser fix verified (2026-12-17)
+
+- The deadwax adapter reads the full artist credit from the album header and
+  shares that identity check with HTTP cache validation. A page missing the
+  credit fails validation even when its recommendations list other artists.
+- A read-only replay parsed all 1275 cached Album of the Year release pages.
+  The parser returned Various Artists for all 35 compilation pages, including
+  23 that previously failed and 12 that picked an artist from another block.
+- The full deadwax check passed 2090 tests at 97.49% coverage. Local FastAPI
+  `/live` and Vite `/` returned HTTP 200. Archive rechecks and the uyepress
+  dependency update are pending.
+
+## Numbered album comparison verified (2026-12-18)
+
+- deadwax commit `924364d` exports `same_numbered_album_title()`. It uses the
+  existing album-series parser and checks the version. Tests cover equivalent
+  numbering for Disco Mantras, New Beta, and Movement Building, plus different
+  volumes, release-year suffixes, and different remix credits.
+- The full deadwax check passed 2099 tests at 97.49% coverage, and the strict
+  docs build passed. Local FastAPI and Vite returned HTTP 200.
+- The AllMusic HTML probe could not start because Docker's engine failed with
+  ENOSPC and TRAWL was unreachable. The Album of the Year fix is in deadwax
+  commit `6dfb01e`. Integration and archive rechecks remain pending.
+
+## Source fixes released and pilot verified (2026-12-18)
+
+- Docker Desktop recovered after terminating its hung processes and restarting
+  it. TRAWL returned HTTP 200 on the three AllMusic compilation pages used
+  to reproduce the bug. Their album headers contain a plain-text Various
+  Artists credit. The parser now reads it from the album header.
+- deadwax v0.9.3 includes the AllMusic and Album of the Year fixes, numbered
+  title comparison, and TRAWL envelope diagnostics. Its full check passed
+  2101 tests at 97.49% coverage. Uyepress pins the release and the server check
+  passed 720 tests at 96.65% coverage. FastAPI, Vite, and TRAWL returned HTTP 200.
+- The pilot matched 3AM Spares, Brainfeeder X, and Disco Mantras Vol. 1. Erotek
+  still has an unresolved Boomkat challenge. The local ledger rebuild verified
+  all 2068 release keys and preserved the original source decisions and texts.
+
+- The targeted refresh corrected the compilation credit in `18-artists-untitled`
+  and `various-artists-club-chai-vol-1`. The refreshed Movement Building Vol. I
+  dossier contains Vol. I links. The local curation now changes 28 cards.
+- Batch 019 opened window 2049 with 180 pending parts. It was interrupted after
+  Hard Wax began answering HTTP 503 with a maintenance page on every sampled
+  route. The runner preserved the active snapshot. TRAWL uses one browser and
+  deadwax uses adapter concurrency 1 after the browser pool reached its limit.
