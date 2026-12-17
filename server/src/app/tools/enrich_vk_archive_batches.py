@@ -6,6 +6,7 @@ import signal
 import sys
 from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -334,9 +335,11 @@ def _write_report(
         deadline = progress.deadlines.get(key)
         suffix = f" — retry after {deadline.isoformat()}" if deadline is not None else ""
         lines.append(f"- `{key}`{suffix}")
-        lines.extend(
-            f"  - {name}: {reason}" for name, reason in progress.failures.get(key, {}).items()
-        )
+        for name, reason in progress.failures.get(key, {}).items():
+            failures = cache.entries[key].source_outcomes[name].get("failures", ())
+            urls = dict.fromkeys(item["url"] for item in failures if "url" in item)
+            lines.append(f"  - {name}: {reason}")
+            lines.extend(f"    - `{url}`" for url in urls)
     lines.extend(["", f"## Work not yet reached ({len(progress.unprocessed)})", ""])
     lines.extend(f"- `{key}`" for key in progress.unprocessed)
     lines.extend(_quality_notes(window, cache, progress))
@@ -381,6 +384,12 @@ async def check_trawl(settings: Settings) -> None:
         raise ImportFailureError("TRAWL health check failed") from exc
 
 
+def _failure_message(exc: BaseException) -> str:
+    if isinstance(exc, BaseExceptionGroup):
+        return " | ".join(dict.fromkeys(_failure_message(error) for error in exc.exceptions))
+    return f"{type(exc).__name__}: {exc}"
+
+
 async def run_window(window: Window, cache: LookupCache, settings: Settings) -> Progress:
     """Process the current window's eligible parts and save progress on interruption."""
     now = datetime.now(UTC)
@@ -421,8 +430,12 @@ async def run_window(window: Window, cache: LookupCache, settings: Settings) -> 
             _write_report(window, cache, read_progress(window, cache), "interrupted")
             raise
         except Exception as exc:
-            log.write(f"Batch failed: {exc}\n")
-            _write_report(window, cache, read_progress(window, cache), "failed", str(exc))
+            message = _failure_message(exc)
+            with suppress(OSError):
+                log.write(f"Batch failed: {message}\n")
+                log.flush()
+            with suppress(OSError):
+                _write_report(window, cache, read_progress(window, cache), "failed", message)
             raise
     return read_progress(window, cache)
 

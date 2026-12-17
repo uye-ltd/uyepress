@@ -28,10 +28,16 @@ from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
 from typing import Final, Literal, NotRequired, Protocol, TypedDict, final
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 
 import httpx
-from deadwax import AdapterCheckpoint, InvalidQueryError, VersionKind, parse_title
+from deadwax import (
+    AdapterCheckpoint,
+    InvalidQueryError,
+    VersionKind,
+    parse_title,
+    same_numbered_album_title,
+)
 from deadwax.core.normalize import fold
 from PIL import ImageOps
 from sqlalchemy import Engine, create_engine, select, text
@@ -77,7 +83,7 @@ from app.services.techpart import (
 
 FORMAT: Final[str] = "uyebar-archive-ledger/1"
 CACHE_VERSION: Final[int] = 5
-LEGACY_LOOKUP_VERSIONS: Final[frozenset[str]] = frozenset({"0.8.0", "0.9.0", "0.9.1"})
+LEGACY_LOOKUP_VERSIONS: Final[frozenset[str]] = frozenset({"0.8.0", "0.9.0", "0.9.1", "0.9.2"})
 IMPORT_LOCK: Final[int] = 728_913_461
 MAX_ATTEMPTS: Final[int] = 3
 MAX_PARTS: Final[int] = 4
@@ -271,12 +277,20 @@ class DryRunChecks:
     incomplete_sources: list[str]
 
 
+class SourceFailure(TypedDict):
+    """One reported failure and the public location of its response."""
+
+    kind: str
+    url: NotRequired[str]
+
+
 class SourceOutcome(TypedDict):
     """Observed outcome of one source on the latest lookup attempt."""
 
     status: Literal["ok", "absent", "failed"]
     reason: str | None
     retry_at: NotRequired[str]
+    failures: NotRequired[list[SourceFailure]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -287,6 +301,7 @@ class SourceDiagnostic:
     kind: str
     reason: str
     retry_at: datetime | None
+    url: str | None
 
 
 class ArchiveLookup(Protocol):
@@ -325,6 +340,7 @@ class EnrichBatch:
 
     part_keys: Collection[str]
     on_part: Callable[[LookupPart, CacheEntry], None]
+    refresh: bool = False
 
 
 @final
@@ -1039,8 +1055,10 @@ def title_matches(curated: str, found: str) -> bool:
         return False
     exact = normalized(FORMAT_SUFFIX.sub("", curated.strip()))
     curated_core, found_core = title_core(curated), title_core(found)
-    if (exact and exact == normalized(FORMAT_SUFFIX.sub("", found.strip()))) or (
-        curated_core and curated_core == found_core
+    if (
+        (exact and exact == normalized(FORMAT_SUFFIX.sub("", found.strip())))
+        or (curated_core and curated_core == found_core)
+        or same_numbered_album_title(curated, found)
     ):
         return True
     if not curated_core or not found_core:
@@ -1233,10 +1251,31 @@ def failed_outcome(
         "status": "failed",
         "reason": "; ".join([*global_errors, *(item.reason for item in failed)]),
     }
+    if failed:
+        failures: list[SourceFailure] = []
+        for item in failed:
+            failure: SourceFailure = {"kind": item.kind}
+            if item.url is not None:
+                failure["url"] = item.url
+            failures.append(failure)
+        outcome["failures"] = failures
     deadline = max((item.retry_at for item in failed if item.retry_at is not None), default=None)
     if deadline is not None:
         outcome["retry_at"] = deadline.isoformat()
     return outcome
+
+
+def _diagnostic_url(value: object) -> str | None:
+    """Keep the host and path of a public source URL."""
+    if not isinstance(value, str):
+        return None
+    try:
+        parts = urlsplit(value)
+    except ValueError:
+        return None
+    if parts.scheme not in {"http", "https"} or parts.hostname is None:
+        return None
+    return urlunsplit((parts.scheme, parts.netloc.rsplit("@", 1)[-1], parts.path, "", ""))
 
 
 def source_outcomes(
@@ -1251,7 +1290,12 @@ def source_outcomes(
                 kind = str(item.get("kind"))
                 reason = f"{kind}: {item['reason']}" if item.get("reason") else kind
                 diagnostics[str(item.get("source"))].append(
-                    SourceDiagnostic(kind, reason, source_retry_at(item.get("retry_at")))
+                    SourceDiagnostic(
+                        kind,
+                        reason,
+                        source_retry_at(item.get("retry_at")),
+                        _diagnostic_url(item.get("url")),
+                    )
                 )
     global_errors = [
         item.reason for name, items in diagnostics.items() if name not in sources for item in items
@@ -1504,6 +1548,8 @@ def pending_parts(
         for part in card.lookup_parts
         if batch is None or part.key in batch.part_keys
     ]
+    if batch is not None and batch.refresh:
+        return card_parts
     reconfirmed = reconfirm_no_match(card_parts, cache)
     if reconfirmed:
         sys.stdout.write(f"Reconfirmed {reconfirmed} cached no-match releases\n")
@@ -1515,6 +1561,25 @@ def pending_parts(
         or invalid_cached_cover(cache, cache.entries[part.key])
         or (retry_no_match and cache.entries[part.key].status == "no_match")
     ]
+
+
+def _entry_for_enrichment(
+    part: LookupPart,
+    cache: LookupCache,
+    batch: EnrichBatch | None,
+) -> CacheEntry | None:
+    if not current_entry(part, cache):
+        return None
+    entry = cache.entries[part.key]
+    if batch is not None and batch.refresh and not pending_sources(entry):
+        ReleaseCheckpoints(cache, part, release_request(part)).clear()
+        return None
+    return entry
+
+
+def _print_enrichment_result(part: LookupPart, entry: CacheEntry) -> None:
+    sys.stdout.write(f"{part.key}: {entry.status}\n")
+    sys.stdout.flush()
 
 
 async def enrich(
@@ -1551,13 +1616,12 @@ async def enrich(
 
         async def run() -> None:
             for part in work:
-                previous = cache.entries[part.key] if current_entry(part, cache) else None
+                previous = _entry_for_enrichment(part, cache, batch)
                 entry = await enrich_card(lookup, downloader, part, previous, cache)
                 if batch is not None:
                     batch.on_part(part, entry)
                 else:
-                    sys.stdout.write(f"{part.key}: {entry.status}\n")
-                    sys.stdout.flush()
+                    _print_enrichment_result(part, entry)
 
         async with asyncio.TaskGroup() as group:
             for _ in range(min(LOOKUP_CONCURRENCY, len(pending))):
@@ -2362,6 +2426,9 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--limit", type=int)
     parser.add_argument("--retry-failed", action="store_true")
     parser.add_argument("--retry-no-match", action="store_true")
+    parser.add_argument(
+        "--refresh", action="store_true", help="repeat lookup for selected releases"
+    )
     parser.add_argument("--update-existing", action="store_true")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--dry-run", action="store_true")
@@ -2402,6 +2469,8 @@ async def main_async(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     if args.update_existing and not args.apply:
         raise ImportFailureError("--update-existing requires --apply")
+    if args.refresh and (not args.enrich or not args.release_key):
+        raise ImportFailureError("--refresh requires --enrich and at least one --release-key")
     paths = paths_from(args)
     ledger = json.loads(paths.ledger.read_text())
     cards = select_cards(validate_ledger(ledger, paths), args.release_key, args.limit)
@@ -2414,11 +2483,16 @@ async def run_mode(
 ) -> int:
     """Run enrichment or a database-backed mode with the loaded cache."""
     if args.enrich:
+        batch = None
+        if args.refresh:
+            keys = frozenset(part.key for card in cards for part in card.lookup_parts)
+            batch = EnrichBatch(keys, _print_enrichment_result, refresh=True)
         queue = await enrich(
             cards,
             cache,
             load_settings(),
             retry_no_match=args.retry_no_match,
+            batch=batch,
         )
         report(paths, cache, cards, [])
         pending_keys = {key for key, _, _ in queue}

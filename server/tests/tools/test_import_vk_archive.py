@@ -723,6 +723,33 @@ def test_missing_record_is_a_normal_source_response() -> None:
     }
 
 
+def test_source_failure_keeps_diagnostic_without_url_credentials() -> None:
+    found = replace(
+        result(),
+        dossier_json={
+            "errors": [
+                {
+                    "source": "allmusic",
+                    "kind": "failed",
+                    "reason": "invalid page",
+                    "url": "https://user:secret@www.allmusic.com/album/example?token=x#details",
+                }
+            ],
+        },
+    )
+
+    outcomes = source_outcomes(("allmusic",), found, frozenset({"allmusic"}))
+
+    assert outcomes["allmusic"]["failures"] == [
+        {"kind": "failed", "url": "https://www.allmusic.com/album/example"}
+    ]
+
+
+def test_title_confirmation_preserves_numbered_editions() -> None:
+    assert import_vk_archive.title_matches("Disco Mantras Vol.1", "Disco Mantras, Vol. I")
+    assert not import_vk_archive.title_matches("Disco Mantras Vol. 1", "Disco Mantras Vol. II")
+
+
 async def test_apply_refuses_incomplete_sources(
     planned: tuple[Paths, list[PlannedCard]], database_url: str
 ) -> None:
@@ -1006,7 +1033,7 @@ async def test_multi_release_enrichment_resumes_only_pending_parts(
         {first_candidate.url: first_cover, fourth_candidate.url: fourth_cover}
     )
     monkeypatch.setattr(import_vk_archive, "_downloader", lambda _client: downloader)
-    args = Namespace(enrich=True, retry_no_match=False)
+    args = Namespace(enrich=True, retry_no_match=False, refresh=False)
     assert await import_vk_archive.run_mode(args, paths, [card], cache) == 2
     output = capsys.readouterr().out
     assert "Completed releases: 0/1" in output
@@ -1133,7 +1160,7 @@ async def test_enrichment_queue_does_not_stop_later_releases(
 
     lookup = RoutingLookup(answer)
     install_lookup(monkeypatch, lookup)
-    args = Namespace(enrich=True, retry_no_match=False)
+    args = Namespace(enrich=True, retry_no_match=False, refresh=False)
     assert await import_vk_archive.run_mode(args, paths, cards, LookupCache(paths.cache)) == 2
     assert lookup.calls.count("Album") == 3
     assert lookup.calls.count("Later") == 1
@@ -1181,7 +1208,7 @@ async def test_rate_limited_release_fails_fast_without_futile_retries(
 
     lookup = RoutingLookup(answer)
     install_lookup(monkeypatch, lookup)
-    args = Namespace(enrich=True, retry_no_match=False)
+    args = Namespace(enrich=True, retry_no_match=False, refresh=False)
     assert await import_vk_archive.run_mode(args, paths, cards, LookupCache(paths.cache)) == 2
     assert lookup.calls.count("Album") == 1
     assert lookup.calls.count("Record") == 1
@@ -1292,7 +1319,7 @@ def test_checkpoint_file_survives_reload_and_ignores_corruption(
     assert ReleaseCheckpoints(cache, part, request).entries() == ()
 
 
-@pytest.mark.parametrize("legacy_version", ["0.8.0", "0.9.0", "0.9.1"])
+@pytest.mark.parametrize("legacy_version", ["0.8.0", "0.9.0", "0.9.1", "0.9.2"])
 async def test_apply_accepts_completed_legacy_dossiers_alongside_current_parts(
     planned: tuple[Paths, list[PlannedCard]],
     database_url: str,
@@ -1304,7 +1331,7 @@ async def test_apply_accepts_completed_legacy_dossiers_alongside_current_parts(
     cache = cache_with(paths, [card])
     first, second = card.lookup_parts
     entry = cache.entries[first.key]
-    current_version = "0.9.2"
+    current_version = "0.9.3"
     monkeypatch.setattr(import_vk_archive, "version", lambda _distribution: current_version)
     entry.lookup_version = legacy_version
     assert import_vk_archive.current_entry(first, cache)
@@ -1632,6 +1659,19 @@ async def test_enrich_reconfirms_a_cached_no_match_release(
     assert entry.status == "matched"
     assert entry.reason is None
     assert entry.cover is None
+
+    queue = await import_vk_archive.enrich(
+        [cards[0]],
+        cache,
+        Settings(),
+        retry_no_match=False,
+        batch=import_vk_archive.EnrichBatch(
+            {cards[0].release_key}, lambda _p, _e: None, refresh=True
+        ),
+    )
+
+    assert queue == []
+    assert len(lookup.calls) == 1
 
 
 async def test_dry_run_does_not_write(

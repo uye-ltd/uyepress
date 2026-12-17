@@ -110,6 +110,9 @@ public reader are read-only for them.
   current version. Each `--enrich` pass rechecks cached no-match dossiers against
   the current confirmation rules. A newly confirmed match goes straight to cover
   selection. `--retry-no-match` starts a fresh lookup for releases still unconfirmed.
+  `--enrich --refresh --release-key <key>` repeats the lookup even for completed
+  dossiers. Use it after a parser correction when a completed dossier used an
+  affected page. `--refresh` requires explicit keys.
 - Confirm a matching normalized artist and title with compatible edition metadata, or
   use a verified listening link shared by the ledger and the deadwax album result.
   Matching tolerates Latin diacritics and typography. Labels also accept corporate
@@ -174,7 +177,7 @@ uv run python -m app.tools.enrich_vk_archive_batches \
   that window with the original ledger or starting a separate runs directory.
 - Each window keeps its snapshot, log, and Markdown report in the runs
   directory. The report refreshes every 50 processed parts and records ready
-  card keys, pending source reasons, scheduled retries, and parts the run has
+  card keys, pending source reasons and response URLs, scheduled retries, and parts the run has
   yet to reach. It preserves the current batch's manual notes.
 - Parts waiting on a known cooldown stay queued until their latest source
   deadline. Other parts proceed. The next window includes unresolved parts

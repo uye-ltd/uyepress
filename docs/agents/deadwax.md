@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-deadwax = { git = "https://github.com/rwrotson/deadwax", rev = "v0.9.2" }
+deadwax = { git = "https://github.com/rwrotson/deadwax", rev = "v0.9.3" }
 ```
 
 Bump the tag only to a released deadwax version with the same `uv add` command in `server/`, and commit `pyproject.toml` with `uv.lock`.
@@ -67,6 +67,9 @@ carrying an embedded 429 or 502 and incomplete AllMusic release pages are ignore
 when found in the HTTP cache and are never saved as successful responses.
 From v0.9.2, deadwax also ignores cached Wikidata overload responses embedded in
 HTTP 200 and reports a retry deadline for fresh overloads.
+From v0.9.3, the AllMusic and Album of the Year adapters read non-linked credits
+from the release header. Archive confirmation uses the library's exact comparison
+for equivalent numbered album titles.
 
 ## Tests
 

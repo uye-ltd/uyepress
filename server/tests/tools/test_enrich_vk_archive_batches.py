@@ -322,6 +322,23 @@ async def test_fatal_preflight_leaves_same_window_and_no_failed_parts(
     assert "## Work not yet reached (2)" in report
 
 
+async def test_nested_lookup_failure_reports_the_storage_error(
+    run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths, options, _ = run
+
+    async def disk_full(_settings: Settings) -> None:
+        raise ExceptionGroup("workers", [OSError(28, "No space left on device")])
+
+    monkeypatch.setattr(batches, "check_trawl", disk_full)
+    with pytest.raises(ExceptionGroup, match="workers"):
+        await batches.run_batches(paths, options)
+
+    assert not (options.runs_dir / "state.json").exists()
+    report = (options.runs_dir / "batch-001.problems.md").read_text()
+    assert "- Notice: OSError: [Errno 28] No space left on device" in report
+
+
 @pytest.mark.parametrize(
     ("pending", "failed", "expected"), [(10, 10, False), (10, 11, True), (11, 0, True)]
 )
