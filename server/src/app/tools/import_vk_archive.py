@@ -83,7 +83,9 @@ from app.services.techpart import (
 
 FORMAT: Final[str] = "uyebar-archive-ledger/1"
 CACHE_VERSION: Final[int] = 5
-LEGACY_LOOKUP_VERSIONS: Final[frozenset[str]] = frozenset({"0.8.0", "0.9.0", "0.9.1", "0.9.2"})
+LEGACY_LOOKUP_VERSIONS: Final[frozenset[str]] = frozenset(
+    {"0.8.0", "0.9.0", "0.9.1", "0.9.2", "0.9.3"}
+)
 IMPORT_LOCK: Final[int] = 728_913_461
 MAX_ATTEMPTS: Final[int] = 3
 MAX_PARTS: Final[int] = 4
@@ -107,6 +109,8 @@ FORMAT_SUFFIX: Final[re.Pattern[str]] = re.compile(
 )
 WITH_REMIXES: Final[re.Pattern[str]] = re.compile(r"(?:[&+]|\band\b)\s*remixes\b", re.IGNORECASE)
 SELF_TITLED: Final[re.Pattern[str]] = re.compile(r"s/t(?:\s+ep)?", re.IGNORECASE)
+TITLE_AMPERSAND: Final[re.Pattern[str]] = re.compile(r"\s+&\s+")
+CATALOG_TITLE: Final[re.Pattern[str]] = re.compile(r"^([a-z]{2,}) ?(0\d+)$")
 REMIX_WORDS: Final[frozenset[str]] = frozenset({"remix", "mix", "version", "edit"})
 LOOKUP_CONCURRENCY: Final[int] = 2
 NORMAL_SOURCE_OUTCOMES: Final[frozenset[str]] = frozenset({"not_found", "no_match"})
@@ -165,6 +169,15 @@ class SourcePost:
 
 
 @dataclass(frozen=True, slots=True)
+@final
+class CoverOverride:
+    """A curator's confirmed image and the page that identifies it."""
+
+    url: str
+    source_url: str
+
+
+@dataclass(frozen=True, slots=True)
 class Part:
     """The curated identity and optional query overrides for one release."""
 
@@ -178,6 +191,7 @@ class Part:
     label_query: str | None = field(default=None, kw_only=True)
     url_query: str | None = field(default=None, kw_only=True)
     catalog_number_query: str | None = field(default=None, kw_only=True)
+    cover_override: CoverOverride | None = field(default=None, kw_only=True)
 
     @property
     def has_query_override(self) -> bool:
@@ -247,6 +261,7 @@ class PlannedCard:
                 label_query=part.label_query,
                 url_query=part.url_query,
                 catalog_number_query=part.catalog_number_query,
+                cover_override=part.cover_override,
             )
             for index, part in enumerate(self.parts, start=1)
         )
@@ -282,6 +297,14 @@ class SourceFailure(TypedDict):
 
     kind: str
     url: NotRequired[str]
+
+
+class CoverFailure(TypedDict):
+    """One failed cover candidate with its public URL and diagnostic."""
+
+    url: str
+    source: str
+    reason: str
 
 
 class SourceOutcome(TypedDict):
@@ -331,6 +354,8 @@ class CacheEntry:
     cover: dict[str, object] | None = None
     lookup_version: str = field(default_factory=lambda: version("deadwax"))
     source_outcomes: dict[str, SourceOutcome] = field(default_factory=dict)
+    cover_override: CoverOverride | None = None
+    cover_failures: list[CoverFailure] = field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)
@@ -374,6 +399,10 @@ class LookupCache:
                 source_outcomes=raw.get("source_outcomes", {})
                 if data["version"] == CACHE_VERSION
                 else {},
+                cover_override=CoverOverride(**raw["cover_override"])
+                if raw.get("cover_override") is not None
+                else None,
+                cover_failures=raw.get("cover_failures", []),
             )
         self.prepared = data.get("prepared", {})
         self.committed = set(data.get("committed", []))
@@ -410,6 +439,17 @@ class LookupCache:
                     "cover": entry.cover,
                     "lookup_version": entry.lookup_version,
                     "source_outcomes": entry.source_outcomes,
+                    **(
+                        {
+                            "cover_override": {
+                                "url": entry.cover_override.url,
+                                "source_url": entry.cover_override.source_url,
+                            }
+                        }
+                        if entry.cover_override is not None
+                        else {}
+                    ),
+                    **({"cover_failures": entry.cover_failures} if entry.cover_failures else {}),
                 }
                 for key, entry in self.entries.items()
             },
@@ -697,6 +737,25 @@ def _query_url(value: object, index: int) -> str | None:
     return parts._replace(query="", fragment="").geturl()
 
 
+def _cover_url(value: object, field_name: str, index: int) -> str:
+    if isinstance(value, str) and len(value) <= MAX_URL:
+        parts = urlsplit(value.strip())
+        if parts.scheme == "https" and parts.hostname and parts.netloc == parts.hostname:
+            return parts._replace(fragment="").geturl()
+    raise ValueError(f"part {index} cover_override.{field_name} must be a public HTTPS URL")
+
+
+def _cover_override(value: object, index: int) -> CoverOverride | None:
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise ValueError(f"part {index} cover_override must be an object")
+    return CoverOverride(
+        _cover_url(value.get("url"), "url", index),
+        _cover_url(value.get("source_url"), "source_url", index),
+    )
+
+
 def parse_parts(raw: object) -> tuple[Part, ...]:
     """Validate explicitly supplied catalog identities."""
     if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_PARTS:
@@ -726,6 +785,7 @@ def parse_parts(raw: object) -> tuple[Part, ...]:
                 catalog_number_query=_query_text(
                     item.get("catalog_number_query"), "catalog_number_query", index
                 ),
+                cover_override=_cover_override(item.get("cover_override"), index),
             )
         )
     return tuple(parts)
@@ -741,6 +801,8 @@ def planned_card(
     """Build one release plan and validate its sources and text."""
     if any(key in release for key in QUERY_FIELDS):
         raise ValueError("Query overrides must be defined inside parts")
+    if "cover_override" in release:
+        raise ValueError("Cover overrides must be defined inside parts")
     artist, title = release_identity(release)
     year = optional_int(release.get("year"))
     label = optional_str(release.get("label"))
@@ -1044,6 +1106,11 @@ def _series_segment(raw: str, other: list[str]) -> bool:
     return len(segment) >= MIN_NAME_WORDS and segment == other
 
 
+def _typographic_title(value: str) -> str:
+    title = normalized(TITLE_AMPERSAND.sub(" and ", FORMAT_SUFFIX.sub("", value.strip())))
+    return CATALOG_TITLE.sub(r"\1 \2", title)
+
+
 def title_matches(curated: str, found: str) -> bool:
     """Confirm a title against edition qualifiers, articles, and series prefixes.
 
@@ -1058,6 +1125,7 @@ def title_matches(curated: str, found: str) -> bool:
     if (
         (exact and exact == normalized(FORMAT_SUFFIX.sub("", found.strip())))
         or (curated_core and curated_core == found_core)
+        or (curated_core and _typographic_title(curated) == _typographic_title(found))
         or same_numbered_album_title(curated, found)
     ):
         return True
@@ -1079,7 +1147,7 @@ def match_result(part: LookupPart, result: LookupResult) -> tuple[MatchStatus, s
     request = release_request(part)
     if not result.artist or not result.title:
         reason = "deadwax found no record identity"
-        if SELF_TITLED.fullmatch(request["album"].strip()):
+        if SELF_TITLED.fullmatch((part.title_query or part.title).strip()):
             reason += f' (verify the self-titled release "{request["artist"]}" against the source)'
         return "no_match", reason
     identity = result.dossier_json.get("identity", {})
@@ -1188,7 +1256,10 @@ def image_dimensions(data: bytes) -> tuple[int, int]:
 
 
 async def choose_cover(
-    candidates: Sequence[CoverCandidate], downloader: CoverDownloader
+    candidates: Sequence[CoverCandidate],
+    downloader: CoverDownloader,
+    *,
+    failures: list[CoverFailure] | None = None,
 ) -> CoverChoice | None:
     """Pick the usable front cover with the largest original area."""
     winner: CoverChoice | None = None
@@ -1203,7 +1274,16 @@ async def choose_cover(
             if winner is None or width * height > winner.width * winner.height:
                 await asyncio.to_thread(normalize, data)
                 winner = CoverChoice(candidate.url, candidate.source, width, height, data)
-        except CoverDownloadError, InvalidImageError, OSError:
+        except (CoverDownloadError, InvalidImageError, OSError) as exc:
+            if failures is not None:
+                reason = str(exc).replace(candidate.url, "").strip() or type(exc).__name__
+                failures.append(
+                    {
+                        "url": _diagnostic_url(candidate.url) or "",
+                        "source": candidate.source,
+                        "reason": reason,
+                    }
+                )
             continue
     return winner
 
@@ -1318,9 +1398,11 @@ def source_outcomes(
 
 def release_request(part: LookupPart) -> AlbumLookupRequest:
     """Return the inputs sent to deadwax for this release."""
+    artist = part.artist_query if part.artist_query is not None else part.artist
+    title = part.title_query if part.title_query is not None else part.title
     request: AlbumLookupRequest = {
-        "artist": part.artist_query if part.artist_query is not None else part.artist,
-        "album": part.title_query if part.title_query is not None else part.title,
+        "artist": artist,
+        "album": artist if SELF_TITLED.fullmatch(title.strip()) else title,
         "year": part.year_query if part.year_query is not None else part.year,
         "label": part.label_query if part.label_query is not None else part.label,
     }
@@ -1485,8 +1567,47 @@ async def enrich_card(
     )
     if entry.status not in {"matched", "cover_pending"} or entry.result is None:
         return entry
-    cover = await choose_cover(result_from_json(entry.result).cover_candidates, downloader)
-    entry = replace(
+    return await finish_cover(part, entry, downloader, cache)
+
+
+async def finish_cover(
+    part: LookupPart, entry: CacheEntry, downloader: CoverDownloader, cache: LookupCache
+) -> CacheEntry:
+    """Select and checkpoint a confirmed release's cover."""
+    if entry.result is None:
+        raise ImportFailureError(f"Missing confirmed lookup result for {part.key}")
+    override = part.cover_override
+    if (
+        entry.cover is not None
+        and "source_url" not in entry.cover
+        and not invalid_cached_cover(cache, entry)
+    ):
+        updated = replace(entry, cover_override=override)
+    else:
+        candidates = result_from_json(entry.result).cover_candidates
+        updated = await download_cover(entry, candidates, override, downloader, cache)
+    if updated != entry:
+        save_entry(cache, part, updated)
+    return updated
+
+
+async def download_cover(
+    entry: CacheEntry,
+    candidates: Sequence[CoverCandidate],
+    override: CoverOverride | None,
+    downloader: CoverDownloader,
+    cache: LookupCache,
+) -> CacheEntry:
+    """Download the best regular candidate or the curated fallback."""
+    failures: list[CoverFailure] = []
+    cover = await choose_cover(candidates, downloader, failures=failures)
+    source_url = None
+    if cover is None and override is not None and all(c.url != override.url for c in candidates):
+        cover = await choose_cover(
+            (CoverCandidate(override.url, None, None, "curated"),), downloader, failures=failures
+        )
+        source_url = override.source_url
+    return replace(
         entry,
         status="matched",
         cover={
@@ -1495,12 +1616,30 @@ async def enrich_card(
             "width": cover.width,
             "height": cover.height,
             "sha256": cache.store_cover(cover),
+            **({"source_url": source_url} if source_url is not None else {}),
         }
         if cover is not None
         else None,
+        cover_override=override,
+        cover_failures=failures,
     )
-    save_entry(cache, part, entry)
-    return entry
+
+
+async def retry_missing_covers(cards: Sequence[PlannedCard], cache: LookupCache) -> None:
+    """Retry image downloads for current completed matches without opening a lookup."""
+    async with httpx.AsyncClient(follow_redirects=True, timeout=30.0) as client:
+        downloader = _downloader(client)
+        for part in (part for card in cards for part in card.lookup_parts):
+            entry = cache.entries.get(part.key)
+            if (
+                entry is not None
+                and current_entry(part, cache)
+                and entry.status in {"matched", "cover_pending"}
+                and entry.result is not None
+                and not pending_sources(entry)
+                and (entry.cover is None or cover_selection_outdated(part, cache, entry))
+            ):
+                await finish_cover(part, entry, downloader, cache)
 
 
 def reconfirm_no_match(card_parts: Sequence[LookupPart], cache: LookupCache) -> int:
@@ -1558,7 +1697,7 @@ def pending_parts(
         for part in card_parts
         if not current_entry(part, cache)
         or not complete_entry(cache.entries[part.key])
-        or invalid_cached_cover(cache, cache.entries[part.key])
+        or cover_selection_outdated(part, cache, cache.entries[part.key])
         or (retry_no_match and cache.entries[part.key].status == "no_match")
     ]
 
@@ -1636,7 +1775,7 @@ async def enrich(
 
 def _downloader(client: httpx.AsyncClient) -> CoverDownloader:
     """Build the shared HTTP cover downloader for the import."""
-    return HttpCoverDownloader(client)
+    return HttpCoverDownloader(client, allow_octet_stream=True)
 
 
 def current_entry(part: LookupPart, cache: LookupCache) -> bool:
@@ -1700,6 +1839,13 @@ def invalid_cached_cover(cache: LookupCache, entry: CacheEntry) -> bool:
     return False
 
 
+def cover_selection_outdated(part: LookupPart, cache: LookupCache, entry: CacheEntry) -> bool:
+    """Check if the current match needs its cover selection repeated."""
+    return entry.status == "matched" and (
+        entry.cover_override != part.cover_override or invalid_cached_cover(cache, entry)
+    )
+
+
 def cache_ready(cards: Sequence[PlannedCard], cache: LookupCache) -> None:
     """Verify every selected release and its local cover before the first write."""
     parts = [part for card in cards for part in card.lookup_parts]
@@ -1713,8 +1859,11 @@ def cache_ready(cards: Sequence[PlannedCard], cache: LookupCache) -> None:
     if pending:
         raise ImportFailureError(f"Incomplete deadwax source coverage: {', '.join(pending)}")
     for part in parts:
+        entry = cache.entries[part.key]
+        if entry.status == "matched" and entry.cover_override != part.cover_override:
+            raise ImportFailureError(f"Stale cover selection for {part.key}")
         try:
-            validate_cached_cover(cache, cache.entries[part.key])
+            validate_cached_cover(cache, entry)
         except InvalidImageError as exc:
             raise ImportFailureError(f"Invalid cached cover for {part.key}: {exc}") from exc
 
@@ -1753,7 +1902,7 @@ def check_database(
             part.key
             for part in parts
             if (entry := cache.entries.get(part.key)) is not None
-            and invalid_cached_cover(cache, entry)
+            and cover_selection_outdated(part, cache, entry)
         ],
     )
 
@@ -2300,12 +2449,13 @@ def write_covers_csv(paths: Paths, cards: Sequence[PlannedCard], cache: LookupCa
                 "width",
                 "height",
                 "reason",
+                "source_page",
             ]
         )
         for part in (part for card in cards for part in card.lookup_parts):
             entry = cache.entries.get(part.key)
             if entry is None:
-                writer.writerow([part.key, "missing", "missing", "", "", "", "", "no lookup"])
+                writer.writerow([part.key, "missing", "missing", "", "", "", "", "no lookup", ""])
                 continue
             if entry.cover is not None:
                 writer.writerow(
@@ -2318,15 +2468,19 @@ def write_covers_csv(paths: Paths, cards: Sequence[PlannedCard], cache: LookupCa
                         entry.cover.get("width", ""),
                         entry.cover.get("height", ""),
                         "",
+                        entry.cover.get("source_url", ""),
                     ]
                 )
                 continue
-            reason = entry.reason or (
-                "no downloadable front cover"
-                if entry.status == "matched"
-                else "no confirmed deadwax match"
-            )
-            writer.writerow([part.key, entry.status, "missing", "", "", "", "", reason])
+            if entry.status == "matched":
+                reason = (
+                    "all front cover candidates failed"
+                    if entry.cover_failures
+                    else "no front cover candidates"
+                )
+            else:
+                reason = entry.reason or "no confirmed deadwax match"
+            writer.writerow([part.key, entry.status, "missing", "", "", "", "", reason, ""])
     return target
 
 
@@ -2403,6 +2557,14 @@ def report(
         f"Every selected release is listed in `{write_covers_csv(paths, cards, cache).name}`"
         " with its source URL, source, original dimensions, or the reason it has no cover.",
         "",
+        "## Cover candidate failures",
+        "",
+        *[
+            f"- `{key}` — {failure['source']} `{failure['url']}` — {failure['reason']}"
+            for key, entry in sorted(selected_entries.items())
+            for failure in entry.cover_failures
+        ],
+        "",
         "## Lookup conflicts",
         "",
         *[f"- `{key}`: {reason}" for key, reason in sorted(conflicts.items()) if reason],
@@ -2426,6 +2588,11 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--limit", type=int)
     parser.add_argument("--retry-failed", action="store_true")
     parser.add_argument("--retry-no-match", action="store_true")
+    parser.add_argument(
+        "--retry-missing-covers",
+        action="store_true",
+        help="repeat cover selection from confirmed cached releases",
+    )
     parser.add_argument(
         "--refresh", action="store_true", help="repeat lookup for selected releases"
     )
@@ -2471,6 +2638,10 @@ async def main_async(argv: Sequence[str] | None = None) -> int:
         raise ImportFailureError("--update-existing requires --apply")
     if args.refresh and (not args.enrich or not args.release_key):
         raise ImportFailureError("--refresh requires --enrich and at least one --release-key")
+    if args.retry_missing_covers and (
+        not args.enrich or args.refresh or args.retry_no_match or args.retry_failed
+    ):
+        raise ImportFailureError("--retry-missing-covers requires --enrich without lookup retries")
     paths = paths_from(args)
     ledger = json.loads(paths.ledger.read_text())
     cards = select_cards(validate_ledger(ledger, paths), args.release_key, args.limit)
@@ -2482,6 +2653,10 @@ async def run_mode(
     args: argparse.Namespace, paths: Paths, cards: Sequence[PlannedCard], cache: LookupCache
 ) -> int:
     """Run enrichment or a database-backed mode with the loaded cache."""
+    if args.retry_missing_covers:
+        await retry_missing_covers(cards, cache)
+        report(paths, cache, cards, [])
+        return 0
     if args.enrich:
         batch = None
         if args.refresh:

@@ -9,12 +9,14 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import httpx
 import pytest
 from deadwax import AdapterCheckpoint
 from PIL import Image
 from sqlalchemy import func, select, text
 
 from app.config import Settings
+from app.infra.cover_downloader import HttpCoverDownloader
 from app.infra.covers import FileCoverStore
 from app.infra.deadwax import ALBUM_LOOKUP_SOURCES, AlbumLookupRequest
 from app.infra.models import (
@@ -33,6 +35,7 @@ from app.tools.import_vk_archive import (
     IMPORT_LOCK,
     CacheEntry,
     CoverChoice,
+    CoverOverride,
     ImportFailureError,
     LookupCache,
     Part,
@@ -671,6 +674,147 @@ async def test_cover_choice_uses_real_area_and_keeps_deadwax_order() -> None:
     assert tie.url == "https://a"
 
 
+@pytest.mark.parametrize("media_type", ["application/octet-stream", "binary/octet-stream"])
+async def test_archive_cover_download_accepts_generic_binary_only_when_decodable(
+    media_type: str,
+) -> None:
+    candidates = (
+        CoverCandidate("https://covers.example/invalid.jpg", None, None, "allmusic"),
+        CoverCandidate("https://covers.example/valid.jpg", None, None, "allmusic"),
+    )
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        content = png(32, 32) if request.url.path == "/valid.jpg" else b"<html>not an image</html>"
+        return httpx.Response(200, content=content, headers={"content-type": media_type})
+
+    failures: list[import_vk_archive.CoverFailure] = []
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+        winner = await choose_cover(
+            candidates, import_vk_archive._downloader(client), failures=failures
+        )
+
+    assert winner is not None
+    assert winner.url == candidates[1].url
+    assert len(failures) == 1
+    assert failures[0]["url"] == candidates[0].url
+
+
+def cover_retry_args(paths: Paths) -> list[str]:
+    return [
+        "--posts",
+        str(paths.posts),
+        "--playlists",
+        str(paths.playlists),
+        "--ledger",
+        str(paths.ledger),
+        "--cache",
+        str(paths.cache),
+        "--report",
+        str(paths.report),
+        "--enrich",
+        "--retry-missing-covers",
+    ]
+
+
+async def test_cover_only_retry_reports_failures_and_stores_curated_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths, ledger = ledger_files(tmp_path)
+    override = CoverOverride(
+        "https://img.example/vk.jpg?size=270", "https://vk.com/music/playlist/x"
+    )
+    set_ledger_parts(
+        ledger,
+        [
+            {
+                "artist": "Artist",
+                "title": "Album",
+                "year": 2000,
+                "label": "Label",
+                "cover_override": {"url": override.url, "source_url": override.source_url},
+            }
+        ],
+    )
+    paths.ledger.write_text(json.dumps(ledger))
+    cards = validate_ledger(ledger, paths)
+    cache = cache_with(paths, cards)
+    cache.entries["k1"].reason = "found 2026-01-01; ledger year 2000"
+    cache.entries["k1"].cover = None
+    cache.entries["k2"].status = "no_match"
+    cache.entries["k2"].cover = None
+    safe_url = "https://covers.example/a.jpg"
+    candidate = CoverCandidate(f"{safe_url}?secret=material", None, None, "discogs")
+    cache.entries["k1"].result = result_to_json(replace(result(), cover_candidates=(candidate,)))
+    cache.save()
+
+    calls: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        calls.append(str(request.url))
+        if request.url.host == "img.example":
+            return httpx.Response(200, content=png(32, 32), headers={"content-type": "image/png"})
+        return httpx.Response(404)
+
+    def unexpected_settings() -> Settings:
+        pytest.fail("cover-only retry must bypass lookup configuration")
+
+    monkeypatch.setattr(import_vk_archive, "load_settings", unexpected_settings)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+        monkeypatch.setattr(import_vk_archive, "_downloader", lambda _: HttpCoverDownloader(client))
+        args = cover_retry_args(paths)
+        assert await main_async(args) == 0
+        assert await main_async(args) == 0
+
+    assert calls == [candidate.url, override.url]
+    saved = LookupCache(paths.cache)
+    selected = saved.entries["k1"]
+    assert selected.cover_override == override
+    assert selected.cover is not None
+    assert selected.cover["source_url"] == override.source_url
+    assert import_vk_archive.cached_cover(saved, selected) == png(32, 32)
+    assert selected.cover_failures == [
+        {"source": "discogs", "url": safe_url, "reason": "answered 404"}
+    ]
+    assert saved.entries["k2"].status == "no_match"
+    report = paths.report.read_text()
+    assert "ledger year 2000" in report
+    assert f"`k1` — discogs `{safe_url}` — answered 404" in report
+    assert "secret=material" not in report
+    assert override.source_url in paths.report.with_suffix(".covers.csv").read_text()
+
+
+async def test_changing_cover_override_keeps_lookup_and_valid_regular_cover(
+    planned: tuple[Paths, list[PlannedCard]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths, cards = planned
+    cache = cache_with(paths, cards)
+    override = CoverOverride(
+        "https://covers.example/curated.jpg", "https://vk.com/music/playlist/x"
+    )
+    card = replace(cards[0], parts=(replace(cards[0].parts[0], cover_override=override),))
+    (part,) = card.lookup_parts
+    previous = cache.entries[part.key]
+    assert import_vk_archive.current_entry(part, cache)
+    with pytest.raises(ImportFailureError, match="Stale cover selection for k1"):
+        import_vk_archive.cache_ready([card], cache)
+
+    downloader = FakeDownloader({})
+    monkeypatch.setattr(import_vk_archive, "_downloader", lambda _: downloader)
+    await import_vk_archive.retry_missing_covers([card], cache)
+
+    import_vk_archive.cache_ready([card], cache)
+    assert cache.entries[part.key] == replace(previous, cover_override=override)
+    assert downloader.calls == []
+
+
+async def test_cover_retry_requires_enrichment_mode(tmp_path: Path) -> None:
+    paths, _ = ledger_files(tmp_path)
+    args = cover_retry_args(paths)
+    args.remove("--enrich")
+    with pytest.raises(ImportFailureError, match="--retry-missing-covers requires --enrich"):
+        await main_async(args)
+
+
 async def test_enrich_retries_and_records_a_failed_lookup(
     planned: tuple[Paths, list[PlannedCard]],
 ) -> None:
@@ -843,6 +987,36 @@ def set_ledger_parts(ledger: dict[str, object], parts: object) -> None:
                 }
             ],
             "url_query",
+        ),
+        (
+            [{"artist": "Artist", "title": "Album", "cover_override": "https://covers.example/x"}],
+            "cover_override must be an object",
+        ),
+        (
+            [
+                {
+                    "artist": "Artist",
+                    "title": "Album",
+                    "cover_override": {
+                        "url": "http://covers.example/x",
+                        "source_url": "https://vk.com/music/playlist/x",
+                    },
+                }
+            ],
+            r"cover_override\.url",
+        ),
+        (
+            [
+                {
+                    "artist": "Artist",
+                    "title": "Album",
+                    "cover_override": {
+                        "url": "https://covers.example/x",
+                        "source_url": "https://user:password@vk.com/music/playlist/x",
+                    },
+                }
+            ],
+            r"cover_override\.source_url",
         ),
     ],
 )
@@ -1033,7 +1207,7 @@ async def test_multi_release_enrichment_resumes_only_pending_parts(
         {first_candidate.url: first_cover, fourth_candidate.url: fourth_cover}
     )
     monkeypatch.setattr(import_vk_archive, "_downloader", lambda _client: downloader)
-    args = Namespace(enrich=True, retry_no_match=False, refresh=False)
+    args = Namespace(enrich=True, retry_no_match=False, retry_missing_covers=False, refresh=False)
     assert await import_vk_archive.run_mode(args, paths, [card], cache) == 2
     output = capsys.readouterr().out
     assert "Completed releases: 0/1" in output
@@ -1160,7 +1334,7 @@ async def test_enrichment_queue_does_not_stop_later_releases(
 
     lookup = RoutingLookup(answer)
     install_lookup(monkeypatch, lookup)
-    args = Namespace(enrich=True, retry_no_match=False, refresh=False)
+    args = Namespace(enrich=True, retry_no_match=False, retry_missing_covers=False, refresh=False)
     assert await import_vk_archive.run_mode(args, paths, cards, LookupCache(paths.cache)) == 2
     assert lookup.calls.count("Album") == 3
     assert lookup.calls.count("Later") == 1
@@ -1208,7 +1382,7 @@ async def test_rate_limited_release_fails_fast_without_futile_retries(
 
     lookup = RoutingLookup(answer)
     install_lookup(monkeypatch, lookup)
-    args = Namespace(enrich=True, retry_no_match=False, refresh=False)
+    args = Namespace(enrich=True, retry_no_match=False, retry_missing_covers=False, refresh=False)
     assert await import_vk_archive.run_mode(args, paths, cards, LookupCache(paths.cache)) == 2
     assert lookup.calls.count("Album") == 1
     assert lookup.calls.count("Record") == 1
@@ -1498,6 +1672,29 @@ def test_match_result_keeps_edition_traps_unmatched(
     assert match_result(card, result("Metro Area 7"))[0] == "no_match"
     card = replace(card, title="Nómada & Remixes")
     assert match_result(card, result("Nomada (Remixes)"))[0] == "no_match"
+    card = replace(card, title="Gqom Oh! The Sound of Durban")
+    assert match_result(card, result("Gqom Oh! The Sound of Durban Sampler"))[0] == "no_match"
+    card = replace(card, title="Whities002")
+    assert match_result(card, result("Whities 003"))[0] == "no_match"
+
+
+@pytest.mark.parametrize("title", ["s/t", "S/T EP"])
+def test_self_titled_lookup_uses_effective_artist_and_keeps_card_title(
+    planned: tuple[Paths, list[PlannedCard]], title: str
+) -> None:
+    _, cards = planned
+    part = replace(cards[0].lookup_parts[0], title=title, artist_query="Catalog Artist")
+    request = import_vk_archive.release_request(part)
+    assert request["artist"] == request["album"] == "Catalog Artist"
+    assert part.title == title
+    found = replace(result("Catalog Artist EP"), artist="Catalog Artist")
+    assert match_result(part, found)[0] == "matched"
+    assert match_result(part, replace(found, title="Another Album"))[0] == "no_match"
+    override = replace(part, title_query="Curated Title")
+    assert import_vk_archive.release_request(override)["album"] == "Curated Title"
+    assert import_vk_archive.release_request(replace(part, title="The s/t body"))["album"] == (
+        "The s/t body"
+    )
 
 
 def test_missing_identity_suggests_self_titled_lookup(
@@ -1518,6 +1715,13 @@ def test_missing_identity_suggests_self_titled_lookup(
         ("Konduku", "Konduku", "K\u0131ran", "Kiran"),
         ("Gramm", "Gramm", "(Personal_Rock)", "Personal Rock"),
         ("Gorgon Sound", "Gorgon Sound", "Gorgon Sound", "Gorgon Sound E.P."),
+        (
+            "First Aid Kit",
+            "First Aid Kit",
+            "The Big Black & The Blue",
+            "The Big Black and the Blue",
+        ),
+        ("Kowton", "Kowton", "Whities002", "Whities 002"),
     ],
 )
 def test_match_result_accepts_typography(

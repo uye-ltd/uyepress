@@ -27,9 +27,9 @@ from app.tools.import_vk_archive import (
     PlannedCard,
     cache_lock,
     complete_entry,
+    cover_selection_outdated,
     current_entry,
     enrich,
-    invalid_cached_cover,
     latest_retry_at,
     lookup_conflict_reason,
     parse_moment,
@@ -47,6 +47,7 @@ FATAL_EXIT: Final[int] = 1
 INTERRUPTED_EXIT: Final[int] = 130
 TERMINATED_EXIT: Final[int] = 143
 TRAWL_HEALTH_TIMEOUT: Final[float] = 5.0
+TRAWL_RATE_LIMIT: Final[str] = "rate_limited: TRAWL service returned HTTP 429"
 NOTES_HEADING: Final[str] = "## Hot notes"
 
 type Phase = Literal["running", "completed", "interrupted", "failed"]
@@ -113,6 +114,7 @@ class Progress:
     unprocessed: tuple[str, ...]
     failures: Mapping[str, Mapping[str, str]]
     deadlines: Mapping[str, datetime]
+    trawl_deadline: datetime | None = None
 
 
 def atomic_write(path: Path, content: str) -> None:
@@ -135,7 +137,7 @@ def _part_ready(part: LookupPart, cache: LookupCache) -> bool:
         entry is not None
         and current_entry(part, cache)
         and complete_entry(entry)
-        and not invalid_cached_cover(cache, entry)
+        and not cover_selection_outdated(part, cache, entry)
     )
 
 
@@ -254,7 +256,18 @@ def read_progress(
             or updated_at < window.snapshot.taken_at
         )
     )
-    return Progress(ready, pending, unprocessed, failures, deadlines)
+    trawl_deadline = max(
+        (
+            deadline
+            for entry in outcomes.values()
+            for outcome in entry.source_outcomes.values()
+            if TRAWL_RATE_LIMIT in (outcome["reason"] or "")
+            and (deadline := source_retry_at(outcome.get("retry_at"))) is not None
+            and deadline > now
+        ),
+        default=None,
+    )
+    return Progress(ready, pending, unprocessed, failures, deadlines, trawl_deadline)
 
 
 def breaker_tripped(progress: Progress, snapshot: BatchSnapshot, state: BatchState) -> bool:
@@ -287,6 +300,10 @@ def _quality_notes(window: Window, cache: LookupCache, progress: Progress) -> li
             matches += 1
             if entry.cover is None:
                 no_cover.append(f"- `{key}`")
+                no_cover.extend(
+                    f"  - {failure['source']}: `{failure['url']}` — {failure['reason']}"
+                    for failure in entry.cover_failures
+                )
             if entry.reason:
                 date_notes.append(f"- `{key}` — {entry.reason}")
     return [
@@ -366,6 +383,8 @@ def _failure_summary(cache: LookupCache, progress: Progress) -> list[str]:
         deadline = deadlines.get(source)
         suffix = f" — cooldown until {deadline.isoformat()}" if deadline is not None else ""
         lines.append(f"- {source}: {count}{suffix}")
+    if progress.trawl_deadline is not None:
+        lines.append(f"- TRAWL service cooldown until {progress.trawl_deadline.isoformat()}")
     return lines
 
 
@@ -443,6 +462,12 @@ async def run_window(window: Window, cache: LookupCache, settings: Settings) -> 
 def _stop_notice(
     progress: Progress, snapshot: BatchSnapshot, state: BatchState, next_pause: int | None
 ) -> str:
+    if (
+        next_pause is not None
+        and progress.trawl_deadline is not None
+        and progress.trawl_deadline > datetime.now(UTC) + timedelta(seconds=next_pause)
+    ):
+        return "TRAWL service cooldown extends beyond the next batch; chain stopped"
     if breaker_tripped(progress, snapshot, state):
         return "Mass-failure breaker stopped the chain"
     if next_pause is not None:
@@ -500,10 +525,12 @@ async def run_batches(paths: Paths, options: BatchOptions) -> int:
 def _already_scanned(cards: Sequence[PlannedCard], cache: LookupCache) -> int:
     remaining = tuple(part for part in _parts(cards).values() if not _part_ready(part, cache))
     if remaining:
-        earliest = min(deadline for part in remaining if (deadline := _retry_at(part, cache)))
-        sys.stdout.write(
-            f"{len(remaining)} pending parts. Next retry after {earliest.isoformat()}.\n"
+        earliest = min(
+            (deadline for part in remaining if (deadline := _retry_at(part, cache))),
+            default=None,
         )
+        suffix = f" Next retry after {earliest.isoformat()}." if earliest is not None else ""
+        sys.stdout.write(f"{len(remaining)} pending parts.{suffix}\n")
         return PENDING_EXIT
     sys.stdout.write("All archive cards are ready.\n")
     return 0

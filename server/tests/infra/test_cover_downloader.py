@@ -38,6 +38,10 @@ async def test_follows_redirects_and_sends_a_user_agent() -> None:
         ),
         (httpx.Response(200, content=b"x"), "no type"),
         (
+            httpx.Response(200, content=b"x", headers={"content-type": "binary/octet-stream"}),
+            "not an image",
+        ),
+        (
             httpx.Response(
                 200, content=b"x", headers={"content-type": "image/png", "content-length": "999"}
             ),

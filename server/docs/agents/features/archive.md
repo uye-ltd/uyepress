@@ -82,6 +82,7 @@ public reader are read-only for them.
   year used in date notes. Changing the effective query makes the old cache entry stale.
   A singleton with overrides keeps the card's curated identity in its tech part and uses
   the confirmed dossier for tags, links, references, and cover selection.
+  Exact `S/T` and `S/T EP` titles use the effective artist name for the lookup.
 - A part can also supply `catalog_number_query` to rank editions and `url_query` to
   seed a lookup from a verified HTTPS release page on Bandcamp, Discogs, Beatport,
   Spotify, or Apple Music. Both fields are optional and participate in the lookup
@@ -103,7 +104,7 @@ public reader are read-only for them.
   Restart with the same cache path to reuse the results. Deadwax retries the failed
   and missing sources and refreshes later passes when their inputs change. The importer
   discards unusable checkpoints and clears the file after the full dossier is saved.
-- Fully covered v0.8.0 and v0.9.0 dossiers remain usable with their original
+- Fully covered v0.8.0 and v0.9.0–v0.9.3 dossiers remain usable with their original
   version when the request and all 22 sources match. This includes dossiers
   awaiting cover selection. The importer checks cover readability and the
   recorded SHA-256. Incomplete lookups from older versions start fresh with the
@@ -119,7 +120,9 @@ public reader are read-only for them.
   suffixes, function words, and joint credits. Artist credits accept aliases in
   parentheses, leading articles, and collaborator lists. Titles accept edition
   qualifiers, release-format suffixes, leading articles, one leading alias word,
-  and series prefixes before a colon. A found title with exactly one
+  series prefixes before a colon, `&` and `and` between title words, and spacing
+  in standalone catalog-style titles such as `Whities002` and `Whities 002`.
+  A found title with exactly one
   trailing year also matches an otherwise identical title of at least two words.
   Explicit remix names must agree when both titles carry them. `Not On Label`,
   `NO LABEL`, and `self-released` are equivalent and display as `self-released`
@@ -131,7 +134,17 @@ public reader are read-only for them.
 - The cover winner is the unique front-cover candidate with the largest real width ×
   height after EXIF orientation and before normalization; a tie keeps deadwax order. The
   winner is cached locally and stored through `FileCoverStore` as a JPEG up to 2560 px
-  with a thumbnail.
+  with a thumbnail. The archive downloader also accepts octet-stream responses and
+  decodes their bytes as images before selection.
+- `--enrich --retry-missing-covers` uses current, fully covered cached matches and
+  repeats their missing, invalid, or outdated cover selections without opening a
+  deadwax lookup. Use `--release-key` or `--limit` to select cards. The report lists
+  each failed candidate and its download or decoding error.
+- An explicit part can supply `cover_override` with a verified image `url` and a
+  `source_url` for the page that identifies it. Both use HTTPS. The importer tries
+  this image after regular front covers fail and reports the provenance in the cover
+  table. Editing the override makes its cover selection outdated and keeps its
+  existing dossier reusable.
 - `--apply` requires complete, current lookup outcomes for the selected batch. Before
   writing, it verifies the SHA-256 and readability of all cached cover files locally.
   It writes the review, archive card, source posts, many-to-many links, dossier

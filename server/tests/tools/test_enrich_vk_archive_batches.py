@@ -378,8 +378,18 @@ async def test_chains_windows_and_exits_when_scan_is_complete(
     assert "All archive cards are ready" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize(
+    ("reason", "notice"),
+    [
+        ("limited", "Source cooldown extends beyond the next batch; chain stopped"),
+        (
+            "rate_limited: TRAWL service returned HTTP 429",
+            "TRAWL service cooldown extends beyond the next batch; chain stopped",
+        ),
+    ],
+)
 async def test_chain_stops_after_recording_the_window_with_a_long_cooldown(
-    run: Run, monkeypatch: pytest.MonkeyPatch
+    run: Run, monkeypatch: pytest.MonkeyPatch, reason: str, notice: str
 ) -> None:
     paths, options, cards = run
     ledger = json.loads(paths.ledger.read_text())
@@ -395,7 +405,7 @@ async def test_chain_stops_after_recording_the_window_with_a_long_cooldown(
         {
             "spotify": {
                 "status": "failed",
-                "reason": "limited",
+                "reason": reason,
                 "retry_at": (datetime.now(UTC) + timedelta(hours=5)).isoformat(),
             },
         },
@@ -406,7 +416,7 @@ async def test_chain_stops_after_recording_the_window_with_a_long_cooldown(
     assert await batches.run_batches(paths, replace(options, window_size=1, chain=2)) == 2
     assert fake.calls == [["k1#p2"]]
     report = (options.runs_dir / "batch-001.problems.md").read_text()
-    assert "Source cooldown extends beyond the next batch; chain stopped" in report
+    assert notice in report
     assert not (options.runs_dir / "batch-002.snapshot.json").exists()
     state = BatchState.model_validate_json((options.runs_dir / "state.json").read_bytes())
     assert state == BatchState(window=1, next_batch=2, unresolved=("k1#p1",))
