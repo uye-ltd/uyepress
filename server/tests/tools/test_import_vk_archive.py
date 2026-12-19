@@ -958,9 +958,9 @@ def set_ledger_parts(ledger: dict[str, object], parts: object) -> None:
 @pytest.mark.parametrize(
     ("parts", "error"),
     [
-        ([], "array of 1-4"),
-        ([{"artist": "Artist", "title": "Album"}] * 5, "array of 1-4"),
-        (None, "array of 1-4"),
+        ([], "array of 1-8"),
+        ([{"artist": "Artist", "title": "Album"}] * 9, "array of 1-8"),
+        (None, "array of 1-8"),
         ([None], "must be an object"),
         ([{"title": "Album"}], "non-empty artist"),
         ([{"artist": "Artist", "title": " "}], "non-empty title"),

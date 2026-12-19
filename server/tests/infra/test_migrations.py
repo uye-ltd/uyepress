@@ -8,6 +8,7 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy import DateTime, create_engine, inspect, text
+from sqlalchemy.exc import IntegrityError
 
 from app.infra.db import (
     MIGRATION_DRIVER,
@@ -246,3 +247,44 @@ def test_release_parts_revision_upgrades_and_downgrades_from_0003(
     assert table_names(url) == old_tables | {"archive_release_parts"}
     command.downgrade(config, "0003")
     assert table_names(url) == old_tables
+
+
+def test_part_limit_revision_allows_eight_parts_and_downgrades_to_four(
+    create_database: DatabaseFactory,
+) -> None:
+    url = create_database()
+    config = alembic_config(url)
+    command.upgrade(config, "0006")
+    engine = create_engine(with_driver(url, MIGRATION_DRIVER))
+    insert = text(
+        "INSERT INTO archive_release_parts (id, review_id, part_index, artist, title,"
+        " uyedig_version) VALUES (:id, 'r1', :index, 'A', 'B', '0.10.0')"
+    )
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO reviews (id, slug, artist_query, album_query, status, post_mode,"
+                " tech, tech_auto, lookup_status, created_at, updated_at) VALUES"
+                " ('r1', 'a-b', 'A', 'B', 'archive', 'text', '{}', '{}', 'done', now(), now())"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO archive_cards (review_id, release_key, date_source, created_at,"
+                " updated_at) VALUES ('r1', 'k1', 'none', now(), now())"
+            )
+        )
+        connection.execute(insert, [{"id": f"p{i}", "index": i} for i in range(1, 9)])
+    with pytest.raises(IntegrityError), engine.begin() as connection:
+        connection.execute(insert, {"id": "p9", "index": 9})
+
+    command.downgrade(config, "0005")
+
+    with engine.connect() as connection:
+        indexes = connection.scalars(
+            text("SELECT part_index FROM archive_release_parts ORDER BY part_index")
+        ).all()
+    with pytest.raises(IntegrityError), engine.begin() as connection:
+        connection.execute(insert, {"id": "p5", "index": 5})
+    engine.dispose()
+    assert indexes == [1, 2, 3, 4]

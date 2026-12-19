@@ -88,7 +88,7 @@ LEGACY_LOOKUP_VERSIONS: Final[frozenset[str]] = frozenset(
 )
 IMPORT_LOCK: Final[int] = 728_913_461
 MAX_ATTEMPTS: Final[int] = 3
-MAX_PARTS: Final[int] = 4
+MAX_PARTS: Final[int] = 8
 QUERY_FIELDS: Final[tuple[str, ...]] = (
     "artist_query",
     "title_query",

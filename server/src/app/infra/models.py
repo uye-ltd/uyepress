@@ -200,7 +200,7 @@ class ArchiveReleasePart(Base):
 
     __tablename__ = "archive_release_parts"
     __table_args__ = (
-        CheckConstraint("part_index BETWEEN 1 AND 4", name="part_index_range"),
+        CheckConstraint("part_index BETWEEN 1 AND 8", name="part_index_range"),
         UniqueConstraint("review_id", "part_index"),
     )
 

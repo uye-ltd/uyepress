@@ -209,10 +209,10 @@ uv run python -m app.tools.enrich_vk_archive_batches \
 
 ## Cards with several releases
 
-The ledger may specify `parts`, an ordered array of one to four catalog identities with
+The ledger may specify `parts`, an ordered array of one to eight catalog identities with
 `artist`, `title`, and optional `year` and `label`. The top-level title and artist describe
 the card. A card with one part uses its original cache key. Bundles use cache keys
-`<release_key>#p1` through `#p4` and run the same 22-source lookup and cover selection
+`<release_key>#p1` through `#p8` and run the same 22-source lookup and cover selection
 independently for each part. A card-level VK listening link cannot confirm an individual
 part of a bundle.
 
