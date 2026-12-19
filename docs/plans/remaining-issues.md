@@ -1,0 +1,593 @@
+# UYEBAR — оставшиеся несовпадения и пропуски обложек
+
+Итог перепроверки архивных батчей 000–022 и точечных прогонов. Из 2 085 частей 208 остались в статусе `no_match`. Среди 1 877 подтверждённых частей у 72 не сохранена обложка.
+
+Причины и ссылки взяты из итогового кэша и [сводного CSV](audit.csv). Пометки об HTTP-ответах отражают результат прогона.
+
+## `no_match` — 208 частей
+
+### Источники не нашли идентичность релиза (125)
+
+- **Aphex Twin — CIRKLON3 \[Колхозная mix\]** (`aphex-twin-cirklon3-kolkhoznaya-mix`). Источники не нашли идентичность релиза. В VK указан один трек. Артист указывает его в составе Cheetah EP. [Страница трека](https://aphextwin.bandcamp.com/track/cirklon3-kolkhoznaya-mix).
+    - в архиве ссылка на сингл, замени на запись всего релиза Cheetah EP
+- **Babyfather — Cypher Mixtape** (`babyfather-cypher-mixtape`). Источники не нашли идентичность релиза.
+    - такое deadwax должен уметь находить: https://www.discogs.com/release/10162016-Babyfather-Cypher?srsltid=AY6E961K0McnIv4Ihn1mvlR9vwYfC5i8EXIKgQjnqTHVMewowVisKT14
+- **Babyfather (Dean Blunt) — "BBF" Hosted by DJ Escrow** (`babyfather-dean-blunt-bbf-hosted-by-dj-escrow`). Источники не нашли идентичность релиза.
+    - неправильный нейминг в исходниках, должно быть Babyfather — "BBF" Hosted by DJ Escrow: https://www.discogs.com/master/983983-Babyfather-BBF-Hosted-By-DJ-Escrow 
+- **Baptisma — Pes** (`baptisma-pes`). Источники не нашли идентичность релиза.
+    - EP в конце опциональный, deadwax должен уметь такое парсить: https://www.discogs.com/master/1750316-Baptisma-Pes-EP
+- **Blood Orange — Smoke (Yves Tumor Remix)** (`blood-orange-smoke-yves-tumor-remix`). Источники не нашли идентичность релиза.
+    - пропусти этот
+- **Blue Iverson (Dean Blunt) — Hotep** (`blue-iverson-dean-blunt-hotep`). Источники не нашли идентичность релиза.
+    - неправильный нейминг в исходниках, должно быть Blue Iverson — Hotep: https://www.discogs.com/release/10941804-Blue-Iverson-Hotep
+- **Buck 65 — Centaur** (`buck-65-centaur`). Источники не нашли идентичность релиза.
+    - неправильный нейминг в исходниках, должно быть Buck 65 — The Centaur: https://www.discogs.com/release/60064-Buck65-The-Centaur
+- **Bufiman — Running** (`bufiman-running`). Источники не нашли идентичность релиза.
+    - ищи `Running EP` на Versatile Records. Все три трека совпадают с архивным плейлистом. <https://www.beatport.com/release/running-ep/1465021>
+- **Burial — Pre Dawn / Indoors / Rodent** (`burial-pre-dawn-indoors-rodent`). Источники не нашли идентичность релиза.
+    - раздели на `Pre Dawn / Indoors` на NonPlus и `Rodent` на Hyperdub. В архиве по два трека с каждого сингла. <https://ra.co/news/40164>, <https://hyperdub.net/products/burial-rodent>
+- **Butterfly Child — Peel Session** (`butterfly-child-peel-session`). Источники не нашли идентичность релиза.
+    - сессия John Peel, записанная 12 января 1992 года. Коммерчески не издавалась. Привяжи к бутлегу MusicBrainz `1992-01-12: Peel Session`: все четыре трека совпадают. <https://musicbrainz.org/release/ee93daa3-5ff4-4ad2-a3ef-c6e9f5909cd0>, <https://peel.fandom.com/wiki/Butterfly_Child>
+- **Cando — Bleak** (`cando-bleak`). Источники не нашли идентичность релиза.
+    - привяжи к синглу `Bleak / Sundown`. В архивном плейлисте есть все три трека, включая `Bleak Dub`. <https://cando.bandcamp.com/album/bleak-sundown>
+- **Chayell — It's Never Too Hot Extended** (`chayell-it-s-never-too-hot-extended`). Источники не нашли идентичность релиза.
+    - ищи `It’s Never Too Hot` по каталогу артиста. Убери `Extended` из запроса. <https://www.micrart.com/chayell/its-never-too-hot>
+- **Christian Jay — Contrail / 117** (`christian-jay-contrail-117`). Источники не нашли идентичность релиза.
+    - ищи `Contrail` на Idle Hands, каталожный номер `IDLE039`. `117` — второй трек этого сингла. <https://hopestreet.kudosrecords.co.uk/release/idle039/christian-jay-contrail.html>
+- **Daniel Vallancien & Phillippe Maté — Maté / Vallancien** (`daniel-vallancien-and-phillippe-mate-mate-vallancien`). Источники не нашли идентичность релиза.
+    - используй кредит `Philippe Maté / Daniel Vallancien` с написанием и порядком артистов как у Saravah. <https://www.saravah.fr/actualite/philippe-mate-daniel-vallancien>
+- **Data — Accumultor (1980-85)** (`data-accumultor-1980-85`). Источники не нашли идентичность релиза.
+    - исправь опечатку на `Accumulator`. Пост UYEBAR указывает это название и описывает последовательность треков сборника. <https://vk.com/wall-109302706_2618>, <https://critiquebrainz.org/release-group/4cff0321-99c9-3193-a766-55831d227792>
+- **David Bowie — Lazarus OST (CD2)** (`david-bowie-lazarus-ost-cd2`). Источники не нашли идентичность релиза.
+    - привяжи к диску 2 издания `Lazarus (Original Cast Recording)` 2016 года. В посте UYEBAR речь о трёх новых песнях со второго диска. В плейлисте вместо `When I Met You` стоит `Lazarus`. <https://vk.com/wall-109302706_810>, <https://vk.com/music/playlist/-109302706_79994019>, <https://www.davidbowie.com/2016?offset=1475020800000>
+- **Dean Blunt & Jonatanleandoer127 — Fronto Kings** (`dean-blunt-and-jonatanleandoer127-fronto-kings`). Источники не нашли идентичность релиза.
+    - релиза в каталогах нет: это одно девятиминутное видео на YouTube-канале jonatan leandoer127. Оставь карточку без внешней идентичности. <https://ra.co/news/37197>
+- **Deejay Xanax — Edr004** (`deejay-xanax-edr004`). Источники не нашли идентичность релиза.
+    - используй название `no title whatsoever`, а `EDR004` — как каталожный номер. <https://exoticdancerecords.bandcamp.com/album/no-title-whatsoever>, <https://ra.co/reviews/19726>
+- **Dennis Johnson performed by R. Andrew Lee — November** (`dennis-johnson-performed-by-r-andrew-lee-november`). Источники не нашли идентичность релиза.
+    - ищи под кредитом исполнителя `R. Andrew Lee` и названием `Dennis Johnson: November`. <https://irritablehedgehog.bandcamp.com/album/dennis-johnson-november-2>
+- **Diamanda Galás — All The Way / At Saint Thomas the Apostle Harlem** (`diamanda-galas-all-the-way-at-saint-thomas-the-apostle-harlem`). Источники не нашли идентичность релиза.
+    - раздели на `All the Way` и `At Saint Thomas the Apostle Harlem`. В VK первые шесть треков относятся к первому альбому, следующие восемь — ко второму. <https://vk.com/music/playlist/-109302706_85332679>, <https://diamandagalas.bandcamp.com/album/all-the-way-2>, <https://diamandagalas.bandcamp.com/album/at-saint-thomas-the-apostle-harlem>
+- **DJ Sotofett & Maimouna Haugen — C'Est L'Aventure / Dub Off** (`dj-sotofett-and-maimouna-haugen-c-est-l-aventure-dub-off`). Источники не нашли идентичность релиза.
+    - раздели на `C’est L’Aventure` и `Dub Off`. В архиве две версии с первого сингла и три трека со второго. <https://vk.com/music/playlist/-109302706_85333368>, <https://boomkat.com/products/c-est-l-aventure>, <https://honestjons.com/shop/artist/DJ_Sotofett/release/Dub_Off>
+- **Duppy Gun Productions — FRESH CLIPP'D** (`duppy-gun-productions-fresh-clipp-d`). Источники не нашли идентичность релиза.
+    - ищи сборник как `Various Artists — FRESH CLIPP’D` с лейблом Duppy Gun. <https://duppygun.bandcamp.com/album/fresh-clippd>
+- **Duppy Gun Productions — Miro Tape** (`duppy-gun-productions-miro-tape`). Источники не нашли идентичность релиза.
+    - привяжи к кассете Bokeh Versions `BKV019` с двумя сторонами. <https://vk.com/music/playlist/-109302706_85333131>, <https://jayglassdubs.bandcamp.com/album/miro-tape-bkv019>
+- **E.R.P. — Ancient Lights (Hubble Telescope Series Vol. 2)** (`e-r-p-ancient-lights-hubble-telescope-series-vol-2`). Источники не нашли идентичность релиза.
+    - исправь название на `Ancient Light (Hubble Telescope Series Vol. II)`. Все четыре архивных трека совпадают с изданием Solar One Music. <https://vk.com/music/playlist/-109302706_79942824>, <https://ra.co/reviews/18887>
+- **Elmo Crumb — I'm Still Dizzy / I Man A Canary Bird** (`elmo-crumb-i-m-still-dizzy-i-man-a-canary-bird`). Источники не нашли идентичность релиза.
+    - ищи сингл под основным названием `I’m Still Dizzy` на The Trilogy Tapes. Архивное название перечисляет обе стороны. <https://ra.co/reviews/20189>
+- **Empire — My Imagination / This Is My Word / Talk Free** (`empire-my-imagination-this-is-my-word-talk-free`). Источники не нашли идентичность релиза.
+    - раздели на три сингла Parlophone 1988 года: `My Imagination` (b/w `Big City`), `This Is My Word` (b/w `Behind Closed Doors`) и `Talk Free` (b/w `Give Me Some Time`). В VK по два трека с каждого. В Discogs артист значится как `Empire (5)`. <https://www.discogs.com/master/204826-Empire-My-Imagination>, <https://recordsale.de/en/artists/empire/albums/this-is-my-word>, <https://recordsale.de/en/artists/empire/albums/talk-free>
+- **Escape From New York — Singles Collection** (`escape-from-new-york-singles-collection`). Источники не нашли идентичность релиза.
+    - привяжи к неофициальному 12" `Singles Collection` 2010 года (`ESCAPEFROMNY1`). Совпадают `Fire In My Heart`, `Won't Be Your Fool` и `Slow Beat (Dance Mix)`. Эдиты и ремиксы в конце плейлиста — добавленные треки. <https://www.discogs.com/release/2320584-Escape-From-New-York-Singles-Collection>
+- **Felbm — Tape 1 & 2** (`felbm-tape-1-and-2`). Источники не нашли идентичность релиза.
+    - привяжи к совместному изданию `Tape 1 / Tape 2`. <https://felbm.bandcamp.com/album/tape-1-tape-2-full-album>
+- **Fleetwood Mac — Task** (`fleetwood-mac-task`). Источники не нашли идентичность релиза.
+    - исправь опечатку, правильно `Tusk` (1979). <https://www.fleetwoodmacofficial.com/album/tusk>
+- **Floating Points — Mojave Desert** (`floating-points-mojave-desert`). Источники не нашли идентичность релиза.
+    - ищи `Reflections: Mojave Desert`. В архивном плейлисте есть основной треклист и непрерывный микс. <https://www.luakabop.com/artists/floating-points>, <https://music.apple.com/us/album/reflections-mojave-desert/1223604159>
+- **Glasser — Interiors & Shape Remixes** (`glasser-interiors-and-shape-remixes`). Источники не нашли идентичность релиза.
+    - раздели на альбом `Interiors` и EP `Shape Remixes`. В посте UYEBAR автор прямо описывает оба издания. <https://vk.com/wall-109302706_3018>, <https://www.truepanther.com/artists/glasser>, <https://www.spin.com/2014/04/glasser-shape-remixes-dance-tracks-of-the-week/>
+- **Goblin — Phenomena Score** (`goblin-phenomena-score`). Источники не нашли идентичность релиза.
+    - привяжи к 16-трековому CD Cinevox 1997 года `CD MDF 303`. В конце архивного треклиста идут три характерные бонусные версии этого издания. <https://vk.com/music/playlist/-109302706_85333111>, <https://winyle-online.pl/wydawnictwo/a794a271/goblin-phenomena-the-complete-original-instrumental-sound-track-album-cd-reedycja-remastering-caly-swiat-1997>
+- **Goldie/Burial — Inner City Life** (`goldie-burial-inner-city-life`). Источники не нашли идентичность релиза.
+    - в архиве только ремикс Burial. Привяжи к `Inner City Life 2017` на Metalheadz, каталожный номер `META057S`. <https://vk.com/music/playlist/-109302706_85330114>, <https://www.metalheadz.co.uk/vinyl/meta057s>
+- **Henry Wu & Earl Jeffers — Projections / Hi-Life** (`henry-wu-and-earl-jeffers-projections-hi-life`). Источники не нашли идентичность релиза.
+    - привяжи к двухтрековому EP `Projections` на MCDE. Оба трека совпадают. <https://vk.com/music/playlist/-109302706_85332836>, <https://ra.co/reviews/22097>, <https://lighthouserecords.jp/?pid=127567903>
+- **Hieroglyphic Being — The Language of Strings Parts 1 & 2** (`hieroglyphic-being-the-language-of-strings-parts-1-and-2`). Источники не нашли идентичность релиза.
+    - раздели на `The Language Of Strings` и `The Language Of Strings Vol. 2`. <https://hieroglyphicbeingofficial.bandcamp.com/album/the-language-of-strings>, <https://hieroglyphicbeingofficial.bandcamp.com/album/the-language-of-strings-vol-2>, <https://watmm-archive.com/t/95226/1>
+- **Hype Williams — guccistreams 2 / chalice** (`hype-williams-guccistreams-2-chalice`). Источники не нашли идентичность релиза.
+    - раздели на четырёхтрековый `guccistreams 2` и семитрековый `Chalice`. Пост UYEBAR подтверждает состав обоих релизов. <https://vk.com/wall-109302706_1220>, <https://ra.co/news/37897>, <https://www.factmag.com/2017/01/19/hype-williams-release-chalice/>
+- **HZ kto — -** (`hz-kto`). Источники не нашли идентичность релиза.
+    - релиза в каталогах нет: пост описывает анонимный файл, который прислал подписчик. Оставь карточку без внешней идентичности. <https://vk.com/wall-109302706_2914>
+- **Iration Steppas Meet D. Rootical — Original Dub D.A.T.** (`iration-steppas-meet-d-rootical-original-dub-d-a-t`). Источники не нашли идентичность релиза.
+    - привяжи к 15-трековому CD `ISCD 005` (Iration Steppa, 1996). Все треки из VK есть только на CD. В VK имя артиста обрезано до `D. Rootic`. <https://www.discogs.com/release/110564-Iration-Steppas-Meet-D-Rootical-Original-Dub-DAT>
+- **Iгор Цимбровський — Прийди Янголе** (`igor-tsimbrovskiy-priydi-yangole`). Источники не нашли идентичность релиза.
+    - добавь `Ihor Tsymbrovsky — Come, Angel` как вариант для поиска. <https://kontaktaudio.bandcamp.com/album/come-angel>
+- **J. Tijn — Flingway 1 & 2** (`j-tijn-flingway-1-and-2`). Источники не нашли идентичность релиза.
+    - раздели на `Flingway 1` и `Flingway 2`. <https://jtijn1.bandcamp.com/album/flingway-1>, <https://jtijn1.bandcamp.com/album/flingway-2>
+- **Jai Paul — Leak 04-13 (Bait Ones) / Do You Love Her Now** (`jai-paul-leak-04-13-bait-ones-do-you-love-her-now`). Источники не нашли идентичность релиза.
+    - раздели на `Leak 04-13 (Bait Ones)` и `Do You Love Her Now / He`. Последние два трека плейлиста составляют отдельный сингл. <https://vk.com/music/playlist/-109302706_85333560>, <https://music.apple.com/us/album/leak-04-13-bait-ones/1465710066>, <https://music.apple.com/us/album/do-you-love-her-now-he-single/1465709658>
+- **Janet Jackson — Love Will Never Do** (`janet-jackson-love-will-never-do`). Источники не нашли идентичность релиза.
+    - привяжи к американскому CD-синглу `Love Will Never Do (Without You)` (A&M `75021 7444`, 1990). Все три микса из VK есть в его треклисте. <https://www.discogs.com/release/1429665>, <https://www.discogs.com/master/92696-Janet-Jackson-Love-Will-Never-Do-Without-You>
+- **Jean C. Roche — Birds of the Alps (Oiseaux des Alpes)** (`jean-c-roche-birds-of-the-alps-oiseaux-des-alpes`). Источники не нашли идентичность релиза.
+    - ищи `Oiseaux des Alpes – Guide sonore` на Frémeaux, каталожный номер `FA628`. <https://vk.com/music/playlist/-109302706_85333574>, <https://www.fremeaux.com/fr/2949-oiseaux-des-alpes-guide-sonore-3448960262828-fa628.html>
+- **Jo Bisso — Love Somebody / Disco Queen** (`jo-bisso-love-somebody-disco-queen`). Источники не нашли идентичность релиза.
+    - раздели на альбомы `Love Somebody` (1977) и `Disco Queen` (1978). Первые пять треков VK относятся к первому, последние четыре (`Play Me`, `I Wanna Dance`, `Love Beat`, `If You Should Leave Me`) — ко второму. `Music For Pleasure` — французское переиздание `Disco Queen` 1980 года. <https://rateyourmusic.com/release/album/jo-bisso/love-somebody/>, <https://www.discogs.com/release/465486-Jo-Bisso-Disco-Queen>
+- **John Daly — Safe** (`john-daly-safe`). Источники не нашли идентичность релиза.
+    - привяжи к четырёхтрековому `Safe EP` на Craigie Knowes, `CKNOWEP16`. <https://vk.com/music/playlist/-109302706_85333632>, <https://wordandsound.net/release/116100-cknowep16-John-Daly-Safe-EP>
+- **John T. Gast — Young Druid** (`john-t-gast-young-druid`). Источники не нашли идентичность релиза.
+    - ищи `YOUNG DRUID` под кредитом `Young Druid` по странице 5 Gate Temple. <https://vk.com/music/playlist/-109302706_85332654>, <https://5gatetemple.bandcamp.com/album/young-druid>
+- **Jordan Rakei — Nerve** (`jordan-rakei-nerve`). Источники не нашли идентичность релиза.
+    - привяжи к `Nerve EP`. Оригинал, акустическая версия и ремикс Ross From Friends совпадают с треклистом Ninja Tune. <https://vk.com/music/playlist/-109302706_85332754>, <https://ninjatune.net/release/jordan-rakei/nerve-ep>
+- **Joël Vandroogenbroeck — Lemuria** (`joel-vandroogenbroeck-lemuria`). Источники не нашли идентичность релиза.
+    - `Lemuria` — первый трек, а не название. Привяжи к библиотечному LP `Lost Continents` (Coloursound Library `CS8`, 1980): все 15 треков совпадают. <https://www.discogs.com/master/784100>, <https://music.apple.com/gb/album/lost-continents/1252777409>
+- **Julianna Barwick — St. Apolonia** (`julianna-barwick-st-apolonia`). Источники не нашли идентичность релиза.
+    - привяжи к альбому `Will`. `St. Apolonia` открывает совпадающий девятитрековый альбом. <https://vk.com/music/playlist/-109302706_73500165>, <https://juliannabarwick.bandcamp.com/album/will>
+- **Kasper Marott — Keflavik** (`kasper-marott-keflavik`). Источники не нашли идентичность релиза.
+    - привяжи к `Keflavik EP`, в котором также есть `Megatu` и `Microworld`. <https://kaspermarott.bandcamp.com/album/keflavik-ep>
+- **Kettenkarussell — Insecurity Guards** (`kettenkarussell-insecurity-guards`). Источники не нашли идентичность релиза.
+    - исправь название на `Insecurity Guard`, каталожный номер Giegling `GLGLP06`. <https://vk.com/music/playlist/-109302706_85332625>, <https://yoyaku.io/release/glglp06/>
+- **King Crimson — The Nightwatch: Live At The Amsterdam Concertgebouw 11-12-1973** (`king-crimson-the-nightwatch-live-at-the-amsterdam-concertgebouw-11-12-1973`). Источники не нашли идентичность релиза.
+    - исправь название на `The Night Watch` и дату концерта на 23 ноября 1973 года. <https://static.qobuz.com/goodies/90/000120109.pdf>
+- **King Doudou — Edits Vol. 1, 2, 3** (`king-doudou-edits-vol-1-2-3`). Источники не нашли идентичность релиза.
+    - раздели на три тома с Bandcamp артиста, по три трека в порядке плейлиста: Vol. 1 (10 мая 2017), Vol. 2 (17 мая), Vol. 3 (25 мая). <https://kingdoudou.bandcamp.com/album/king-doudou-edits-vol-1>, <https://kingdoudou.bandcamp.com/album/king-doudou-edits-vol-3>
+- **KOKOKO! — Azo Toke / Remixes** (`kokoko-azo-toke-remixes`). Источники не нашли идентичность релиза.
+    - раздели на двухтрековый сингл `Azo Toke` и отдельный `Remixes`. В VK три трека второго релиза записаны без указания ремиксеров. Пост UYEBAR прямо ссылается на сборник ремиксов. <https://vk.com/wall-109302706_2790>, <https://kokokomusic.bandcamp.com/album/azo-toke>, <https://kokokomusic.bandcamp.com/album/remixes>
+- **KOKOKO! — Tokoliana / L.O.V.E. / Tongos'a / Likolo** (`kokoko-tokoliana-l-o-v-e-tongos-a-likolo`). Источники не нашли идентичность релиза.
+    - раздели на два двухтрековых сингла, `Tokoliana / L.O.V.E.` и `Tongos'a / Likolo`. <https://vk.com/music/playlist/-109302706_85332680>, <https://kokokomusic.bandcamp.com/album/tokoliana-l-o-v-e>, <https://kokokomusic.bandcamp.com/album/tongosa-likolo>
+- **Krikor — Building Arnold Schwarzenegger** (`krikor-building-arnold-schwarzenegger`). Источники не нашли идентичность релиза.
+    - ищи под кредитом `Krikor Kouchian`. Все 21 трек совпадают с саундтреком 2019 года. <https://krikor.bandcamp.com/album/building-arnold-schwarzenegger>
+- **Laurel Halo — Dust (pre-release)** (`laurel-halo-dust-pre-release`). Источники не нашли идентичность релиза.
+    - ищи официальный альбом `Dust`, убрав архивную пометку `pre-release` из запроса. <https://laurelhalo.bandcamp.com/album/dust>
+- **Life Size Maps — Excavate** (`life-size-maps-excavate`). Источники не нашли идентичность релиза.
+    - это пятитрековый EP `Excavate`, в каталогах его нет. Оставь карточку без внешней идентичности. <https://bushwickdaily.com/music-and-nightlife/663-noise-pop-trio-life-size-maps-releases-new-album/>
+- **Lolina (Inga Copeland) — Lolita** (`lolina-inga-copeland-lolita`). Источники не нашли идентичность релиза.
+    - используй кредит и название `Lolina — Lolita EP`. <https://lolina.bandcamp.com/album/lolita-ep>
+- **Maggie Herron — Another Wish** (`maggie-herron-another-wish`). Источники не нашли идентичность релиза.
+    - привяжи к полному синглу `Another Wish / Holdin’ On`. <https://alohagotsoul.bandcamp.com/album/another-wish-holdin-on>
+- **Marcello Napoletano Presents Ra Toth And The Brigantes Orchestra — Introspettivo** (`marcello-napoletano-presents-ra-toth-and-the-brigantes-orchestra-introspettivo`). Источники не нашли идентичность релиза.
+    - привяжи к трёхтрековому `Introspettivo EP` на Berceuse Heroique. <https://vk.com/music/playlist/-109302706_85333097>, <https://www.normanrecords.com/records/156686-marcello-napoletano-presents-ra-toth-introspettivo-ep>
+- **Marcus Lavie — Swansong** (`marcus-lavie-swansong`). Источники не нашли идентичность релиза.
+    - привяжи к `Swansong - EP` (Maquette, 22 марта 2019). Все четыре трека совпадают. <https://www.amazon.com/Luvbirdz/dp/B07NDZZ3KC>, <https://www.beatport.com/label/maquette/72252/tracks>
+- **Massive Attack — Massive Attack V Mad Professor – Massive Attack V Mad Professor Part II (Mezzanine Remix Tapes '98)** (`massive-attack-massive-attack-v-mad-professor-massive-attack-v-mad-professor-par`). Источники не нашли идентичность релиза.
+    - убери повтор названия в исходнике, правильно `Massive Attack vs Mad Professor Part II (Mezzanine Remix Tapes ’98)`. <https://www.prnewswire.com/news-releases/massive-attack-vs-mad-professor-part-ii-mezzanine-remix-tapes-300902376.html>
+- **Micachu — Peace & Riding Through Drinking Harpo Dine** (`micachu-peace-and-riding-through-drinking-harpo-dine`). Источники не нашли идентичность релиза.
+    - используй кредит `Oliver Coates / Eliza McCarthy` и название `Micachu—Peace & Riding Through Drinking Harpo Dine` как на странице двухтрекового релиза. <https://olivercoateselizamccarthymicachu.bandcamp.com/album/micachu-peace-riding-through-drinking-harpo-dine>
+- **Minimal Afrika — Swamp** (`minimal-afrika-swamp`). Источники не нашли идентичность релиза.
+    - ищи `Swamp EP` с вариантом имени `Minimalafrika`. <https://ra.co/reviews/23168>, <https://oye-records.com/releases/minimalafrika-swamp-ep>
+- **Mixhell & Joe Goddard feat. Mutado Pintado — Crocodile Boots EP & Remixes** (`mixhell-and-joe-goddard-feat-mutado-pintado-crocodile-boots-ep-and-remixes`). Источники не нашли идентичность релиза.
+    - раздели на `Crocodile Boots` и `Crocodile Boots Remixes`. В архиве три трека с оригинального EP и четыре с издания ремиксов. <https://delayedrecords.bandcamp.com/album/mixhell-joe-goddard-feat-mutado-pintado-crocodile-boots>, <https://delayedrecords.bandcamp.com/album/mixhell-joe-goddard-feat-mutado-pintado-crocodile-boots-remixes>
+- **Mkwaju Ensemble — Ki-Motion / Mkwaju** (`mkwaju-ensemble-ki-motion-mkwaju`). Источники не нашли идентичность релиза.
+    - раздели на `KI-Motion` и `MKWAJU`. Плейлист содержит по шесть треков с каждого альбома. <https://wereleasewhateverthefuckwewantrecords.bandcamp.com/album/ki-motion>, <https://wereleasewhateverthefuckwewantrecords.bandcamp.com/album/mkwaju>
+- **Moor Mother x Mental Jewelry — Crime Waves** (`moor-mother-x-mental-jewelry-crime-waves`). Источники не нашли идентичность релиза.
+    - ищи по кредиту `Moor Mother & Mental Jewelry`. На Bandcamp артиста есть шеститрековый EP из архива. <https://vk.com/music/playlist/-109302706_85332638>, <https://moormother.bandcamp.com/album/crime-waves>
+- **Mountainhood — Thunderpaint the Stone Horse Electric** (`mountainhood-thunderpaint-the-stone-horse-electric`). Источники не нашли идентичность релиза.
+    - привяжи к LP Time-Lag `TLR-RR-006` (март 2009). Все десять треков совпадают по порядку. В VK `Twilight Walker` записан как `The Light Hd-Aik-Er`, остальные названия искажены незначительно. <https://www.discogs.com/release/1770485-Mountainhood-Thunderpaint-The-Stone-Horse-Electric>
+- **Mumdance & Logos — Different Circles** (`mumdance-and-logos-different-circles`). Источники не нашли идентичность релиза.
+    - ищи как сборник `Various Artists — Mumdance and Logos Present Different Circles`, `DIFFLP001`. Mumdance и Logos указаны как составители. <https://www.mumdance.com/differentCircles/difflp001>
+- **My Girlfriend — Apron** (`my-girlfriend-apron`). Источники не нашли идентичность релиза.
+    - используй название `Apron EP`. <https://mygirlfriendsp.bandcamp.com/album/apron-ep>
+- **Nathan Micay — Never Rhythm Game** (`nathan-micay-never-rhythm-game`). Источники не нашли идентичность релиза.
+    - привяжи к полному синглу `Never Rhythm Game b/w Team Player`. <https://nathanmicay.bandcamp.com/album/never-rhythm-game-b-w-team-player>
+- **Neurotribe — Life Recorder** (`neurotribe-life-recorder`). Источники не нашли идентичность релиза.
+    - привяжи к четырёхтрековому EP `Life Recorder` на Acting Press. <https://inverted-audio.com/neurotribe-up-next-on-acting-press-with-life-recorder-ep/>
+- **Octo Octa — My Feelings Towards You / New Paths** (`octo-octa-my-feelings-towards-you-new-paths`). Источники не нашли идентичность релиза.
+    - раздели на `My Feelings Towards You EP` и `New Paths` (`ARGOT019`). `Hidden Truth` и `New Paths` в VK относятся ко второму релизу. <https://vk.com/music/playlist/-109302706_85332610>, <https://oye-records.com/releases/octo-octa-my-feelings-towards-you-ep>, <https://www.redeyerecords.co.uk/vinyl/85894-argot019-octo-octa-new-paths/>
+- **Oshana — Arcadia** (`oshana-arcadia`). Источники не нашли идентичность релиза.
+    - ищи `Arcadia EP`, дебютный релиз Partisan. <https://ra.co/news/36777>
+- **Palmistry — Ascensión** (`palmistry-ascension`). Источники не нашли идентичность релиза.
+    - привяжи к микстейпу `Ascensión`, который артист издал сам 13 ноября 2014 года. Все девять треков совпадают. <https://www.discogs.com/release/6303175>
+- **Panda Bear — Buyos** (`panda-bear-buyos`). Источники не нашли идентичность релиза.
+    - исправь опечатку, правильно `Buoys`. <https://en.dominomusic.com/releases/panda-bear/buoys/lp>
+- **Paranoid London — Give Me The / Our Man Though** (`paranoid-london-give-me-the-our-man-though`). Источники не нашли идентичность релиза.
+    - привяжи к 12" `Give Me The / Our Man Though` (`PLW001`, 2 декабря 2016). <https://bleep.com/release/77952-paranoid-london-give-me-the-our-man-though>
+- **Paranoid London — We Come To Rock / Buck Stoppin** (`paranoid-london-we-come-to-rock-buck-stoppin`). Источники не нашли идентичность релиза.
+    - привяжи к 12" `We Come To Rock` (`PDON007`, июль 2016). `Buck Stoppin` — сторона B. <https://www.discogs.com/release/8782938>, <https://ra.co/reviews/19588>
+- **Paranoid London — We Come to Rock / Give Me The** (`paranoid-london-we-come-to-rock-give-me-the`). Источники не нашли идентичность релиза.
+    - пост описывает обе пластинки 2016 года. Не создавай отдельную карточку: привяжи текст поста к двум карточкам выше, `We Come To Rock` и `Give Me The / Our Man Though`. <https://vk.com/wall-109302706_1248>
+- **Peter Broderick & Friends — Play Arthur Russell** (`peter-broderick-and-friends-play-arthur-russell`). Источники не нашли идентичность релиза.
+    - ищи под артистом `Peter Broderick` и полным названием `Peter Broderick & Friends Play Arthur Russell`. Все десять треков совпадают. <https://vk.com/music/playlist/-109302706_85333335>, <https://peterbroderickmusic.bandcamp.com/album/peter-broderick-friends-play-arthur-russell>
+- **Phil Collins — Greatest Hits** (`phil-collins-greatest-hits`). Источники не нашли идентичность релиза.
+    - привяжи к неофициальному болгарскому CD `Greatest Hits` (Sunburst, 1994). Все 15 треков совпадают по составу и порядку. Официального сборника с таким треклистом нет. <https://www.discogs.com/release/4855039-Phil-Collins-Greatest-Hits>
+- **Phillipi & Rodrigo — Karma / Mantra** (`phillipi-and-rodrigo-karma-mantra`). Источники не нашли идентичность релиза.
+    - раздели на `Karma / Gueto de Gent` и `Mantra / New Beach`. Все четыре архивных трека распределяются между двумя синглами. <https://vk.com/music/playlist/-109302706_85333145>, <https://phillipirodrigo.bandcamp.com/album/karma-gueto-de-gent>, <https://phillipirodrigo.bandcamp.com/album/mantra-new-beach>
+- **Prince of Denmark / Traumprinz / DJ Metatron — DJ Mixes** (`prince-of-denmark-traumprinz-dj-metatron-dj-mixes`). Источники не нашли идентичность релиза.
+    - это подборка подкастов и живых сетов 2012–2018 годов, а не релиз. Оставь карточку без внешней идентичности. <https://vk.com/music/playlist/-109302706_85332918>
+- **Radiohead — OK Computer OKNOTOK (Pre-Release)** (`radiohead-ok-computer-oknotok-pre-release`). Источники не нашли идентичность релиза.
+    - ищи `OK Computer OKNOTOK 1997 2017`, убрав архивную пометку `Pre-Release` из запроса. <https://music.apple.com/us/album/ok-computer-oknotok-1997-2017/1239489060>
+- **Ramzi — Phobiza "Dia"** (`ramzi-phobiza-dia`). Источники не нашли идентичность релиза.
+    - используй полное название `Phobiza ‘Dia’ vol.1`. <https://ramzi1.bandcamp.com/album/phobiza-dia-vol-1-2>
+- **Ramzi — Phobiza "Noite"** (`ramzi-phobiza-noite`). Источники не нашли идентичность релиза.
+    - используй полное название `Phobiza "Noite" Vol. 2`. <https://moodhut.bandcamp.com/album/phobiza-noite-vol-2>
+- **Red Axes — Trips #1: In Africa; Trips #2: In Vietnam** (`red-axes-trips-1-in-africa-trips-2-in-vietnam`). Источники не нашли идентичность релиза.
+    - раздели на `Trips #1: Africa` и `Trips #2: Vietnam`. В плейлисте три трека с первого EP и четыре со второго. <https://red-axes.bandcamp.com/album/trips-1-africa>, <https://red-axes.bandcamp.com/album/trips-2-vietnam>
+- **Reiko and Tori Kudo — Light** (`reiko-and-tori-kudo-light`). Источники не нашли идентичность релиза.
+    - ищи под кредитом `Reiko Kudo, Tori Kudo`. Все семь треков совпадают с альбомом `Light` на Siwa (CD `SCD801`, LP `SLP801`). <https://www.discogs.com/master/341781-Reiko-Kudo-Tori-Kudo-Light>
+- **Roberto Auser — Color of Your Soul / Eclipse** (`roberto-auser-color-of-your-soul-eclipse`). Источники не нашли идентичность релиза.
+    - раздели на 12" `Color Of Your Soul` (Pinkman `PNKMN21`, 2017) и `Eclipse` (Pinkman `PNKMN002`, 2013). Первые три трека VK — первый релиз, последние три — второй. <https://pinkman.bandcamp.com/album/color-of-your-soul>, <https://www.juno.co.uk/artists/Roberto+Auser?show_out_of_stock=1>
+- **Ron Trent Presents Prescription — Word, Sound & Power** (`ron-trent-presents-prescription-word-sound-and-power`). Источники не нашли идентичность релиза.
+    - ищи под артистом `Ron Trent` и названием `Prescription: Word, Sound & Power`. <https://rontrentrh.bandcamp.com/album/prescription-word-sound-power>
+- **Ross Alexander — Memorias Vol. 1 & 2** (`ross-alexander-memorias-vol-1-and-2`). Источники не нашли идентичность релиза.
+    - раздели на `Memorias Vol.1 - Bugandan Sacred Places` и `Memorias Vol.2: High Atlas to the Sahara Desert`. <https://vk.com/music/playlist/-109302706_85333726>, <https://sucatatapes.bandcamp.com/album/memorias-vol-1-bugandan-sacred-places>, <https://discrepant.bandcamp.com/album/memorias-vol-2-high-atlas-to-the-sahara-desert>
+- **Roy Montgomery — R M H Q** (`roy-montgomery-r-m-h-q`). Источники не нашли идентичность релиза.
+    - привяжи архивный треклист к 30-трековому комплекту `R M H Q - HEADQUARTERS`. <https://vk.com/music/playlist/-109302706_81452133>, <https://badabingrecords.bandcamp.com/album/r-m-h-q-headquarters>
+- **Run The Jewels — RTJ 3** (`run-the-jewels-rtj-3`). Источники не нашли идентичность релиза.
+    - сопоставляй `RTJ 3` с `Run The Jewels 3`. Артист использует обе формы. <https://uk-store.runthejewels.com/products/rtj3>, <https://runthejewels.bandcamp.com/album/run-the-jewels-3-2>
+- **Róisín Murphy — All My Dreams / Innocence / Plaything / Like** (`roisin-murphy-all-my-dreams-innocence-plaything-like`). Источники не нашли идентичность релиза.
+    - раздели на `All My Dreams / Innocence` и `Plaything / Like`. Четыре трека в VK соответствуют двум синглам. <https://vk.com/music/playlist/-109302706_85332968>, <https://www.thevinylfactory.com/product/roisin-murphy-all-my-dreams-innocence>, <https://boomkat.com/artists/roisin-murphy/releases/i2d63bem/plaything-like>
+- **Scott Walker — Scott Walker - The Childhood of a Leader** (`scott-walker-scott-walker-the-childhood-of-a-leader`). Источники не нашли идентичность релиза.
+    - убери повтор имени артиста из названия, правильно `Scott Walker — The Childhood of a Leader`. <https://www.scottwalkermusic.com/scott-walker-soundtracks/the-childhood-of-a-leader>
+- **Segue — Pacifica / Over The Mountains** (`segue-pacifica-over-the-mountains`). Источники не нашли идентичность релиза.
+    - раздели на `Pacifica` и `Over The Mountains`, оба изданы Silent Season. <https://vk.com/music/playlist/-109302706_85333686>, <https://silentseason.bandcamp.com/album/pacifica-sscd13>, <https://silentseason.bandcamp.com/album/over-the-mountains>
+- **Serge Fabriano Présente Digital Caresse — Demain** (`serge-fabriano-presente-digital-caresse-demain`). Источники не нашли идентичность релиза.
+    - используй `Digital Caresse — Demain`, сохранив Serge Fabriano как вариант кредита для поиска. <https://digitalcaresse.bandcamp.com/album/demain>, <https://www.mrbongo.com/products/serge-fabriano-digital-caresse-vinyl-ep>
+- **Signor Benedick The Moor — Toybox** (`signor-benedick-the-moor-toybox`). Источники не нашли идентичность релиза.
+    - ищи под кредитом `SB The Moor`. <https://deathbombarc.bandcamp.com/album/toybox>
+- **Snorre Magnar Solberg & Kristoffer Drevdal / DJ Fett Burger — No-No 4** (`snorre-magnar-solberg-and-kristoffer-drevdal-dj-fett-burger-no-no-4`). Источники не нашли идентичность релиза.
+    - привяжи к сплиту `No-No 4` на Club No-No по двум сторонам пластинки. <https://vk.com/music/playlist/-109302706_81324948>, <https://oye-records.com/releases/snorre-magnar-solberg-kristoffer-drevdal-dj-fe-no-no-4>
+- **Sound Stream — 7 Singles** (`sound-stream-7-singles`). Источники не нашли идентичность релиза.
+    - раздели на семь 12" лейбла Sound Stream, `SST01`–`SST07`, в порядке плейлиста. Подтверждены `Good Soul` (`SST01`, 4 трека), `Freakin'` (`SST02`, 4), `All Night` (`SST05`, 3) и `Julie's Theme` (`SST06`, с `Inferno`). Состав остальных сверь по каталогу. `All Night` уже есть отдельной карточкой, не дублируй её. <https://cyman-records.com/43_sound-stream>, <https://wordandsound.net/release/68034-SST05-Sound-Stream-All-Night>
+- **Steve Pepe — 2020** (`steve-pepe-2020`). Источники не нашли идентичность релиза.
+    - ищи по каталожному номеру Macadam Mambo `MMLP6006`. <https://macadammambo.bandcamp.com/album/mmlp6006-steve-pepe-2020>
+- **Supersilent — Supersilent 13** (`supersilent-supersilent-13`). Источники не нашли идентичность релиза.
+    - ищи альбом `13` с отдельным полем артиста `Supersilent`. <https://smalltownsupersound.com/news/supersilent-new-album-13-out-30-september/>
+- **The Sight Below — Glider (w/ Remixes)** (`the-sight-below-glider-w-remixes`). Источники не нашли идентичность релиза.
+    - выдели `Glider` с цифровым бонусом `Feeling Lost Forever`, трёхтрековый EP `No Place For Us` и восьмитрековый `Glider 10: Reworks`. Ремикс Eluvium укажи как отдельный трек с EP `Murmur`: из этого EP в архивную подборку попал только он. <https://vk.com/music/playlist/-109302706_85333284>, <https://en.wikipedia.org/wiki/Glider_%28The_Sight_Below_album%29>, <https://en.wikipedia.org/wiki/No_Place_for_Us>, <https://boomkat.com/artists/the-sight-below/releases/yqmc9jzj/murmur-w-eluvium-simon-scott-mixes>, <https://irisarri.bandcamp.com/album/glider-10-reworks-2>
+- **Thom Yorke — The Eraser & Remixes** (`thom-yorke-the-eraser-and-remixes`). Источники не нашли идентичность релиза.
+    - раздели на оригинальный альбом `The Eraser` и отдельный релиз `The Eraser Rmxs`. В VK по девять треков с каждого издания. <https://vk.com/music/playlist/-109302706_85333639>, <https://music.apple.com/us/album/the-eraser/161162568>, <https://music.apple.com/us/album/the-eraser-rmxs/1359514429>
+- **Various Artists — Blue 01-04** (`various-artists-blue-01-04`). Источники не нашли идентичность релиза.
+    - раздели на четыре EP серии `Blue` лейбла AD 93, в порядке плейлиста: `Blue 01` (Tessela / Lanark Artefax, 2 трека), `Blue 02` (SMX / Koehler, 2), `Blue 03` (upsammy / BFTT, 4 из 5 — без `Enin [desktop version]`), `Blue 04` (E-Talking / Laksa, 2). В VK у шести треков неверные артисты и названия, но длительности всех десяти совпадают с Bandcamp. <https://ad93.bandcamp.com/album/blue-01>, <https://ad93.bandcamp.com/album/blue-02>, <https://ad93.bandcamp.com/album/blue-03>, <https://ad93.bandcamp.com/album/blue-04>
+- **Various Artists — Chansons des mers froides** (`various-artists-chansons-des-mers-froides`). Источники не нашли идентичность релиза.
+    - исправь кредит на `Hector Zazou` и ищи также под названием `Songs from the Cold Seas`. <https://vk.com/music/playlist/-109302706_85333840>, <https://bjork.fr/Hector-Zazou-Chansons-des-mers-froides>
+- **Various Artists — Disco Not Disco 3** (`various-artists-disco-not-disco-3`). Источники не нашли идентичность релиза.
+    - привяжи к сборнику Strut, который в каталоге подписан `Disco Not Disco`. Сверяй по треклисту, начиная с `Launderette`. <https://vk.com/music/playlist/-109302706_74566834>, <https://strut.bandcamp.com/album/disco-not-disco>
+- **Various Artists — Gangster Doodles, Gangster Music Vol. 1** (`various-artists-gangster-doodles-gangster-music-vol-1`). Источники не нашли идентичность релиза.
+    - ищи `Gangster Doodles — Gangster Music Vol. 1` по кредиту сборника на Bandcamp. <https://gangsterdoodles.bandcamp.com/album/gangster-music-vol-1>
+- **Various Artists — Gqom Oh! Sampler** (`various-artists-gqom-oh-sampler`). Источники не нашли идентичность релиза.
+    - привяжи к четырёхтрековому `Gqom Oh! Sampler EP`. <https://vk.com/music/playlist/-109302706_71014627>, <https://soundsoftheuniverse.com/sjr/product/gqom-oh-gqom-oh-sampler-ep>
+- **Various Artists — Music From Mathematics (by Hieroglyphic Being)** (`various-artists-music-from-mathematics-by-hieroglyphic-being`). Источники не нашли идентичность релиза.
+    - убери `(by Hieroglyphic Being)` из названия. Это CD-сборник Mathematics Recordings `Music From Mathematics` (`MRICD003`), составитель — Hieroglyphic Being. Все 14 треков совпадают. <https://www.gridface.com/music-from-mathematics/>
+- **Various Artists — PDA COMPILATION VOLUME 1 - AND THE BEAT GOES ON** (`various-artists-pda-compilation-volume-1-and-the-beat-goes-on`). Источники не нашли идентичность релиза.
+    - ищи `PDA COMPILATION VOLUME 1 - AND THE BEAT GOES ON` с кредитом `PDA`. <https://pleasedontask.bandcamp.com/album/pda-compilation-volume-1-and-the-beat-goes-on>
+- **Various Artists — Plastic Dance 1: Domestic Synth Pop & Patchbay Punk** (`various-artists-plastic-dance-1-domestic-synth-pop-and-patchbay-punk`). Источники не нашли идентичность релиза.
+    - привяжи эту часть общего архивного плейлиста к сборнику `Plastic Dance: Volume One`. <https://vk.com/music/playlist/-109302706_85333518>, <https://www.finderskeepersrecords.com/shop/plastic-dance-volume-one-compiled-by-andy-votel-doug-shipton/>
+- **Various Artists — Plastic Dance 2: Domestic Synth Pop & Patchbay Punk** (`various-artists-plastic-dance-2-domestic-synth-pop-and-patchbay-punk`). Источники не нашли идентичность релиза.
+    - привяжи эту часть общего архивного плейлиста к сборнику `Plastic Dance 2`, каталожный номер Cache Cache `CACHE.021LP`. <https://vk.com/music/playlist/-109302706_85333518>, <https://www.forcedexposure.com/Catalog/va-plastic-dance-2-domestic-synth-pop-patchbay-punk-compiled-by-and-lp/CACHE.021LP.html>
+- **Various Artists — Red Waves: 1980-87 Eastern European Avant-Punk & Synthpop Rarities** (`various-artists-red-waves-1980-87-eastern-european-avant-punk-and-synthpop-rarit`). Источники не нашли идентичность релиза.
+    - это CD-подарок радиостанции WFMU 2007 года, составитель Jason Elbogen, лейбла нет. Сборник описан только на RYM. Укажи `WFMU` вместо `no label`. <https://rateyourmusic.com/release/comp/various-artists/red-waves-1980-87-eastern-european-avant-punk-and-synthpop-rarities/>
+- **Various Artists — Wake Up You Vol.1** (`various-artists-wake-up-you-vol-1`). Источники не нашли идентичность релиза.
+    - ищи `Wake Up You! (Vol. 1)` с подсказкой по лейблу `Now-Again Records`. <https://vk.com/music/playlist/-109302706_73826540>, <https://nowagainrecords.bandcamp.com/album/wake-up-you-vol-1>
+- **Various Artists — Welcome to Paradise Vol. I** (`various-artists-welcome-to-paradise-vol-i`). Источники не нашли идентичность релиза.
+    - привяжи эту часть общего архивного плейлиста к первому тому `Welcome To Paradise 89-93 (Vol. 1)` на Safe Trip. <https://vk.com/music/playlist/-109302706_85333151>, <https://safetrip.bandcamp.com/album/welcome-to-paradise-89-93-vol-1>
+- **Various Artists — Welcome to Paradise Vol. II** (`various-artists-welcome-to-paradise-vol-ii`). Источники не нашли идентичность релиза.
+    - привяжи эту часть общего архивного плейлиста ко второму тому `Welcome To Paradise 89-93 (Vol. 2)` на Safe Trip. <https://vk.com/music/playlist/-109302706_85333151>, <https://safetrip.bandcamp.com/album/welcome-to-paradise-89-93-vol-2>
+- **Various Artists — Welcome to Paradise Vol. III** (`various-artists-welcome-to-paradise-vol-iii`). Источники не нашли идентичность релиза.
+    - привяжи эту часть общего архивного плейлиста к третьему тому `Welcome To Paradise 89-93 (Vol. 3)` на Safe Trip. <https://vk.com/music/playlist/-109302706_85333151>, <https://safetrip.bandcamp.com/album/welcome-to-paradise-89-93-vol-3>
+- **Various Artists — YDLMIER 050** (`various-artists-ydlmier-050`). Источники не нашли идентичность релиза.
+    - используй `YDLMiER050` как точное обозначение 50-трекового сборника. <https://vk.com/music/playlist/-109302706_74806603>, <https://bostonhassle.com/various-artists-ydlmier050/>
+- **Various Artists (compiled by Dean Blunt) — Muggy Vol. 1** (`various-artists-compiled-by-dean-blunt-muggy-vol-1`). Источники не нашли идентичность релиза.
+    - ищи по кредиту `Dean Blunt` и названию `Muggy Vol.1`. <https://boomkat.com/artists/dean-blunt/releases/yfrwczdj/muggy-vol-1>, <https://www.qobuz.com/us-en/album/muggy-vol1-dean-blunt/wtr5s9jo5c5sb>
+- **Wacław Zimpel & Kuba Ziołek — Zimpel / Ziołek** (`waclaw-zimpel-and-kuba-ziolek-zimpel-ziolek`). Источники не нашли идентичность релиза.
+    - ищи под именем дуэта `Zimpel/Ziołek` и одноимённым названием релиза. <https://instantclassic.bandcamp.com/album/zimpel-zio-ek>
+- **Waffles — Waffles 001-007** (`waffles-waffles-001-007`). Источники не нашли идентичность релиза.
+    - раздели на семь 12" `WAFFLES001`–`WAFFLES007`, по два трека в порядке плейлиста: `001` Uganda / Uriah, `002` Macao / Spanish Fly, `003` Hankuri / 49 Gang, `005` Aqua Dolphin / Computer, `006` Poland Waffle / Croatia. `004` (Ca Va / Gaufre) и `007` (два Untitled) сверь по каталогу. <https://www.discogs.com/release/7505696>, <https://www.redeyerecords.co.uk/vinyl/86385-waffles006-waffles006-waffles006/>
+- **Yak — Termina / Umbra / Kaepora** (`yak-termina-umbra-kaepora`). Источники не нашли идентичность релиза.
+    - раздели на `Termina EP` и `Umbra / Kaepora`. В архиве первые пять треков относятся к EP, последние два — к синглу. <https://vk.com/music/playlist/-109302706_85333651>, <https://yaksound.bandcamp.com/album/termina-ep>, <https://yaksound.bandcamp.com/album/umbra-kaepora>
+- **Zru Vogue — Zruism** (`zru-vogue-zruism`). Источники не нашли идентичность релиза.
+    - ищи `Zruism: Zru Vogue 1980-84`. Совпадает весь архивный набор из 13 треков. <https://vk.com/music/playlist/-109302706_85333018>, <https://zruvogue.bandcamp.com/album/zruism-zru-vogue-1980-84>
+
+### Конфликт лейбла (38)
+
+- **Babyfather — 419** (`babyfather-419`). Найдено Babyfather — 419 (2016-11-25, Hyperdub). В запросе лейбл «self-released». [Карточка найденного издания](https://www.discogs.com/master/2018848).
+    - ошибка источника, правильно Hyperdub
+- **Bjarki — Б** (`bjarki-b`). Найдено Bjarki — "б" (2016-06-17, Trip Recordings). В запросе лейбл «трип». [Карточка найденного издания](https://open.spotify.com/album/2YSscPQ2CQgwEcAERdEgEV).
+    - Trip Recordings и трип это одно и то же, подумай, как мэтчить
+- **Bullion — Rooster** (`bullion-rooster`). Найдено Bullion — Rooster (2015-07-15, Ghostly International, Deek Recordings). В запросе лейбл «Greco-Roman». [Карточка найденного издания](https://open.spotify.com/album/7r414bXJyizBZWuyxeA0yg).
+    - в исходнике неверно, правильно Deek
+- **Cap'tain Creole — Ni Bel Jounin** (`cap-tain-creole-ni-bel-jounin`). Найдено Cap'tain Creole — Ni Bel Jounin (2019-05-27, BeauMonde). В запросе лейбл «CAP». [Карточка найденного издания](https://www.deezer.com/album/98287832).
+    - в исходнике неверно, верно BeauMonde
+- **Coon Daddy & DJ Godfather — See U No Mo** (`coon-daddy-and-dj-godfather-see-u-no-mo`). Найдено Coon Daddy & DJ Godfather — See U No Mo (1998-06-01, Databass Records, Databass). В запросе лейбл «Databaas Records». [Карточка найденного издания](https://music.apple.com/us/album/see-u-no-mo-ep/75644477).
+    - в исходнике неверно, верно Databass
+- **Dean Blunt — Babyfather** (`dean-blunt-babyfather`). Найдено Dean Blunt — Babyfather (2015-05-29, World Music). В запросе лейбл «self-released». [Карточка найденного издания](https://open.spotify.com/album/3Llq3nCdWvfPMC5A4JBWeb).
+    - в исходнике неверно, верно World Music
+- **Dean Blunt — Soul On Fire** (`dean-blunt-soul-on-fire`). Найдено Dean Blunt — Soul On Fire (2018-10-05, World Music). В запросе лейбл «self-released». [Карточка найденного издания](https://open.spotify.com/album/6TszLBjIeLIiys3W7JZFog).
+    - в исходнике неверно, верно World Music
+- **Dedekind Cut — The Expanding Domain** (`dedekind-cut-the-expanding-domain`). Найдено Dedekind Cut — The Expanding Domain (DED005) (2017-10-13, Hallow Ground, Hallow Ground, HALLOW GROUND). В запросе лейбл «self-released». [Карточка найденного издания](https://open.spotify.com/album/5RtfDXAuUXsBEEp58hzFyN).
+    - в исходнике неверно, верно Hallow Ground
+- **DJ Escrow — Universal Soulja Vol. 1** (`dj-escrow-universal-soulja-vol-1`). Найдено DJ Escrow — Universal Soulja Vol. 1 (2020-04-03, World Music). В запросе лейбл «self-released». [Карточка найденного издания](https://open.spotify.com/album/6XMgDHhKvuD4h4tfUEfg2q).
+    - в исходнике неверно, верно World Music
+- **DJ Innes — Spirit** (`dj-innes-spirit`). Найдено DJ Innes — Spirit (2017-03-11, Jake William Innes). В запросе лейбл «Halsted Street Entertainment». [Карточка найденного издания](https://open.spotify.com/album/6j8FpN5EftlhzfHhrpi8ps).
+    - в исходнике неверно, верно Jake William Innes
+- **F.S.A. (Flying Saucer Attack) — In Search Of Spaces** (`f-s-a-flying-saucer-attack-in-search-of-spaces`). Найдено Flying Saucer Attack — In Search of Spaces (2017-12-01, VHF, VHF, VHF). В запросе лейбл «Corpus Hermeticum». [Карточка найденного издания](https://open.spotify.com/album/1oBPML3IzVDLbJGybr2sc3).
+    - в исходнике неверно, верно VHF
+- **Frank Ocean — Biking** (`frank-ocean-biking`). Найдено Frank Ocean — Biking (2017-04-10, Blonded). В запросе лейбл «self-released». [Карточка найденного издания](https://open.spotify.com/album/7yOOPJjNelITCaYMqk8V6r).
+    - в исходнике неверно, верно Blonded
+- **Frank Ocean — Chanel** (`frank-ocean-chanel`). Найдено Frank Ocean — Chanel (2017-03-10, Blonded). В запросе лейбл «self-released». [Карточка найденного издания](https://open.spotify.com/album/6OGzmhzHcjf0uN9j7dYvZH).
+    - в исходнике неверно, верно Blonded
+- **Frank Ocean — Endless** (`frank-ocean-endless`). Найдено Frank Ocean — Endless (2016-08-19, Fresh Produce, LP, Def Jam Recordings). В запросе лейбл «self-released». [Карточка найденного издания](https://www.discogs.com/master/1077026).
+    - в исходнике неверно, верно Def Jam
+- **Frank Ocean — Lens** (`frank-ocean-lens`). Найдено Frank Ocean — Lens (2017-04-23, Blonded). В запросе лейбл «self-released». [Карточка найденного издания](https://open.spotify.com/album/5F4I5eUqVK1CpQbzt1ntMC).
+    - в исходнике неверно, верно Blonded
+- **Galcher Lustwerk — 200% Galcher** (`galcher-lustwerk-200-galcher`). Найдено Galcher Lustwerk — 200% GALCHER (2018-06-22, Lustwerk Music, Lustwerk Music, Lustwerk Music). В запросе лейбл «Luswerk Music». [Карточка найденного издания](https://open.spotify.com/album/5tlLnGJdn7m5qucplsZqB1).
+    - в исходнике неверно, верно Lustwerk Music
+- **Gang of Four — Hard** (`gang-of-four-hard`). Найдено Gang Of Four — Hard (1983-01-01, Warner Bros. Records, Rhino/Warner Records). В запросе лейбл «EMI». [Карточка найденного издания](https://open.spotify.com/album/4Z4qleJKUjPHoz2JQhhRIj).
+    - конфликт ложный: в Великобритании оригинал 1983 года издал EMI, в США — Warner Bros. Найденная карточка — американская ветка. Прими релиз и укажи `EMI`.
+- **Golden Teacher — G.D.D.B. (Green Door Disco Band)** (`golden-teacher-g-d-d-b-green-door-disco-band`). Найдено Golden Teacher — G.D.D.B. (Green Door Disco Band) (2018-03-22, House Rules). В запросе лейбл «Akashic». [Карточка найденного издания](https://goldenteacher.bandcamp.com/album/g-d-d-b-green-door-disco-band).
+    - подтверди исходную кассету Akashic 2014 года. Пост UYEBAR описывает кассету, а Akashic указывает, что версия House Rules отредактирована для винила. <https://vk.com/wall-109302706_2556>, <https://akashicrecords1.bandcamp.com/album/g-d-d-b>
+- **Gus Dapperton — Yellow and Such** (`gus-dapperton-yellow-and-such`). Найдено Gus Dapperton — Yellow and Such (2017-08-03, Gus Dapperton). В запросе лейбл «Self-Released». [Карточка найденного издания](https://open.spotify.com/album/1BhNm1Rqt2l3j9y1uffLnG).
+    - когда лейбл совпадает с именем артиста, это эквивалентно self-released, поэтому этот правильный: Gus Dapperton — Yellow and Such (2017-08-03)
+- **Helena Hauff — Have You Been There, Have You Seen It** (`helena-hauff-have-you-been-there-have-you-seen-it`). Найдено Helena Hauff — Have You Been There, Have You Seen It (2017-10-27, Ninja Tune, Ninja Tune, Ninja Tune). В запросе лейбл «Ninja Tunes». [Карточка найденного издания](https://open.spotify.com/album/5Ksn2834B3vGIZ8bIsMhqW).
+    - исправь лейбл `Ninja Tunes` на `Ninja Tune`. <https://ninjatune.net/release/helena-hauff/have-you-been-there-have-you-seen-it>
+- **Huerco S. — QTT4** (`huerco-s-qtt4`). Найдено Huerco S. — QTT4 (2016-10-17, West Mineral Ltd.). В запросе лейбл «Quiet Time». [Карточка найденного издания](https://brianleeds.bandcamp.com/album/qtt4).
+    - подтверди издание Quiet Time по карточке кассеты у лейбла. <https://quiettimetapes.bandcamp.com/merch/huerco-s-qtt4-3>
+- **Jimi Tenor — Take Me Baby** (`jimi-tenor-take-me-baby`). Найдено Jimi Tenor — Take Me Baby (1994-05-01, T&B Vinyl, Sähkö Recordings, Sähkö). В запросе лейбл «Warp». [Карточка найденного издания](https://open.spotify.com/album/65J9AF6Thx9WJUjmhkrVkX).
+    - лейбл в исходнике верный. Шесть версий из VK совпадают с 12" и CD-синглом Warp `WAP 85` (1996). Издания Sähkö и T&B — оригиналы 1994–95 годов с другим набором миксов. <https://www.discogs.com/master/43418-Jimi-Tenor-Take-Me-Baby>
+- **Masumi Hara — 4 X A Dream** (`masumi-hara-4-x-a-dream`). Найдено Masumi Hara — 4 X A Dream (1984-01-01, Numero, Numero Group). В запросе лейбл «Yupiteru». [Карточка найденного издания](https://open.spotify.com/album/1iridEVDDpFFjUDKJvLeRz).
+    - привяжи к расширенному переизданию Numero Group. Пост UYEBAR указывает, что демо добавлены из переиздания. Оба демо есть в VK. <https://vk.com/wall-109302706_3742>, <https://vk.com/music/playlist/-109302706_85333857>, <https://numerogroup.com/products/masumi-hara-4-x-a-dream>
+- **Mister Lies — Mister Lies** (`mister-lies-mister-lies`). Найдено Mister Lies — Mister Lies (2019-08-02, Mister Lies). В запросе лейбл «self-released». [Карточка найденного издания](https://open.spotify.com/album/48mj5S5HsqwV6AP5JJM9S8).
+    - подтверди одноимённый релиз по странице артиста. Кредит `Mister Lies` в поле лейбла сопоставь с самостоятельным изданием. <https://misterlies.bandcamp.com/album/mister-lies>
+- **Popol Vuh — Nosferatu** (`popol-vuh-nosferatu`). Найдено Popol Vuh — Nosferatu (Original Motion Picture Soundtrack) (1979-01-01, Cherry Red Records). В запросе лейбл «EGG». [Карточка найденного издания](https://open.spotify.com/album/6BMZqh2PEFX0D36dOVuP9q).
+    - ищи французское издание Egg с 14-трековым порядком из VK. <https://vk.com/music/playlist/-109302706_85333113>, <https://popolvuh.nl/discography/albums/nosferatu-egg>
+- **Poptone — Poptone** (`poptone-poptone`). Найдено Poptone — Poptone (2018-06-08, Cleopatra Records). В запросе лейбл «self-released». [Карточка найденного издания](https://open.spotify.com/album/0BA7Pirt6pzU9xlbq0OoE8).
+    - для этого издания укажи лейбл `Cleopatra Records` вместо `self-released`. <https://cleorecs.com/products/poptone-cd>
+- **Power User — Perfect Selection** (`power-user-perfect-selection`). Найдено Power User — Perfect Selection (2019-02-15, Power User). В запросе лейбл «self-released». [Карточка найденного издания](https://open.spotify.com/album/4AnAWvIroYvfGxNa5edlW1).
+    - подтверди релиз по странице артиста. Кредит `Power User` в поле лейбла сопоставь с самостоятельным изданием. <https://poweruser.bandcamp.com/album/perfect-selection>
+- **Roy Montgomery — Suffuse** (`roy-montgomery-suffuse`). Найдено Roy Montgomery — Suffuse (2018-08-17, Grapefruit Records, GRAPEFRUIT). В запросе лейбл «Ba Da Bing». [Карточка найденного издания](https://open.spotify.com/album/6omeZk17oITqB89uY4A1tS).
+    - в исходнике неверно, верно Grapefruit Records (`GY8-1`). Ba Da Bing — родственный лейбл, на его Bandcamp лежит релиз. <https://www.discogs.com/release/12414543-Roy-Montgomery-Suffuse>
+- **Ryo Fukui — Scenery** (`ryo-fukui-scenery`). Найдено RYO FUKUI — Scenery (2018-05-25, WE RELEASE JAZZ). В запросе лейбл «Trio». [Карточка найденного издания](https://music.apple.com/us/album/scenery/1329457232).
+    - выдели `Scenery` и `Mellow Dream`. Пост UYEBAR описывает оба альбома. Заключительный `Early Summer` с пометкой `2006, At Slow Boat` отметь отдельно как живую бонусную запись. <https://vk.com/wall-109302706_2999>, <https://vk.com/music/playlist/-109302706_85333308>, <https://wereleasewhateverthefuckwewantrecords.bandcamp.com/album/scenery>, <https://wereleasewhateverthefuckwewantrecords.bandcamp.com/album/mellow-dream>
+- **Sha-Lor — I'm In Love** (`sha-lor-i-m-in-love`). Найдено Sha-Lor — I'm in Love (1988-03-01, Dizkotek Records, Gertie Records, Rush Hour, Rush Hour, RUSH HOUR). В запросе лейбл «Getrie». [Карточка найденного издания](https://music.apple.com/us/album/im-in-love/634256616).
+    - опечатка в исходнике, правильно Gertie Records. Прими найденное издание.
+- **She's Drunk — Subclubsciously** (`she-s-drunk-subclubsciously`). Найдено She's Drunk — Subclubsciously (2018-01-01, Moving, THROUGH MY SPEAKERS). В запросе лейбл «Through The Speakers». [Карточка найденного издания](https://open.spotify.com/album/2ZnvbEC292IzS22rkOJ5gQ).
+    - исправь лейбл `Through The Speakers` на `Through My Speakers`, каталожный номер `TMS005`. <https://wordandsound.net/release/107738-tms005-Shes-drunk--Subclubsciously->, <https://ra.co/reviews/22055>
+- **Smersh — Selected Deep House Anthems** (`smersh-selected-deep-house-anthems`). Найдено SMERSH — Selected Deep House Anthems (2016-11-21, Dark Entries US). В запросе лейбл «Dark Entries / Atlas King». [Карточка найденного издания](https://www.juno.co.uk/products/smersh-selected-deep-house-anthems-vinyl/630821-01/).
+    - укажи `Dark Entries` для четырёхтрекового EP из архива. `Atlas King` относится к исходной кассете `Deep House Anthems`. <https://vk.com/music/playlist/-109302706_85332884>, <https://www.darkentriesrecords.com/store/music/vinyl/ep/smersh-selected-deep-house-anthems-ep/>
+- **SOPHIE — It's Okay To Cry** (`sophie-it-s-okay-to-cry`). Найдено SOPHIE — It's Okay To Cry (2017-10-23, Transgressive, Transgressive Records, Transgressive Records / Co-op, Future Classic). В запросе лейбл «PC Music». [Карточка найденного издания](https://www.deezer.com/album/50171312).
+    - в исходнике неверно: сингл издали MSMSMSM / Future Classic / Transgressive. <https://www.discogs.com/release/11039996-Sophie-Its-Okay-To-Cry>
+- **Studio Bros — Lendário** (`studio-bros-lendario`). Найдено Studio Bros — Lendário (2018-12-14, Kalabana Records). В запросе лейбл «TAR». [Карточка найденного издания](https://open.spotify.com/album/5nWAWIGNfor5hcSX3F7S1r).
+    - лейбл в исходнике верный: EP вышел на TAR (`TAR078`), Kalabana Records — цифровой дистрибьютор. <https://soundcloud.com/wearetar/studio-bros-panama/albums>
+- **Teto Preto — Pedra Preta** (`teto-preto-pedra-preta`). Найдено Teto Preto — Pedra Preta (2018-11-08, Mamba Rec). В запросе лейбл «Mambarec». [Карточка найденного издания](https://open.spotify.com/album/0YURnk2aX5fYLWtQMFlfMy).
+    - сопоставляй `Mambarec` и `Mamba Rec` как варианты названия одного лейбла. <https://mambarec.bandcamp.com/album/pedra-preta>
+- **The Blaze — Dancehall** (`the-blaze-dancehall`). Найдено The Blaze — DANCEHALL (2018-09-07, Animal 63, Animal63, Animal63, Animal63). В запросе лейбл «Columbia». [Карточка найденного издания](https://open.spotify.com/album/6WbMZYQ1SAU8HrgZSuH0xJ).
+    - конфликт ложный: альбом издан Animal 63 по эксклюзивной лицензии Columbia / Sony. Прими найденное издание. <https://www.qobuz.com/gb-en/album/dancehall-the-blaze/efz9p14qmbpec>
+- **The Cleaners From Venus — Midnight Cleaners** (`the-cleaners-from-venus-midnight-cleaners`). Найдено The Cleaners From Venus — Midnight Cleaners (1982-01-01, Mr Mule, Captured Tracks). В запросе лейбл «Man At The Off Licence / Calypso Now». [Карточка найденного издания](https://open.spotify.com/album/0pMgdGYL1d7YfLZ6Y2PYLG).
+    - лейбл в исходнике верный: оригинальная кассета Man At The Off Licence `MAO 005` (по лицензии Calypso Now `OFF-21`), декабрь 1982. Найденное — переиздание Captured Tracks. Привяжи к оригиналу. <https://www.discogs.com/release/2121357-Cleaners-From-Venus-Midnight-Cleaners>
+- **💊💊(Dean Blunt & Joanne Robertson) — Wahalla** (`dean-blunt-and-joanne-robertson-wahalla`). Найдено Joanne Robertson & Dean Blunt — WAHALLA (2017-05-08, World Music). В запросе лейбл «self-released». [Карточка найденного издания](https://music.apple.com/us/album/wahalla/1245879930).
+    - в исходнике неверно, верно World Music
+
+### Конфликт названия (36)
+
+- **Brugmansia in Excelsis — S/T** (`brugmansia-in-excelsis-s-t`). Найдено Brugmansia in Excelsis — Brugmansia in Excelsis - S/T (2013-03-21). В запросе название «Brugmansia in Excelsis». [Карточка найденного издания](https://arcanepariahrecords.bandcamp.com/album/brugmansia-in-excelsis-s-t).
+    - deadwax должен был найти https://arcanepariahrecords.bandcamp.com/album/brugmansia-in-excelsis-s-t
+- **Bruno Pronsato presents Archangel — The Bedroom Slant /w Versions** (`bruno-pronsato-presents-archangel-the-bedroom-slant-w-versions`). Найдено Bruno Pronsato presents Archangel — The Bedroom Slant Versions (2015-11-06). В запросе название «The Bedroom Slant /w Versions». [Карточка найденного издания](https://soundcloud.com/foommusic/sets/archangel).
+    - тут два релиза в одной карточке: https://www.discogs.com/master/781083-Archangel-The-Bedroom-Slant и https://www.discogs.com/release/7746015-Bruno-Pronsato-Presents-Archangel-The-Bedroom-Slant-Versions
+- **Coil — The Gay Man's Guide To Safer Sex + 2** (`coil-the-gay-man-s-guide-to-safer-sex-2`). Найдено Coil — Theme From The Gay Man’s Guide To Safer Sex (2019-06-28, Musique Pour La Danse, Musique Pour La Danse, Musique Pour La Danse, Simitar). В запросе название «The Gay Man's Guide To Safer Sex + 2». [Карточка найденного издания](https://www.deezer.com/album/96740612).
+    - ошибка в исходнике, правильно : Coil — Theme From The Gay Man’s Guide To Safer Sex 
+- **Craig Leon — Nommos / Visiting / The Canon - Anthology Of Interplanetary Folk Music Vol. 1 & 2** (`craig-leon-nommos-visiting-the-canon-anthology-of-interplanetary-folk-music-vol`). Найдено Craig Leon — Anthology of Interplanetary Folk Music Vol. 1: Nommos / Visiting (2018-10-12, RVNG INTL.). В запросе название «Nommos / Visiting / The Canon - Anthology Of Interplanetary Folk Music Vol. 1 & 2». [Карточка найденного издания](https://music.apple.com/us/album/anthology-of-interplanetary-folk-music-nommos/1439107331).
+    - раздели на `Anthology of Interplanetary Folk Music Vol. 1: Nommos / Visiting` и `Vol. 2: The Canon`. В архиве есть треки из обоих томов. <https://igetrvng.com/collections/craig-leon>
+- **Depeche Mode — The Singles 81\>98** (`depeche-mode-the-singles-81-98`). Найдено Depeche Mode — The Singles 81-85 (1985-10-15, Mute Records, Venusnote Ltd., Sony BMG). В запросе название «The Singles 81\>98». [Карточка найденного издания](https://music.apple.com/us/album/the-singles-81-85/665414126).
+    - ошибка в исходниках, правильно Depeche Mode — The Singles 81-85
+- **DJ Koze — Reincarnations II** (`dj-koze-reincarnations-ii`). Найдено DJ Koze — Reincarnations. В запросе название «Reincarnations II».
+    - привяжи ко второй части, `Reincarnations, Pt. 2 — The Remix Chapter 2009–2014`. <https://pamparecords.com/products/pampacd010-reincarnations-pt2-the-remix-chapter-2009-2014>
+- **Duckett — Corde Raide Vers Nulle Part** (`duckett-corde-raide-vers-nulle-part`). Найдено Duckett — Corde Raide Nulle Vers Part (2019-01-25, Wisdom Teeth, Wisdom Teeth, Wisdom Teeth). В запросе название «Corde Raide Vers Nulle Part». [Карточка найденного издания](https://open.spotify.com/album/5DR46QSBKO6LofsrszqcOO).
+    - оставь исходное написание `Corde Raide Vers Nulle Part` и подтверди совпадение по странице лейбла. <https://wisdomteethuk.bandcamp.com/album/corde-raide-vers-nulle-part>
+- **Experimental Audio Research — Mesmerise** (`experimental-audio-research-mesmerise`). Найдено Experimental Audio Research — Mesmerised (1994-01-01, Space Age Recordings, Sympathy For The Record Industry). В запросе название «Mesmerise». [Карточка найденного издания](https://open.spotify.com/album/6Tu28tUX8xOq8iggedKQoV).
+    - исправь название на `Mesmerised`. <https://music.apple.com/us/album/mesmerised/1524786827>
+- **Exuma — Exuma I** (`exuma-exuma-i`). Найдено Exuma — Exuma II (1970-10-22, Black Beard Records, Blue Wind Records). В запросе название «Exuma I». [Карточка найденного издания](https://open.spotify.com/album/2DH33HSmh4agC5eSw4gdsR).
+    - привяжи к дебютному альбому `Exuma` (1970), который в Apple Music называется `Exuma, The Obeah Man`. В VK семь треков дебюта. <https://vk.com/music/playlist/-109302706_77326222>, <https://music.apple.com/us/album/exuma-the-obeah-man/1464810420>
+- **Fiona Apple — The Idler Wheel Is Wiser Than The Driver Of The Screw & Whipping Cords Will Serve You More Than Ropes Will Eve** (`fiona-apple-the-idler-wheel-is-wiser-than-the-driver-of-the-screw-and-whipping-c`). Найдено Fiona Apple — The Idler Wheel Is Wiser Than The Driver Of The Screw And Whipping Cords Will Serve You More Than Ropes Will Ever Do (2012-06-19, Clean Slate, Epic). В запросе название «The Idler Wheel Is Wiser Than The Driver Of The Screw & Whipping Cords Will Serve You More Than Ropes Will Eve». [Карточка найденного издания](https://www.discogs.com/master/446092).
+    - восстанови обрезанное окончание названия `Will Ever Do`. В архиве десять треков стандартного издания. <https://vk.com/music/playlist/-109302706_68877369>, <https://www.discogs.com/master/446092>
+- **Félix Blume — Death In Haiti (Funeral Brass Band & Sounds Of Port Au Prince)** (`felix-blume-death-in-haiti-funeral-brass-band-and-sounds-of-port-au-prince`). Найдено Félix Blume — Death in Haiti: Funeral Brass Bands & Sounds from Port Au Prince (2018-01-26, Discrepant, Discrepant). В запросе название «Death In Haiti (Funeral Brass Band & Sounds Of Port Au Prince)». [Карточка найденного издания](https://music.apple.com/us/album/death-in-haiti-funeral-brass-bands-sounds-from-port/1453615866).
+    - используй полное название у лейбла, `Death in Haiti: Funeral Brass Bands & Sounds from Port au Prince`. <https://discrepant.bandcamp.com/album/death-in-haiti-funeral-brass-bands-sounds-from-port-au-prince>
+- **Gaika — The Spectacular Empire I & II** (`gaika-the-spectacular-empire-i-and-ii`). Найдено GAIKA — The Spectacular Empire II (2017-12-01, Warp Records, Warp US). В запросе название «The Spectacular Empire I & II». [Карточка найденного издания](https://open.spotify.com/album/58mauojnMlDvIJgRQn6HhQ).
+    - раздели на `The Spectacular Empire I` и `The Spectacular Empire II`. <https://warprecords.bandcamp.com/album/the-spectacular-empire-i>, <https://gaika.bandcamp.com/album/the-spectacular-empire-ii>
+- **Gloria Ann Taylor — Love Is a Hurting Thing** (`gloria-ann-taylor-love-is-a-hurting-thing`). Найдено Gloria Ann Taylor — Love is a Hurtin' Thing (2015-11-27, Luv N' Haight, Ubiquity Records). В запросе название «Love Is a Hurting Thing». [Карточка найденного издания](https://music.apple.com/us/album/love-is-a-hurtin-thing/1877999689).
+    - для альбомной записи используй название `Love Is A Hurtin’ Thing`. <https://gloriaanntaylor.bandcamp.com/album/love-is-a-hurtin-thing>
+- **Golden Baby — Forgotten World** (`golden-baby-forgotten-world`). Найдено golden baby — forgotten world 1 (2026-01-28). В запросе название «Forgotten World». [Карточка найденного издания](https://allpossibleworlds.bandcamp.com/album/forgotten-world-1).
+    - раздели на `Forgotten World 1` и `Forgotten World 2` (All Possible Worlds, 15 марта 2019), по четыре трека в порядке плейлиста. Дата 2026 в найденной карточке ошибочна. <https://ra.co/reviews/23614>
+- **Handy — Mature Single Despots / Smacker** (`handy-mature-single-despots-smacker`). Найдено Handy — Mature Single Despots EP (2018-11-07, Diagonal Records). В запросе название «Mature Single Despots / Smacker». [Карточка найденного издания](https://soundcloud.com/handy-music/sets/mature-single-despots-ep-2).
+    - раздели на `Mature Single Despots EP` и `Smacker EP`. В VK по четыре трека с каждого EP. <https://vk.com/music/playlist/-109302706_85333202>, <https://boomkat.com/artists/handy/releases/cyp9ndbv/mature-single-despots-ep>, <https://boomkat.com/artists/handy/releases/82bgjcxu/smacker-ep>
+- **Harmonious Thelonious — International Dance Record 1 & 2** (`harmonious-thelonious-international-dance-record-1-and-2`). Найдено Harmonious Thelonious — International Dance Record (2019-04-26, Italic). В запросе название «International Dance Record 1 & 2». [Карточка найденного издания](https://music.apple.com/us/album/international-dance-record/1132835649).
+    - оформи две части, `International Dance Record` и `International Dance Record 2`. <https://vk.com/music/playlist/-109302706_85333493>, <https://www.italic.de/en/collections/download/products/harmonious-thelonious-international-dance-record>, <https://lighthouserecords.jp/?pid=144146688>
+- **Horace Andy, Naggo Morris & Wayne Jarrett — Mini Showcase / Horace Andy Meets Naggo Morris** (`horace-andy-naggo-morris-and-wayne-jarrett-mini-showcase-horace-andy-meets-naggo`). Найдено Horace Andy Meets Naggo Morris / Wayne Jarrett — Horace Andy Meets Naggo Morris / Mini Showcase (2002, Wackie's, Wackie's). В запросе название «Mini Showcase / Horace Andy Meets Naggo Morris». [Карточка найденного издания](https://www.discogs.com/master/1078161).
+    - используй совместное CD-издание Wackie’s и порядок частей `Horace Andy Meets Naggo Morris / Mini Showcase`, принятый в каталоге. <https://vk.com/music/playlist/-109302706_85333670>, <https://www.discogs.com/master/1078161>
+- **Kaleema — Nómada & Remixes** (`kaleema-nomada-and-remixes`). Найдено Kaleema — Nomada (Remixes) (2018-02-23, Puente). В запросе название «Nómada & Remixes». [Карточка найденного издания](https://open.spotify.com/album/0iGwdSdInJ3qbZaiZFyGsZ).
+    - раздели на `Nómada` и `Nómada Remixes`. В VK за альбомным треклистом идут четыре ремикса. <https://kaleema.bandcamp.com/album/n-mada>, <https://kaleema.bandcamp.com/album/n-mada-remixes>
+- **Koray Kantarcıoğlu — Loopworks** (`koray-kantarcioglu-loopworks`). Найдено Koray Kantarcıoğlu — Loopworks 2 (2022-05-20, Discrepant, Wounded Wolf Press, Discrepant, Discrepant, DISCREPANT). В запросе название «Loopworks». [Карточка найденного издания](https://open.spotify.com/album/3mTripU0my9tMUsVSnfBRz).
+    - привяжи к первому `Loopworks` на Wounded Wolf Press. <https://woundedwolfpress.bandcamp.com/album/loopworks>
+- **Metro Area — Metro Area 5** (`metro-area-metro-area-5`). Найдено Metro Area — Metro Area 7 (2007-11-19, Environ, Environ, Environ). В запросе название «Metro Area 5». [Карточка найденного издания](https://www.deezer.com/album/50427782).
+    - укажи издание Environ `ENV019`. Архивные треки `Nerves` и `Proton Candy` совпадают. <https://vk.com/music/playlist/-109302706_85332697>, <https://wordandsound.net/release/28577-env019-metro-area-metro-area-5>
+- **Metro Area — Metro Area 6** (`metro-area-metro-area-6`). Найдено Metro Area — Metro Area 7 (2007-11-19, Environ, Environ, Environ). В запросе название «Metro Area 6». [Карточка найденного издания](https://www.deezer.com/album/50427782).
+    - укажи издание Environ `ENV022`. С ним совпадают три трека из VK: `Honey Circuit`, `Rhythm Reel #6` и `Things Fall`. <https://vk.com/music/playlist/-109302706_85332703>, <https://wordandsound.net/release/34691-env022-metro-area-metro-area-6>, <https://metroarea.bandcamp.com/album/metro-area-5-6>
+- **Muslimgauze — Coup d'Etat / Abu Nidal** (`muslimgauze-coup-d-etat-abu-nidal`). Найдено Muslimgauze — Abu Nidal/Coup D'Etat (1992-08-22, Soleilmoon Recordings). В запросе название «Coup d'Etat / Abu Nidal». [Карточка найденного издания](https://music.apple.com/us/album/abu-nidal-coup-detat/206169475).
+    - привяжи к совместному изданию Soleilmoon под названием `Abu Nidal / Coup d’Etat`. <https://www.soleilmoon.com/shop/muslimgauze-abu-nidal-coup-detat-cd-00486/>
+- **Mutado Pintado — 336 W 17th St** (`mutado-pintado-336-w-17th-st`). Найдено Mutado Pintado — 336 West 17th St. (2015-02-23, Peasant Vitality). В запросе название «336 W 17th St». [Карточка найденного издания](https://open.spotify.com/album/289zy79fxTjyF81EqupjPX).
+    - сопоставляй `336 W 17th St.` и `336 West 17th St.` как варианты названия одного альбома. Сокращение `W` подтверждено страницей артиста. <https://vk.com/music/playlist/-109302706_85332970>, <https://mulatopintado.bandcamp.com/album/336-w-17th-st>, <https://open.spotify.com/album/289zy79fxTjyF81EqupjPX>
+- **N-Prolenta — A Love Story 4 @deezius, neo, chuk, E, milkleaves, angel, ISIS, + every1else.... and mo** (`n-prolenta-a-love-story-4-deezius-neo-chuk-e-milkleaves-angel-isis-every1else-an`). Найдено N-Prolenta — A Love Story 4 @deezius, neo, chuk, e, milkleaves, angel, ISIS, + every1else.... and most of all MY DAMN SELF (2016-08-26, Purple Tape Pedigree). В запросе название «A Love Story 4 @deezius, neo, chuk, E, milkleaves, angel, ISIS, + every1else.... and mo». [Карточка найденного издания](https://open.spotify.com/album/5keKoTXVnSLLTnIUTglc9L).
+    - восстанови обрезанное окончание названия до `and most of all MY DAMN SELF`. <https://vk.com/music/playlist/-109302706_78069467>, <https://open.spotify.com/album/5keKoTXVnSLLTnIUTglc9L>
+- **Peggy Gou — It Makes You Forget Remixes** (`peggy-gou-it-makes-you-forget-remixes`). Найдено Peggy Gou — It Makes You Forget (Itgehane) \[Remixes\] (2018-11-28, Ninja Tune). В запросе название «It Makes You Forget Remixes». [Карточка найденного издания](https://open.spotify.com/album/28pHz2kT32PUNpZ77LnrwS).
+    - используй полное название `It Makes You Forget (Itgehane) [Remixes]`. <https://peggygou.bandcamp.com/album/it-makes-you-forget-itgehane-remixes>
+- **Pet Shop Boys — I Don't Know Wat You Want But I Can't Give It Any More** (`pet-shop-boys-i-don-t-know-wat-you-want-but-i-can-t-give-it-any-more`). Найдено Pet Shop Boys — I Don't Know What You Want but I Can't Give It Anymore (2003-02-28, Parlophone UK). В запросе название «I Don't Know Wat You Want But I Can't Give It Any More». [Карточка найденного издания](https://www.deezer.com/album/302351). Плейлист VK сочетает ремастер оригинального трека и треки американского CD с ремиксами. Издание для карточки требует сверки.
+    - для идентичности карточки используй американский семитрековый CD-сингл Sire 2000 года. Его треклист совпадает с семью ремиксами в VK. Ремастер 2017 года в начале плейлиста — добавленный трек. <https://vk.com/music/playlist/-109302706_85332750>, <https://eil.com/shop/moreinfo.asp?catalogid=158419>
+- **Powell — Sylvester Stallone** (`powell-sylvester-stallone`). Найдено Powell — Sylvester Stallone / Smut (2015-03-02, XL Recordings). В запросе название «Sylvester Stallone». [Карточка найденного издания](https://open.spotify.com/album/06tv8QTPtMPtTvb3kcxdDN).
+    - привяжи к полному синглу `Sylvester Stallone / Smut`. <https://boomkat.com/products/sylvester-stallone-smut-0a8e9e92-8d6f-4420-9412-b5a31a13bf98>
+- **Rhythm & Sound — See Mi Yah & Remixes** (`rhythm-and-sound-see-mi-yah-and-remixes`). Найдено Rhythm & Sound — See Mi Yah Remixes (2006-06-30, Burial Mix). В запросе название «See Mi Yah & Remixes». [Карточка найденного издания](https://open.spotify.com/album/4BUFgSDGp6ayYKHti1Y5b7).
+    - раздели на оригинальный альбом `See Mi Yah` и отдельный релиз `See Mi Yah Remixes`. В VK за альбомными версиями идут ремиксы. <https://vk.com/music/playlist/-109302706_85333569>, <https://hardwax.com/47139/rhythm-and-sound/see-mi-yah/>, <https://hardwax.com/51493/rhythm-and-sound/see-mi-yah-remixes/>
+- **Rhythmic Theory — Circulations** (`rhythmic-theory-circulations`). Найдено Rhythmic Theory — Circulation (2016-06-10, Idle Hands). В запросе название «Circulations». [Карточка найденного издания](https://www.deezer.com/album/13129118).
+    - исправь название на `Circulation`, каталожный номер `IDLE065`. <https://idlehands.bandcamp.com/album/idle065>, <https://ra.co/reviews/19481>
+- **Ruf Dug — Island & Remixes** (`ruf-dug-island-and-remixes`). Найдено Ruf Dug — Island Remixes (2017-08-04, Music For Dreams). В запросе название «Island & Remixes». [Карточка найденного издания](https://open.spotify.com/album/7i7RHlfidnYyfwt65UxkdV).
+    - раздели на `Island` и `Island Remixes`. <https://rufdug.bandcamp.com/album/island>, <https://musicfordreams-rufdug.bandcamp.com/album/island-remixes>
+- **Simone Massaron feat. Carla Bozulich — Dandelions on Fire** (`simone-massaron-feat-carla-bozulich-dandelions-on-fire`). Найдено Simone Massaron — Dandelions On Fire Featuring Carla Bozulich (2008-06-02, LONG SONG RECORDS). В запросе название «Dandelions on Fire». [Карточка найденного издания](https://music.apple.com/us/album/dandelions-on-fire-featuring-carla-bozulich/282427191).
+    - сопоставляй исходный кредит с `Simone Massaron — Dandelions On Fire Featuring Carla Bozulich` как варианты названия и кредита одного издания. <https://vk.com/music/playlist/-109302706_70398573>, <https://music.apple.com/us/album/dandelions-on-fire-featuring-carla-bozulich/282427191>
+- **Superpitcher — The Golden Ravedays 1-12** (`superpitcher-the-golden-ravedays-1-12`). Найдено Superpitcher — The Golden Ravedays 12 (2017-12-15, Hippie Dance). В запросе название «The Golden Ravedays 1-12». [Карточка найденного издания](https://open.spotify.com/album/3aBi4vNeDPqGnalmQPDW6e).
+    - привяжи к полному 24-трековому изданию `The Complete Golden Ravedays`. <https://vk.com/music/playlist/-109302706_85332783>, <https://superpitcherkompakt.bandcamp.com/album/the-complete-golden-ravedays>
+- **The Caretaker — Everywhere At The End Of Time Stages 1-3** (`the-caretaker-everywhere-at-the-end-of-time-stages-1-3`). Найдено The Caretaker — Everywhere at the End of Time (Stage 1) (2023-12-01, LEITER, History Always Favours The Winners, HISTORY ALWAYS FAVOURS THE WINNERS). В запросе название «Everywhere At The End Of Time Stages 1-3». [Карточка найденного издания](https://music.apple.com/us/album/everywhere-at-the-end-of-time-stage-1/1716927693).
+    - привяжи к совместному CD-изданию `Everywhere At The End Of Time Stages 1–3`. В архиве 38 записей с трёх стадий. <https://vk.com/music/playlist/-109302706_85332807>, <https://boomkat.com/artists/the-caretaker/releases/pidjfpw4/everywhere-at-the-end-of-time-stages-1-3>
+- **The Homosexuals — S/T** (`the-homosexuals-s-t`). Найдено The Homosexuals — The Homosexuals' CD (1979, Black Noise, ReR Megacorp, ReR Megacorp US, RECOMMENDED). В запросе название «The Homosexuals». [Карточка найденного издания](https://www.discogs.com/master/790452).
+    - найденное издание верное: 21 трек из VK совпадает с `The Homosexuals' CD` (ReR Megacorp). Прими его, `S/T` — архивное обозначение. <https://www.discogs.com/master/790452>, <https://thehomosexuals2.bandcamp.com/album/the-homosexuals>
+- **Tyshawn Sorey — Pillars I-IV** (`tyshawn-sorey-pillars-i-iv`). Найдено Tyshawn Sorey — Pillars IV. В запросе название «Pillars I-IV».
+    - раздели на трёхдисковый `Pillars` с частями I–III и отдельный четырёхтрековый `Pillars IV`. В VK представлены оба издания Firehouse 12. <https://vk.com/music/playlist/-109302706_85333262>, <https://www.allaboutjazz.com/pillars-tyshawn-sorey-firehouse-12-records-review-by-karl-ackermann>, <https://www.squidco.com/miva/merchant.mv?Product_Code=26560&Screen=PROD&Store_Code=S>
+- **Various Artists — Music From Saharan Cellphones Vol. 1, 2, 3** (`various-artists-music-from-saharan-cellphones-vol-1-2-3`). Найдено Various Artists — Music from Saharan Cellphones, Vol. 1 (2011-12-02). В запросе название «Music From Saharan Cellphones Vol. 1, 2, 3». [Карточка найденного издания](https://music.apple.com/us/album/music-from-saharan-cellphones-vol-1/1744624222).
+    - собери карточку из LP-изданий серии Sahel Sounds с полными треклистами. Vol. 1 — LP `Music From Saharan Cellphones` (`SS-003`, 2011), 9 треков: Group Anmataff `Tinariwen`, Yeli Fuzzo `Abandé`, Amanar `Alghafiat`, Negib Ould Ngainich `Guetna`, Papito ft. Iba One `Yereyira`, Mdou Moctar `Tahoultine`, Kaba Blon `Moribiyassa`, Joskar & Flamzy `Faroter`, Bayta Ag Bay `Aicha`. В плейлисте его нет, добавь все треки. Vol. 2 — LP `Volume 2` (`SS-012`, 2012), 10 треков. Это первые 10 треков плейлиста. Треки 11–23 относятся к кассете `Vol. 2` (`SS02`) — убери их. У Vol. 3 LP нет: он вышел только на кассете `SS03` (2011). Это треки 24–37 плейлиста, все 14 на месте. <https://www.discogs.com/master/398023-Various-Music-From-Saharan-Cellphones>, <https://sahelsoundscompilations.bandcamp.com/album/music-from-saharan-cellphones>, <https://sahelsoundscompilations.bandcamp.com/album/music-from-saharan-cellphones-volume-2>, <https://www.discogs.com/release/3053525-Various-Music-From-Saharan-Cellphones-Vol-3>
+
+### Конфликт названия и лейбла (5)
+
+- **Goldie — Inner City Life (Burial Remix)** (`goldie-inner-city-life-burial-remix`). Найдено Goldie — Inner City Life (Break Remix) (1994-01-01, London Records (Because Ltd)). В запросе название «Inner City Life (Burial Remix)», лейбл «Metalheadz». [Карточка найденного издания](https://www.beatport.com/release/inner-city-life-break-remix/6248179).
+    - привяжи ремикс Burial к `Inner City Life 2017` на Metalheadz, каталожный номер `META057S`. <https://www.metalheadz.co.uk/vinyl/meta057s>
+- **Hiroshi Yoshimura — Music For Nine Postcards** (`hiroshi-yoshimura-music-for-nine-postcards`). Найдено Hiroshi Yoshimura — Music for Nine Post Cards (1982-01-01, Empire of Signs). В запросе название «Music For Nine Postcards», лейбл «Sound Process». [Карточка найденного издания](https://music.apple.com/us/album/music-for-nine-post-cards/1790530039).
+    - в исходнике неправильное написание, правильно: Hiroshi Yoshimura — Music for Nine Post Cards
+- **Roberto Auser — Extraterrestrials** (`roberto-auser-extraterrestrials`). Найдено Roberto Auser — Extraterrestrial (2017-05-19, Charlois). В запросе название «Extraterrestrials», лейбл «Chariot». [Карточка найденного издания](https://www.deezer.com/album/42411901).
+    - в исходнике неправильно написание, правильно: Roberto Auser — Extraterrestrial 
+- **Sarathy Korwar — Day To Day & Remixes** (`sarathy-korwar-day-to-day-and-remixes`). Найдено Sarathy Korwar — Day to Day Remixes (2026-07-08, Otherland Records). В запросе название «Day To Day & Remixes», лейбл «Ninja Tune / Steve Reid Foundation». [Карточка найденного издания](https://open.spotify.com/album/2k1ighfRrSbsNYCynklScv).
+    - раздели на оригинальный альбом `Day To Day` и отдельный EP `Day To Day Remixes` (`ZEN12445`). Оба изданы Ninja Tune / Steve Reid Foundation в 2016 году. В VK первые девять треков составляют альбом, последние три — EP. <https://vk.com/music/playlist/-109302706_85333696>, <https://sarathykorwar.bandcamp.com/album/day-to-day>, <https://sarathykorwar.bandcamp.com/album/day-to-day-remixes>
+- **Seekersinternational — Ragga Preservation Society EP** (`seekersinternational-ragga-preservation-society-ep`). Найдено SEEKERSINTERNATIONAL — TheRaggaPreservationSocietyEP (2017-06-23, Sneaker Social Club). В запросе название «Ragga Preservation Society EP», лейбл «Diskotopia». [Карточка найденного издания](https://seekersinternational.bandcamp.com/album/theraggapreservationsocietyep).
+    - для запроса с `Diskotopia` используй страницу `SKRSINTL presents the Ragga Preservation Society EP`, которая прямо указывает этот лейбл. <https://seekersinternational.bandcamp.com/album/skrsintl-presents-the-ragga-preservation-society-ep>
+
+### Конфликт артиста (4)
+
+- **Dreamcast — Outer Space b/w Up 2 U** (`dreamcast-outer-space-b-w-up-2-u`). Найдено dreamcastmoe — Outer Space b/w Up 2 U (2018-10-05, Spectral Sound, Future Times). В запросе артист «Dreamcast». [Карточка найденного издания](https://open.spotify.com/album/4q4IFz7bfV9jmA9NHwkefF).
+    - ошибка исходника, правильно dreamcastmoe — Outer Space b/w Up 2 U
+- **Frankie Knukles — Your Love** (`frankie-knukles-your-love`). Найдено Frankie Knuckles — Your Love (2020-11-06, SoSure Music). В запросе артист «Frankie Knukles». [Карточка найденного издания](https://www.deezer.com/album/177189672).
+    - ошибка исходника, правильно Frankie Knuckles — Your Love
+- **Ryuichi Sakamoto & Robin Scott — The Arrangement** (`ryuichi-sakamoto-and-robin-scott-the-arrangement`). Найдено Riuichi Sakamoto & Robin Scott — The Arrangement (1982-06-21, Alfa). В запросе артист «Ryuichi Sakamoto & Robin Scott». [Карточка найденного издания](https://www.discogs.com/master/276349).
+    - ошибка исходника, правильно Riuichi Sakamoto & Robin Scott — The Arrangement
+- **Sound Stream — All Night** (`sound-stream-all-night`). Найдено Soundstream — All Night (2013-08-16, Soundstream, Sound Stream). В запросе артист «Sound Stream». [Карточка найденного издания](https://www.deezer.com/album/61283812).
+    - ошибка исходника, правильно: Soundstream — All Night
+
+## `no_cover` — 72 подтверждённые части
+
+### В dossier нет изображений (28)
+
+- **A.R. Kane — The Complete Singles Collection** (`a-r-kane-the-complete-singles-collection`). В итоговом dossier нет изображения релиза. [Страница релиза](https://boomkat.com/artists/a-r-kane-6391f4/releases/trvsrwru/the-complete-singles-collection).
+    - на https://boomkat.com/artists/a-r-kane-6391f4/releases/trvsrwru/the-complete-singles-collection есть обложка в отличном качестве
+- **Akiko Yano — Tadaima.** (`akiko-yano-tadaima`). В итоговом dossier нет изображения релиза. [Страница релиза](https://soundcloud.com/akiko-yano-official/sets/tadaima-3).
+    - на spotify есть картинка в отличном качестве: https://i1.sndcdn.com/artworks-BL9GbBnTxBze-0-t1080x1080.jpg
+- **Alex Zhang Hungtai — August At Akiko's** (`alex-zhang-hungtai-august-at-akiko-s`). В итоговом dossier нет изображения релиза.
+    - возьми фронтальную обложку, которую старый прогон уже сохранил для этого издания. <https://coverartarchive.org/release/1dc1690a-7fc9-44b5-8299-c6c4a6f8eda4/front>
+- **Arca — Entrañas** (`arca-entranas`). В итоговом dossier нет изображения релиза. [Страница релиза](https://soundcloud.com/rob-oilend/sets/arca-entranas).
+    - возьми обложку Jesse Kanda из карточки микстейпа в Википедии. <https://en.wikipedia.org/wiki/Entra%C3%B1as>
+- **Batu & Lurka — Kneqq + Struck** (`batu-and-lurka-kneqq-struck`). В итоговом dossier нет изображения релиза. [Страница релиза](https://www.beatport.com/release/kneqq-struck/2439951).
+    - возьми фронтальную обложку со страницы сингла `Kneqq / Struck`. <https://lurka.bandcamp.com/album/kneqq-struck>
+- **Caribou — Swim / Swim Remixes** (`caribou-swim-swim-remixes`). В итоговом dossier нет изображения релиза. [Страница релиза](https://soundcloud.com/caribouband/sets/swim-swim-remixes).
+    - оформи оригинальный альбом `Swim` и отдельный релиз `Swim Remixes` двумя частями. В VK девять альбомных треков и пятнадцать ремиксов. Возьми фронтальную обложку каждой части со страницы соответствующего издания у Merge Records. <https://vk.com/music/playlist/-109302706_85332937>, <https://mergerecords.com/products/caribou-swim>, <https://mergerecords.com/products/caribou-swim-remixes>
+- **Dizzy Fae — Free Form** (`dizzy-fae-free-form`). В итоговом dossier нет изображения релиза.
+    - возьми фронтальную обложку со страницы `Free Form Mixtape`. <https://open.spotify.com/album/3TkT8GOhj6gCqQZeIc91LV>
+- **DJ Healer — Lost Lovesongs / Lostsongs Vol. 2** (`dj-healer-lost-lovesongs-lostsongs-vol-2`). В итоговом dossier нет изображения релиза.
+    - возьми обложку из рецензии Tiny Mix Tapes на оба микса Planet Uterus. <https://www.tinymixtapes.com/music-review/dj-healer-lost-lovesongs-lostsongs-vol-2>
+- **DJ Koze — Reincarnations** (`dj-koze-reincarnations`). В итоговом dossier нет изображения релиза.
+    - возьми фронтальную обложку, которую старый прогон уже сохранил для этого издания. <https://coverartarchive.org/release/0deb18d7-a00c-4beb-8b93-ef4e083a0854/front>
+- **Duppy Gun Productions & Sun Araw — Multiply/Earth** (`duppy-gun-productions-and-sun-araw-multiply-earth`). В итоговом dossier нет изображения релиза. [Страница релиза](https://boomkat.com/artists/duppy-gun-productions/releases/9hrxjkue/multiply-earth).
+    - возьми фронтальную обложку `Multiply/Earth` со страницы Stones Throw. <https://www.stonesthrow.com/store/multiply-earth/>
+- **Harmonia & Eno '76 — Edward Versions** (`harmonia-and-eno-76-edward-versions`). В итоговом dossier нет изображения релиза. [Страница релиза](https://www.forcedexposure.com/Catalog/harmonia-eno-edward-versions-12-/ORKL.006EP.html).
+    - возьми фронтальную обложку со страницы релиза у Die Orakel. <https://dieorakel.bandcamp.com/album/edward-versions>
+- **Hoax — LP** (`hoax-lp`). В итоговом dossier нет изображения релиза.
+    - это одноимённый LP `Hoax` 2013 года (Hoax (13)): все 12 треков совпадают. Исправь название на `Hoax` и возьми обложку с Discogs. <https://www.discogs.com/master/589198-Hoax-Hoax>
+- **Jack J — Thirstin' / Atmosphere** (`jack-j-thirstin-atmosphere`). В итоговом dossier нет изображения релиза.
+    - возьми фронтальную обложку, которую старый прогон уже сохранил для этого издания. <https://coverartarchive.org/release/6af145f5-0314-40ea-8163-73d631246235/front>
+- **Jim Williams, Martin Pavey, Blanck Mass — A Field In England** (`jim-williams-martin-pavey-blanck-mass-a-field-in-england`). В итоговом dossier нет изображения релиза.
+    - возьми фронтальную обложку саундтрека со страницы Invada Records. <https://www.invada.co.uk/products/jim-williams-a-field-in-england-ost-2-x-frosted-clear-vinyl>
+- **L/F/D/M / The Friend — Balearic Fisting / Fuck Sunsets** (`l-f-d-m-the-friend-balearic-fisting-fuck-sunsets`). В итоговом dossier нет изображения релиза. [Страница релиза](https://boomkat.com/artists/the-friend-l-f-d-m/releases/ybgqxbna/balearic-fisting-fuck-sunsets).
+    - возьми обложку сплита со страницы Clan Destine Records. <https://clandestinerecords.bandcamp.com/album/fuck-sunsets-balearic-fisting>
+- **Marcellis — Sleep** (`marcellis-sleep`). В итоговом dossier нет изображения релиза. [Страница релиза](https://www.beatport.com/release/sleep/1831596).
+    - возьми фронтальную обложку `NONPLUS 026 - Sleep EP` со страницы NonPlus+. <https://nonplusrecords.bandcamp.com/album/nonplus-026-sleep-ep>
+- **Natasha Kmeto — Pour Down / Free for Tonight** (`natasha-kmeto-pour-down-free-for-tonight`). В итоговом dossier нет изображения релиза.
+    - возьми обложку 7" `Pour Down` с Bandcamp артиста. Обе карточки Natasha Kmeto описывают одно издание — объедини их. <https://natashakmeto.bandcamp.com/track/pour-down>
+- **Olivar Coates — Charlev** (`olivar-coates-charlev`). В итоговом dossier нет изображения релиза. [Страница релиза](https://www.beatport.com/release/charlev/2274282).
+    - исправь опечатку на `Oliver Coates`. Возьми обложку сингла `Charlev` (RVNG Intl., 2018) с Bandcamp артиста. <https://olivercoates.bandcamp.com/track/charlev-2>
+- **Peggy Gou — Mixmag Presents Peggy Gou** (`peggy-gou-mixmag-presents-peggy-gou`). В итоговом dossier нет изображения релиза.
+    - возьми фронтальную обложку с карточки этого микса у Mixmag. <https://mixmag.net/read/mixmag-presents-peggy-gou-available-now-news>
+- **Ricardo Villalobos — Mandela Move** (`ricardo-villalobos-mandela-move`). В итоговом dossier нет изображения релиза. [Страница релиза](https://www.forcedexposure.com/Catalog/ricardo-villalobos-mandela-move-ep-2x12-/DESET.002EP.html).
+    - возьми фронтальную обложку со страницы автора оформления издания. <https://minimaler.studio/product/ricardo-villalobos-mandela/>
+- **Seth Troxler — Aphrika** (`seth-troxler-aphrika`). В итоговом dossier нет изображения релиза.
+    - возьми фронтальную обложку, которую старый прогон уже сохранил для этого издания. <https://coverartarchive.org/release/66fa7ef3-6949-4aa5-93f3-f6ae7b4c02a5/front>
+- **So Inagawa — Airier** (`so-inagawa-airier`). В итоговом dossier нет изображения релиза.
+    - возьми обложку 12" `Airier EP` (`CABARET014`) с карточки Yoyaku. <https://yoyaku.io/release/cabaret014/>
+- **Swing Ting, Blvk H3ro, Kemikal — Play Another One** (`swing-ting-blvk-h3ro-kemikal-play-another-one`). В итоговом dossier нет изображения релиза. [Страница релиза](https://boomkat.com/artists/swing-ting-blvk-h3ro-kemikal/releases/cs69pbz2/play-another-one).
+    - возьми обложку со страницы релиза Swing Ting. <https://swingting.bandcamp.com/album/play-another-one>
+- **Taku Unami & Takahiro Kawaguchi — Teatro Assente** (`taku-unami-and-takahiro-kawaguchi-teatro-assente`). В итоговом dossier нет изображения релиза. [Страница релиза](https://www.soundohm.com/product/teatro-assente).
+    - возьми фронтальную обложку со страницы релиза у Erstwhile Records. <https://erstwhilerecords.bandcamp.com/album/teatro-assente>
+- **The Other People Place feat. Mystic Tribe A.I. — Sunday Night Live At The Laptop Cafe** (`the-other-people-place-feat-mystic-tribe-a-i-sunday-night-live-at-the-laptop-caf`). В итоговом dossier нет изображения релиза. [Страница релиза](https://www.beatport.com/release/sunday-night-live-at-the-laptop-cafe/173266).
+    - возьми фронтальную обложку со страницы релиза у Clone Aqualung Series. <https://cloneaqualungseries.bandcamp.com/album/sunday-night-live-at-the-laptop-cafe>
+- **uon — Untitled** (`uon-untitled`). В итоговом dossier нет изображения релиза. [Страница релиза](https://boomkat.com/artists/uon/releases/tingxe5a/untitled).
+    - возьми фронтальную обложку релиза `OUEST098` с треками `Solaris`, `J` и `Bus` у West Mineral Ltd. <https://westmineral.bandcamp.com/album/uon-ouest098>
+- **Various Artists — Caribbean Disco Boogie Sounds 1977-1982 (Selected by Waxist)** (`various-artists-caribbean-disco-boogie-sounds-1977-1982-selected-by-waxist`). В итоговом dossier нет изображения релиза. [Страница релиза](https://boomkat.com/artists/various-artists/releases/gcppqbva/caribbean-disco-boogie-sounds-1977-1982-selected-by-waxist).
+    - возьми фронтальную обложку со страницы сборника у Favorite Recordings. <https://www.favoriterec.com/2015/10/caribbean-disco-boogie-sounds-lp-re/>
+- **Various Artists — PC Music Volume 1** (`various-artists-pc-music-volume-1`). В итоговом dossier нет изображения релиза. [Страница релиза](https://soundcloud.com/spoomusic/sets/various-artists-spoon-music).
+    - возьми фронтальную обложку со страницы сборника у PC Music. <https://pcmusic.bandcamp.com/album/pc-music-volume-1>
+
+### Discogs вернул изображения без признака фронтальной обложки (10)
+
+- **And.rea — Perception Of Objective Reality** (`and-rea-perception-of-objective-reality`). Изображений Discogs: 1. Все помечены как `other`. [Издание в Discogs](https://www.discogs.com/release/8997957).
+    - возьми обложку 2×12" `MFLOW3` со страницы мерча Melliflow. <https://melliflowrecords.bandcamp.com/merch>
+- **Angelo Harmsworth — Parades & Changes** (`angelo-harmsworth-parades-and-changes`). Изображений Discogs: 1. Все помечены как `other`. [Издание в Discogs](https://www.discogs.com/release/10240742).
+    - возьми обложку кассеты `RULE-133` со страницы Strange Rules. <https://strangerules.bandcamp.com/album/parades-changes>
+- **Avant Garde — Everybody’s Lover** (`avant-garde-everybodys-lover`). Изображений Discogs: 1. Все помечены как `other`. [Издание в Discogs](https://www.discogs.com/release/9256843).
+    - возьми фронтальную обложку, которую старый прогон уже сохранил для этого издания. <https://coverartarchive.org/release/bd8e0cbb-f903-41bc-a053-1ad360642af9/front>
+- **Bracken — Heathens** (`bracken-heathens`). Изображений Discogs: 3. Все помечены как `other`. [Издание в Discogs](https://www.discogs.com/release/12898947).
+    - возьми фронтальную обложку с карточки винилового издания у Norman Records. <https://www.normanrecords.com/records/85330-bracken-heathens>
+- **Convextion — Venus In Spurs** (`convextion-venus-in-spurs`). Изображений Discogs: 2. Все помечены как `other`. [Издание в Discogs](https://www.discogs.com/release/5815).
+    - возьми обложку переиздания `R-CNVX1` (a.r.t.less / Mojuba): у оригинала `TITE-10` подходящего источника нет. <https://mojubarecords.bandcamp.com/album/r-cnvx1>
+- **Fracture — Unite** (`fracture-unite`). Изображений Discogs: 1. Все помечены как `other`. [Издание в Discogs](https://www.discogs.com/release/15743667).
+    - возьми фронтальную обложку со страницы `ONEF 017 - Unite EP`. <https://fracture.bandcamp.com/album/onef-017-unite-ep>
+- **Krivitsky | Meeting By Chance — Conversation** (`krivitsky-meeting-by-chance-conversation`). Изображений Discogs: 2. Все помечены как `other`. [Издание в Discogs](https://www.discogs.com/release/11377938).
+    - возьми обложку `PL06` с карточки PlugAudio. <https://plugaudio.kudosrecords.co.uk/release/pl06/meeting-by-chance-conversation-feat-krivitsky>
+- **Laurel Halo — Possessed (Soundtrack To The Film By Metahaven & Rob Schröder)** (`laurel-halo-possessed-soundtrack-to-the-film-by-metahaven-and-rob-schroder`). Изображений Discogs: 1. Все помечены как `other`. [Издание в Discogs](https://www.discogs.com/release/15156620).
+    - возьми фронтальную обложку саундтрека со страницы артиста. <https://laurelhalo.bandcamp.com/album/possessed>
+- **Natasha Kmeto — Pour Down** (`natasha-kmeto-pour-down`). Изображений Discogs: 1. Все помечены как `other`. [Издание в Discogs](https://www.discogs.com/release/9444946).
+    - возьми обложку 7" `Pour Down` с Bandcamp артиста. Обе карточки Natasha Kmeto описывают одно издание — объедини их. <https://natashakmeto.bandcamp.com/track/pour-down>
+- **Snorre Magnar Solberg, Torstein Mills, Tom Ace — No-No 3** (`snorre-magnar-solberg-torstein-mills-tom-ace-no-no-3`). Изображений Discogs: 1. Все помечены как `other`. [Издание в Discogs](https://www.discogs.com/release/8031473).
+    - возьми обложку `NO-NO-3` с карточки Phonica. <https://www.phonicarecords.com/index.php/product/snorre-magnar-solberg-torstein-mills-club-no-no-3-club-no-no/136133>
+
+### CDN Album of the Year вернул HTTP 403 (34)
+
+- **British Murder Boys — S/T** (`british-murder-boys-s-t`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/2015/27821-collected-recordings-live-in-tokyo.jpg). [Страница релиза](https://www.juno.co.uk/products/british-murder-boys-cd/556704-01/).
+    - возьми оформление бокс-сета Downwards `BMBBOX01`. Двенадцать треков в VK совпадают с его CD. `Live In Tokyo` — отдельный DVD внутри комплекта. <https://vk.com/music/playlist/-109302706_85333378>, <https://downwardsrecords.databeats.com/cd/bmbbox01>
+- **Carl Gari & Abdullah Miniawy — Darraje** (`carl-gari-and-abdullah-miniawy-darraje`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/2016/66672-darraje.jpg).
+    - возьми фронтальную обложку, которую старый прогон уже сохранил для этого издания. <https://coverartarchive.org/release/e7accc58-5777-4bc0-8ff6-83077db49571/front>
+- **D.R.A.M. — Gahdamn!** (`d-r-a-m-gahdamn`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/2015/43467-gahdamn.jpg).
+    - возьми фронтальную обложку со страницы оригинального EP 2015 года. <https://music.apple.com/us/album/gahdamn/1050324236>
+- **Die Reihe — Vocoder** (`die-reihe-vocoder`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/121416-vocoder.jpg). [Страница релиза](https://boomkat.com/artists/die-reihe/releases/xurzgpjt/vocoder).
+    - возьми фронтальную обложку, которую старый прогон уже сохранил для этого издания. <https://coverartarchive.org/release/8315eb7b-f80e-4c40-94ac-2e36f251009e/front>
+- **DJ Call Me — Marry Me** (`dj-call-me-marry-me`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/109915-marry-me.jpg). [Страница релиза](https://www.discogs.com/master/1940223).
+    - возьми обложку `HGHLF017` со страницы Highlife на Bandcamp Huntleys + Palmers. <https://huntleyspalmers.bandcamp.com/album/hghlf017-dj-call-me>
+- **DJ Slyngshot — New Era** (`dj-slyngshot-new-era`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/1658747-new-era_011032.jpg).
+    - возьми фронтальную обложку `New Era EP` со страницы YAPPIN. <https://yappin.bandcamp.com/album/new-era-ep>
+- **Dub Surgeon — The Lost Future** (`dub-surgeon-the-lost-future`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/118273-the-lost-future.jpg).
+    - возьми фронтальную обложку, которую старый прогон уже сохранил для этого издания. <https://coverartarchive.org/release/fec77a0a-c5cf-4975-9a18-65b288dda5ba/front>
+- **E.R.P. — Afterimage** (`e-r-p-afterimage`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/136564-afterimage.jpg).
+    - возьми фронтальную обложку со страницы релиза у Forgotten Future Records. <https://forgottenfuturerecords.bandcamp.com/album/afterimage>
+- **Edward — Fortune Teller** (`edward-fortune-teller`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/118487-fortune-teller.jpg).
+    - возьми фронтальную обложку, которую старый прогон уже сохранил для этого издания. <https://coverartarchive.org/release/14a015e9-0859-4b2f-b671-0d681377aba7/front>
+- **Elysia Crampton — Spots y Escupitajo** (`elysia-crampton-spots-y-escupitajo`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/81063-spots-y-escupitajo.jpg). [Страница релиза](https://www.discogs.com/release/10476897).
+    - возьми фронтальную обложку, которую старый прогон уже сохранил для этого издания. <https://coverartarchive.org/release/5abe0695-f530-44d1-8cda-d24411146c71/front>
+- **Francis Albert Sinatra & Antônio Carlos Jobim — Francis Albert Sinatra & Antônio Carlos Jobim** (`francis-albert-sinatra-and-antonio-carlos-jobim-francis-albert-sinatra-and-anton`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/43101-francis-albert-sinatra-antonio-carlos-jobim_1444296ad2384d576d2.jpg).
+    - возьми фронтальную обложку, которую старый прогон уже сохранил для этого издания. <https://www.discogs.com/release/10926169>
+- **Graham Lambkin & Michael Pisaro — Schwarze Riesenfalter** (`graham-lambkin-and-michael-pisaro-schwarze-riesenfalter`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/29234-schwarze-riesenfalter_151714.jpg). [Страница релиза](https://www.soundohm.com/product/schwarze-riesenfalter).
+    - возьми фронтальную обложку со страницы релиза у Erstwhile Records. <https://erstwhilerecords.bandcamp.com/album/schwarze-riesenfalter>
+- **Harvey Sutherland And Bermuda — Priestess / Bravado** (`harvey-sutherland-and-bermuda-priestess-bravado`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/2016/67085-priestess-bravado.jpg). [Страница релиза](https://www.beatport.com/release/priestess-bravado/1866587).
+    - возьми фронтальную обложку с Bandcamp артиста. На странице указан оригинальный сингл Clarity Recordings 2016 года. <https://harveysutherland.bandcamp.com/album/priestess-bravado>
+- **House of Dad — House of Dad** (`house-of-dad-house-of-dad`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/2016/58878-house-of-dad.jpg).
+    - возьми фронтальную обложку, которую старый прогон уже сохранил для этого издания. <https://coverartarchive.org/release/86bb253e-0677-4b1d-8ef1-3782f461acd6/front>
+- **Hype Williams — 10/10** (`hype-williams-10-10`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/2016/58716-10-10.jpg).
+    - страница релиза на Bandcamp удалена. Возьми обложку с Discogs. <https://www.discogs.com/release/8829146-Hype-Williams-10-10>
+- **Karen Gwyer — Bouloman** (`karen-gwyer-bouloman`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/2015/40046-bouloman.jpg). [Страница релиза](https://www.forcedexposure.com/Catalog/karen-gwyer-bouloman-12-/US.008EP.html).
+    - возьми обложку 12" Nous `US008` с карточки Phonica. <https://www.phonicarecords.com/index.php/product/karen-gwyer-bouloman-nous/131651>
+- **Kevin Drumm & Jason Lescalleet — The Abyss** (`kevin-drumm-and-jason-lescalleet-the-abyss`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/2014/19196-the-abyss.jpg). [Страница релиза](https://www.soundohm.com/product/the-abyss).
+    - возьми фронтальную обложку со страницы релиза у Erstwhile Records. <https://erstwhilerecords.bandcamp.com/album/the-abyss>
+- **LCD Soundsystem — Call the Police / American Dream** (`lcd-soundsystem-call-the-police-american-dream`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/2017/79054-call-the-police-american-dream.jpg). [Страница релиза](https://soundcloud.com/lcd-soundsystem/sets/call-the-police-american-dream).
+    - возьми обложку двойного A-side сингла из карточки в Википедии. <https://en.wikipedia.org/wiki/Call_the_Police_(LCD_Soundsystem_song)>
+- **Lotic — Formation (Election Anxiety / America Is Over Edit)** (`lotic-formation-election-anxiety-america-is-over-edit`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/547146-formation-election-anxietyamerica-is-over-edit_113455.jpg).
+    - релиза в каталогах нет: эдит выложен только на SoundCloud. Оставь карточку без внешней идентичности, обложку возьми из SoundCloud-записи. <https://www.thefader.com/2016/11/09/lotic-formation-edit-election>
+- **LUH — Spiritual Songs for Lovers to Sing** (`luh-spiritual-songs-for-lovers-to-sing`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/2016/51533-spiritual-songs-for-lovers-to-sing.jpg). [Страница релиза](https://www.discogs.com/master/996205).
+    - возьми фронтальную обложку со страницы альбома у Mute. <https://store.mute.com/products/lost-under-heaven-spiritual-songs-for-lovers-to-sing>
+- **Matthew Revert & Vanessa Rossetto — Earnest Rubbish** (`matthew-revert-and-vanessa-rossetto-earnest-rubbish`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/54884-earnest-rubbish_000154.jpg). [Страница релиза](https://www.soundohm.com/product/earnest-rubbish).
+    - возьми фронтальную обложку со страницы релиза у Erstwhile Records. <https://erstwhilerecords.bandcamp.com/album/earnest-rubbish>
+- **Micachu — Taz And May Vids** (`micachu-taz-and-may-vids`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/2016/51990-taz-and-may-vids.jpg). [Страница релиза](https://hardwax.com/25982/micachu/taz-and-may-vids/).
+    - возьми фронтальную обложку со страницы релиза у The Vinyl Factory. <https://www.thevinylfactory.com/news/micachu-vinyl-ep-taz-and-may-vids>
+- **Onur — Frequent Forest Turn** (`onur-frequent-forest-turn`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/2016/57035-frequent-forest-turn-ep.jpg).
+    - возьми обложку 12" Time Passages `TP 04` с карточки TEQ Tokyo. <https://teq-tokyo.com/ja-us/products/frequent-forest-turn-ep%E3%81%AE%E3%82%B3%E3%83%94%E3%83%BC>
+- **Pangaea — Bone Sucka / Proxy** (`pangaea-bone-sucka-proxy`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/137326-bone-sucka-proxy.jpg).
+    - возьми фронтальную обложку с карточки двухтрекового сингла `HES033` у Hessle Audio. <https://hessleaudio.kudosrecords.co.uk/release/hes033/pangaea-bone-sucka>
+- **STL — If Time Would Move Backwards** (`stl-if-time-would-move-backwards`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/613863-if-time-would-move-backwards_0809.jpg).
+    - возьми фронтальную обложку с карточки 12-дюймового издания у Clone. <https://clone.nl/item49329.html>
+- **Sublee — Ideepsum** (`sublee-ideepsum`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/2016/69401-ideepsum.jpg).
+    - возьми фронтальную обложку LP на Metereze с карточки Phonica. <https://www.phonicarecords.com/product/view/141751>
+- **TSVI — Simple, Straight, Raw** (`tsvi-simple-straight-raw`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/767787-simple-straight-raw_1246.jpg). [Страница релиза](https://www.discogs.com/release/8240526).
+    - возьми обложку `ENK022` со страницы релиза в Apple Music. <https://itunes.apple.com/us/album/simple-straight-raw-single/id1118053624>
+- **Underground Resistance — Radioactive Rhythms** (`underground-resistance-radioactive-rhythms`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/1167756-radioactive-rhythms_011219.jpg). [Страница релиза](https://www.discogs.com/release/57354).
+    - других источников нет. Возьми обложку 12" `S.I.D.-007` с Discogs. <https://www.discogs.com/release/57354-Underground-Resistance-Radioactive-Rhythms>
+- **V/Vm — Between nothingness & eternity** (`v-vm-between-nothingness-and-eternity`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/1380253-between-nothingness-eternity-offal16_022356.jpg).
+    - других источников нет. Возьми обложку `OFFAL15` с Discogs (кредит `VVM as MRS VVMILLS`). <https://www.discogs.com/release/11235211-VVM-as-MRS-VVMILLS-Between-Nothingness-Eternity>
+- **Various Artists — Chicago Trax Vol. 1** (`various-artists-chicago-trax-vol-1`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/1746494-chicago-trax-vol-1_003526.jpg).
+    - треклист VK совпадает с цифровым переизданием Trax Records 2007 года (10 треков, включая `The Jungle` и `Jackin' Me Around`), а не с оригиналом 1987 года. Возьми обложку переиздания. <https://www.deezer.com/fr/album/7050965>
+- **Various Artists — Eminent Domain** (`various-artists-eminent-domain`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/142553-eminent-domain.jpg). [Страница релиза](https://www.discogs.com/master/1512013).
+    - возьми обложку `LIES-125` со страницы L.I.E.S. <https://liesrecords.bandcamp.com/album/various-artists-eminent-domain>
+- **Various Artists — Music The World Does Not See** (`various-artists-music-the-world-does-not-see`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/348378-music-the-world-does-not-see.jpg).
+    - других источников нет. Возьми обложку CDr Nefryt `N 005` с Discogs. <https://www.discogs.com/release/545352-Various-Music-The-World-Does-Not-See>
+- **Various Artists — Nice Weather for War** (`various-artists-nice-weather-for-war`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/284238-nice-weather-for-war.jpg).
+    - возьми обложку CD Kye `38` с карточки Soundohm. <https://www.soundohm.com/product/nice-weather-for-war>
+- **Zs — Noth** (`zs-noth`). Скачивание фронтальной обложки отклонено с HTTP 403. [URL обложки](https://cdn.albumoftheyear.org/album/102649-noth.jpg).
+    - возьми фронтальную обложку с карточки LP у Soundohm. <https://cdn.soundohm.com/product/noth-lp>

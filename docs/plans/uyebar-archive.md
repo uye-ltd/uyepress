@@ -471,6 +471,254 @@ Inputs verified: 1 074 unique posts (sha256 `f93c441b…f1d2`) and 2 022 unique 
   121 dossiers, 114 archive covers) and the reader served the same card data,
   including the four-part bundle with its part covers.
 
+## 100-card enrichment batches — night run (2026-12-15)
+
+- Local tooling under `recheck/batches/` (gitignored) drives the shared-cache
+  enrichment in 100-card windows. `run-batch.sh` snapshots the window, refreshes the
+  batch problems file carrying the previous batch's agent notes, runs the importer
+  with `--enrich --limit <window>`, refreshes the problems file after every 50
+  processed parts (agent notes survive each refresh), retries once after a
+  `Retry-After` or 15-minute cooldown on a non-zero exit, writes the final problems
+  file, advances `state.json`, and moves on after a 10-minute pause; `--chain N`
+  repeats. A mass-failure breaker stops the chain when unresolved keys grow by more
+  than 10 over the batch start or failed pairs exceed half the work set.
+  `batch-tool.py refresh` regenerates a problems file from the cache without moving
+  state, and `collect` merges every batch file into one view.
+- Night run, `--chain 5` from window 150. Batch 001 resumed the stopped partial run
+  from the cache and completed window 250: 100 new cards — 86 matched, 7 no-match,
+  6 unconfirmed editions, 1 failed; 4 matched without a cover, 4 date notes. Nine of
+  the 14 carried keys resolved — the beatport 304 series cleared for good — and
+  unresolved fell 14 → 6 (the five odesli carries plus new `burial-rival-dealer`).
+- Batch 002 completed window 350: 100 new cards — 71 matched, 6 no-match, 6
+  unconfirmed, 17 failed; 6 without a cover, 4 date notes; no carried key resolved.
+  All 17 failures share one root cause, and the breaker stopped the chain on the
+  unresolved-growth metric (6 → 23 against a limit of 6 + 10); the failed-pair
+  metric stayed quiet (23 of 106 work pairs). Batches 003–005 were not started.
+- The 17 failures are odesli `unexpected song.link page data`: during the run,
+  song.link served structurally different `__NEXT_DATA__` for those records, which
+  deadwax v0.9.0's `NextData` validation rejected — six attempts per card,
+  deterministic, while neighboring releases scraped fine (55 of 72 odesli scrapes
+  succeeded in the same window). Replayed after the run through the exact adapter
+  path (Spotify seed via TRAWL tier 1), the pages for Charli XCX — Vroom Vroom,
+  Claro Intelecto — Peace of Mind, and the legacy Animal Collective — Feels all
+  validate again, so the failure was a transient song.link page state, not a block.
+  Next step: rerun the unresolved keys with a single batch; a deadwax issue (with
+  the page snapshot) only if a fresh retry still fails; odesli exclusion is a user
+  decision and unwarranted.
+- Outside odesli, one card: `burial-rival-dealer` — allmusic "the AllMusic page
+  names no record", deterministic across 12 attempts; a single-card adapter edge
+  case queued as a deadwax follow-up.
+- Night totals: 200 new cards, 157 matched, 13 no-match, 12 unconfirmed editions, 18
+  newly failed cards; 10 matched without a cover, 8 date notes; unresolved carried
+  forward: 23 keys (22 odesli, 1 allmusic). `--enrich` wrote to the shared cache
+  only, and the target database stayed untouched. Both health probes returned
+  HTTP 200.
+
+## Night-window target import — 288 cards (2026-12-15)
+
+- Readiness for the enriched night windows came from `recheck/select-complete.py`
+  over window 450: 424 ready cards, 26 blocked — the 22 odesli keys whose cached
+  song.link pages are poisoned error shells, `burial-rival-dealer` on allmusic, and
+  the three batch-003 cards still mid-flight when that run was stopped. The dry run
+  with the 424 keys against the target reported 288 to create, zero slug suffixes,
+  zero VK post conflicts, and zero missing, stale, incomplete, or invalid cover
+  entries. Backups first: `pg_dump` of `uyepress` and a tar of the covers directory
+  under `recheck/backups/` (`*-pre-apply-2`).
+- `--apply` created 288 archive cards (`recheck/target-apply-424.md`). After the
+  write: 427 reviews, 424 archive cards, 195 VK posts with 197 card-post links,
+  373 dossiers, 364 cover rows, 4 undated cards; 229 of the new cards have no
+  source text; across the selection 382 lookups matched, 49 completed without a
+  match, 0 failed. A repeat apply created zero cards.
+- The apply exposed a local configuration trap: `server/.env` currently sets
+  `UYEPRESS_DATA_DIR` to the stage-3 verification directory, so the importer wrote
+  the 234 stored cover pairs into `var/uyebar-archive/stage3-data/covers`, while
+  the running FastAPI agent — started before that line was added — still serves
+  covers from the default application data directory, and every new cover image
+  answered 500. All 468 files were relocated byte-identically into the application
+  covers directory (SHA-256 spot-checked against the store copies; one pair absent
+  from the stage-3 copy was restored from its prepared pair under
+  `recheck/shared-sources/covers`), and cover images and thumbnails answer 200
+  again.
+- Public spot checks: the list totals 425, and detail, dossier, related, cover
+  image, and thumbnail endpoints answer 200 for the night cards, with the known
+  no-cover cards correctly reporting none. Both health probes returned HTTP 200.
+- Follow-up: revert or override the `UYEPRESS_DATA_DIR` line in `server/.env`
+  before the next FastAPI restart or importer run, or covers are written to and
+  served from the stage-3 directory again; the 26 blocked cards await the odesli
+  cache eviction and a fresh enrich run on deadwax v0.9.1.
+
+## Poisoned cache eviction — batch 003 (2026-12-15)
+
+- The night failures had a second layer beyond the transient song.link page state:
+  deadwax's HTTP response cache (`recheck/lookup-data/deadwax-cache.sqlite`) stored
+  the song.link error shells — 200 responses of 17.8 KB whose `__NEXT_DATA__` is
+  `pageProps: {cookies, error, pageData: {facebookPixelId: null}}`, which fails the
+  odesli `NextData` validation with exactly the recorded one error (missing
+  `entityUniqueId`). With a roughly 7-day TTL, every later attempt replayed the
+  shell: the 22 blocked odesli keys kept failing on cache hits while the live pages
+  were healthy again, which direct TRAWL probes bypassing the cache had masked.
+  `burial-rival-dealer` was the same pattern on allmusic — a cached 7.4 KB stub
+  instead of the album page, producing "the AllMusic page names no record".
+- Eviction deleted exactly the 22 `album.link/s/*` shells under 20 KB and the two
+  allmusic stubs (`rival-dealer`, `101`), after dumping all 24 rows to
+  `recheck/backups/deadwax-cache-poisoned-rows-20261215.json` for reproduction.
+- Batch 003 then completed window 450 in one pass: importer exit 0, 450/450 releases
+  complete, pending pairs zero, unresolved 23 → 0. All 23 carried keys resolved —
+  the 22 odesli cards and `burial-rival-dealer` matched on fresh pages, and the
+  three cards left mid-flight by the stopped run closed; no new source failures.
+  The 100 new cards: 86 matched, 7 no-match, 7 unconfirmed editions, 0 failed,
+  5 without a cover, 3 date notes. `state.json` advanced to window 450, batch 004.
+- Lesson recorded in the batch hot notes: when one source fails deterministically
+  across runs, check the deadwax response cache for that URL before blaming the
+  live site. No deadwax issue while the shells stay gone; the dumped rows are the
+  reproduction material if they return. Both health probes returned HTTP 200.
+
+## Overnight chain batches 004–005, stopped at the 650 boundary (2026-12-16)
+
+- The next overnight chain (`--chain 5` from window 450) ran two batches before a
+  planned stop at the window-650 boundary: a watcher watched `state.json` and
+  SIGTERM'd the runner inside the ten-minute cooldown before batch 006, with no
+  importer in flight.
+- Batch 004 completed window 550: 100 new cards — 85 matched, 6 no-match, 9
+  unconfirmed editions, 0 failed, 13 without a cover, 2 date notes. Three transient
+  transport pairs from the first pass (boomkat Cloudflare on `dj-katapila-trotro`,
+  beatport/boomkat on `dj-koze-amygdala`) all closed on the single retry;
+  unresolved stayed zero.
+- Batch 005 completed window 650: 100 new cards — 69 matched, 8 no-match, 22
+  unconfirmed editions, 1 failed, 3 without a cover, 1 date note. The second half
+  of the first pass hit a transient egress outage — 65 failed pairs fanned across
+  many sources at once (wikipedia, spotify, discogs, deezer, kexp, soundcloud,
+  beatport, boomkat, bleep) with connect errors, not source-specific blocks; the
+  network recovered within minutes and the retry closed 64 of 65. The one
+  survivor, `erotek-e-ectro-bytes-exe`, is a persistent boomkat Cloudflare wall
+  (6 attempts) carried to the next batch; its other 21 sources are complete.
+- The mass-failure breaker never tripped. Chain totals for the night: 200 new
+  cards, 154 matched, 14 no-match, 31 unconfirmed editions, 1 newly failed card;
+  16 without a cover, 3 date notes; unresolved carried forward: 1 key. Position:
+  window 650, next batch 006. Both health probes returned HTTP 200 after the
+  stop.
+
+## Second overnight chain — windows 750–1150 (2026-12-16)
+
+- The 500-card overnight chain from window 650 completed all five batches
+  (006–010) without tripping the breaker; position advanced to window 1150 of
+  2,070, next batch 011, unresolved 5.
+- Every batch hit a mid-pass failure wave on the browser-backed shops — 57, 19,
+  31, 29, and 45 pairs (albumoftheyear, boomkat, beatport, bleep, allmusic) plus
+  odesli rate limits — the TRAWL browser fingerprint wearing out under sustained
+  nightly load. A TRAWL restart during the batch-006 cooldown and the runner's
+  single retry after each 15-minute cooldown recovered essentially all of them;
+  the waves are a stable pattern the retry design absorbs, not a breaker case.
+- Batch counters (100 new cards each): 006 — 76 matched, 7 no-match, 17
+  unconfirmed; 007 — 85/10/5; 008 — 86/10/4; 009 — 82/9/9; 010 — 86/7/3 with 4
+  newly failed. Night totals: 415 matched, 43 no-match, 38 unconfirmed editions,
+  4 newly failed, 24 without a cover, 13 date notes.
+- The four new failures in batch 010 are `wikipedia: cirrussearch-too-busy-error`
+  on four cards — Wikipedia's search API throttling on its side; the next window's
+  retries should close them. `erotek-e-ectro-bytes-exe` remains the one persistent
+  carry: a boomkat Cloudflare wall that survived 36 attempts across five batches,
+  including a fresh TRAWL browser — now a user decision (egress change, manual
+  lookup window, or source exclusion like Phonica/RYM), not a pipeline problem.
+- Final hot notes with per-batch results and root-cause groups are in every
+  `batch-00*.problems.md`; both health probes returned HTTP 200.
+
+## Third overnight chain — breaker at window 1350 (2026-12-16)
+
+- The 500-card chain from window 1150 stopped on the mass-failure breaker after
+  two batches. Batch 011 completed window 1250 — 100 new cards: 77 matched, 11
+  no-match, 7 unconfirmed, 5 newly failed, 5 without a cover, 4 date notes;
+  unresolved 5 → 10. Batch 012 completed window 1350 — 100 new cards: 64 matched,
+  10 no-match, 4 unconfirmed, 22 newly failed, 5 without a cover, 3 date notes;
+  unresolved 10 → 32, past the breaker's growth limit of 10 + 10, while the
+  failed-pair metric stayed quiet (64 of 110). Batches 013–015 were not started.
+- Two simultaneous service outages drove the growth, and the retry correctly
+  could not fix either within its 15-minute cooldown. Spotify's quota exhausted
+  after three heavy nights: `rate_limited: asked to wait ~20500 s` on 20 cards,
+  the deadline recorded in the cache and self-healing around 02:45 MSK on
+  2026-12-17. Wikipedia's CirrusSearch API answered "Search is currently too
+  busy" for 11 cards through the evening; a post-breaker probe showed it healthy
+  again. Both are wait-and-retry classes — no deadwax or app change is needed.
+- The one persistent carry remains `erotek-e-ectro-bytes-exe` on the boomkat
+  Cloudflare wall (48 attempts across seven batches) — a user decision (egress
+  change, manual lookup window, or source exclusion like Phonica/RYM).
+- Recommendation: relaunch batch 013 after the Spotify deadline passes so one
+  pass closes the 32 carries; both batch hot notes record the per-root-cause
+  directions. Chain position: window 1350, next batch 013, unresolved 32.
+
+## Fourth chain on deadwax v0.9.2 — breaker at window 1549 (2026-12-17)
+
+- The morning resume session (`recheck/batches/resume-20261217.log`) waited out
+  the Spotify deadline and closed all 36 targeted cards — the 20 rate-limited
+  carryovers and 16 curated query overrides (32 matched, 5 confirmed no-match,
+  0 failed), moving the window to 1349 after the ledger re-curation.
+- The next 500-card chain ran through the new app tool
+  (`app.tools.enrich_vk_archive_batches`) on deadwax v0.9.2 with the
+  edition-confirmation improvements and the source-cooldown chain stop. Batch
+  013 completed window 1449 almost perfectly — 100 new cards: 85 matched, 15
+  no-match, 0 newly failed, 3 without a cover, 6 date notes; only the persistent
+  `erotek-e-ectro-bytes-exe` boomkat wall carried.
+- Batch 014 completed window 1549 with a browser-shop wave: 56 pending source
+  pairs across 21 cards (boomkat 13, beatport 12, albumoftheyear 10, bleep 10,
+  odesli rate limits 9, allmusic 2) — the same fingerprint burnout profile as
+  batch 006. Unresolved grew 1 → 21 past the breaker's limit of 11; the new
+  tool stopped the chain cleanly (exit 2) and batches 015–017 did not start.
+  Batch 014 counters: 64 matched, 16 no-match, 20 newly failed, 4 without a
+  cover, 5 date notes.
+- Recommendation: restart the TRAWL container for a fresh browser fingerprint
+  and relaunch — batch 006's identical wave closed 56 of 57 pairs on the first
+  retry after exactly that. `erotek-e-ectro-bytes-exe` remains the one user
+  decision (48+ attempts, boomkat Cloudflare wall). Chain position: window 1549,
+  next batch 015, unresolved 21.
+
+## Target import of the enriched backlog — 1138 cards (2026-12-17)
+
+- Before applying, the running enrichment chain was stopped cleanly (SIGTERM; the
+  batch tool cancelled and confirmed "Resume with the same arguments"), and its
+  partial batch-015 pass had already closed the whole batch-014 shop wave on the
+  freshly restarted TRAWL browser — all 20 cards matched or completed as
+  no-match, leaving `erotek-e-ectro-bytes-exe` the only pending carry.
+- `select-complete.py` over window 1649 listed 1562 ready cards (87 blocked:
+  the never-resolving `erotek` and the window tail batch 015 had not reached).
+  The dry run reported 1138 to create with zero slug suffixes, VK post conflicts,
+  stale entries, or invalid covers. Backups first: `pg_dump` and a covers tar
+  under `recheck/backups/` (`*-20261217-pre-apply-3`).
+- `--apply` created 1138 archive cards (`recheck/target-apply-1562.md`); a repeat
+  apply created zero. The target now holds 1565 reviews, 1562 archive cards, 13
+  release parts, 722 VK posts with 734 card-post links, 1350 dossiers, 1281 cover
+  rows, 11 undated cards; the public list totals 1563. Spot checks over ten new
+  cards answer 200 for detail, cover image, and thumbnail.
+- Cover files needed a sync again, for a new reason: the December 17 importer
+  commit builds the cover store from `--covers-dir`
+  (`FileCoverStore(paths.covers)`), so the apply keeps stored covers inside the
+  shared candidates directory instead of the application data directory the
+  reader serves from. The `.env` data dir line was already fixed to point at the
+  application directory; all 1834 file slots for the new covers were copied
+  byte-identically from `recheck/shared-sources/covers` into the application
+  covers directory (the December-14 stage3 leftovers were not needed). Future
+  target applies should either pass the application covers directory as
+  `--covers-dir` (with candidates pre-placed there) or repeat this sync.
+- After the apply, the enrichment chain was relaunched with the same arguments
+  and resumed batch 015; both health probes returned HTTP 200.
+
+## Fifth chain — clean 015, rate-limit stop at 1749 (2026-12-17)
+
+- The relaunched chain ran two batches. Batch 015 completed window 1649 with zero
+  new failures — the first fully clean batch of the pipeline — after the TRAWL
+  restart before the chain kept the browser shops from challenging at all.
+  Only the persistent `erotek-e-ectro-bytes-exe` carry stayed pending.
+- Batch 016 completed window 1749 with a different wave: 22 newly failed cards
+  dominated by odesli rate limits (song.link answering HTTP 429 with waits of
+  148–369 seconds) and five wikipedia CirrusSearch "too busy" pairs — the
+  short-cooldown class, recorded in the cache with their deadlines, not browser
+  challenges and not cached poison (cache reasons were checked: `rate_limited`,
+  not page-data errors). Unresolved grew 1 → 23 past the breaker limit of 11 and
+  the chain stopped cleanly (exit 2); batches 017+ did not start.
+- The batch hot notes now record the three distinct wave classes learned across
+  the nights: browser-shop challenges (fix: TRAWL restart), short rate limits
+  (fix: wait or relaunch), and cached error shells (fix: evict the poisoned
+  rows from `deadwax-cache.sqlite`). Position: window 1749, next batch 017,
+  unresolved 23 — all with expired deadlines except `erotek`.
+
 ## Batch runner and source response handling — verified (2026-12-15)
 
 - deadwax v0.9.1 classifies Odesli error envelopes, persists retry deadlines, and
