@@ -9,7 +9,6 @@ const PLAYER_URL = 'https://api.spotify.com/v1/me/player';
 const TIMEOUT_MS = 10_000;
 /** Spotify learns of a new device within a few seconds and answers 404 until then. */
 const RETRY_DELAYS_MS = [500, 1000, 1500, 2000, 3000];
-const DEVICE_RETRY_DELAYS_MS = [500, 1000];
 const LONGEST_WAIT_SECONDS = 30;
 
 const UNREACHABLE = 'Could not reach Spotify. Check your connection and try again.';
@@ -127,7 +126,7 @@ export async function sendWithRetries(
   freshDevice: boolean,
   logFailure: (fields: Readonly<Record<string, unknown>>) => void,
 ): Promise<void> {
-  const missingDeviceDelays = freshDevice ? DEVICE_RETRY_DELAYS_MS : [];
+  const missingDeviceDelays = freshDevice ? RETRY_DELAYS_MS : [];
   for (let attempt = 0; !isDone(); attempt += 1) {
     const response = await send();
     if (response.ok || isDone()) {

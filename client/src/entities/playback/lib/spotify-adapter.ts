@@ -27,7 +27,7 @@ export function createSpotifyAdapter(
   logger?: Pick<Logger, 'info'>,
 ): PlaybackAdapter {
   let device: SpotifyDevice | null = null;
-  const usedDevices = new WeakSet<SpotifyDevice>();
+  const confirmedDevices = new WeakSet<SpotifyDevice>();
   let playback: SpotifyPlayback | null = null;
   let silentUntil = 0;
   /** Commands run one after another, so that an old one does not land after a new one. */
@@ -96,14 +96,13 @@ export function createSpotifyAdapter(
   ): Promise<void> => {
     const { album, track } = request;
     const { player } = opened;
-    const freshDevice = !usedDevices.has(opened);
-    usedDevices.add(opened);
+    const freshDevice = !confirmedDevices.has(opened);
     const own = createSpotifyPlayback(player, request, context, {
       onStop: () => {
         if (playback === own) {
           playback = null;
+          silence();
         }
-        silence();
       },
       onStarted: (state) => {
         playInOrder(deviceId, state);
@@ -119,7 +118,7 @@ export function createSpotifyAdapter(
             return new Response();
           }
           try {
-            return await sendCommand(
+            const response = await sendCommand(
               session,
               '/play',
               { device_id: deviceId },
@@ -129,6 +128,8 @@ export function createSpotifyAdapter(
                 position_ms: own.position(),
               },
             );
+            if (response.ok) confirmedDevices.add(opened);
+            return response;
           } finally {
             // Stopped while the request was on its way: it may have started the music.
             if (!context.current() && playback === null) {
@@ -138,7 +139,12 @@ export function createSpotifyAdapter(
         }),
       isDone,
       freshDevice,
-      (fields) => logger?.info('Spotify playback command refused', fields),
+      (fields) =>
+        logger?.info('Spotify playback command refused', {
+          ...fields,
+          freshDevice,
+          msSinceReady: Date.now() - opened.readyAt,
+        }),
     );
     own.expect();
   };
@@ -195,8 +201,8 @@ export function createSpotifyAdapter(
       }
     },
     release: () => {
-      device?.close();
-      device = null;
+      const opened = device;
+      if (opened !== null) discardDevice(opened);
     },
   };
 }

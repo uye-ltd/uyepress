@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import {
@@ -35,13 +35,19 @@ function usePublishedPlayback(slug: string) {
       () => queryClient.getQueryData<PublishedReview>(publishedReviewKeys.detail(slug)),
       () => albums.spotifyClientId(),
     );
+    const bandcamp = createBandcampAdapter(repository);
     return {
       albums: repository,
-      adapters: adapters.map((adapter) =>
-        adapter.service === 'bandcamp' ? createBandcampAdapter(repository) : adapter,
-      ),
+      adapters: adapters.map((adapter) => (adapter.service === 'bandcamp' ? bandcamp : adapter)),
+      bandcamp,
     };
   });
+  useEffect(
+    () => () => {
+      playback.bandcamp.release();
+    },
+    [playback],
+  );
   return playback;
 }
 

@@ -1,4 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 
 import { ChannelRepositoryProvider } from '@/entities/channel';
@@ -21,6 +22,13 @@ export function AppProviders({
   readonly dependencies: AppDependencies;
   readonly children: ReactNode;
 }): ReactNode {
+  const { playbackAdapters } = dependencies;
+  useEffect(
+    () => () => {
+      for (const adapter of playbackAdapters) adapter.release();
+    },
+    [playbackAdapters],
+  );
   return (
     <QueryClientProvider client={dependencies.queryClient}>
       <LoggerProvider value={dependencies.logger}>
@@ -29,7 +37,7 @@ export function AppProviders({
             <CoverRepositoryProvider value={dependencies.coverRepository}>
               <ChannelRepositoryProvider value={dependencies.channelRepository}>
                 <AlbumRepositoryProvider value={dependencies.albumRepository}>
-                  <PlaybackAdaptersProvider value={dependencies.playbackAdapters}>
+                  <PlaybackAdaptersProvider value={playbackAdapters}>
                     <SessionRepositoryProvider value={dependencies.sessionRepository}>
                       <PublishedReviewRepositoryProvider
                         value={dependencies.publishedReviewRepository}

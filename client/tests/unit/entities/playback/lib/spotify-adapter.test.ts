@@ -109,38 +109,31 @@ describe('starting', () => {
   const missingDevice = () =>
     HttpResponse.json({ error: { status: 404, message: 'Device not found' } }, { status: 404 });
 
-  it('replaces a missing device and preserves the requested track and position', async () => {
-    const calls = stubPlay([missingDevice, missingDevice, missingDevice]);
+  it('keeps a new device while Spotify learns of it and preserves the track and position', async () => {
+    const calls = stubPlay(Array.from({ length: 5 }, () => missingDevice));
     const { adapter } = setUp();
     const { context } = makeContext();
 
-    await adapter.start(request(three, 12.5), context);
+    const starting = adapter.start(request(three, 12.5), context);
+    await vi.advanceTimersByTimeAsync(8500);
+    await starting;
 
-    expect(calls.map(({ device }) => device)).toEqual([
-      'device-1',
-      'device-1',
-      'device-1',
-      'device-2',
-    ]);
+    expect(calls.map(({ device }) => device)).toEqual(Array(6).fill('device-1'));
     expect(calls.at(-1)?.body).toMatchObject({
       offset: { uri: `spotify:track:${three!.id}` },
       position_ms: 12_500,
     });
-    expect(fakePlayers[0]?.disconnect).toHaveBeenCalledOnce();
+    expect(fakePlayers).toHaveLength(1);
   });
 
   it('drops a reused device immediately and stops after one replacement fails', async () => {
     const { playback, failure, reaches, player } = await playing();
-    const calls = stubPlay(Array.from({ length: 4 }, () => missingDevice));
+    const calls = stubPlay(Array.from({ length: 7 }, () => missingDevice));
     playback.play(album, three!.id);
 
+    await vi.advanceTimersByTimeAsync(8500);
     await expect(failure()).resolves.toMatch(/could not find this browser/);
-    expect(calls.map(({ device }) => device)).toEqual([
-      'device-1',
-      'device-2',
-      'device-2',
-      'device-2',
-    ]);
+    expect(calls.map(({ device }) => device)).toEqual(['device-1', ...Array(6).fill('device-2')]);
     expect(player.disconnect).toHaveBeenCalledOnce();
     expect(fakePlayers[1]?.disconnect).toHaveBeenCalledOnce();
 

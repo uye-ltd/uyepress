@@ -602,7 +602,7 @@ describe('Signing in', () => {
     expect(signIn.start).not.toHaveBeenCalled();
   });
 
-  it('frees the services when the page closes, not when the review changes', async () => {
+  it('stops the review and keeps the shared adapters connected', async () => {
     const other = reviewWith({ bandcamp: BANDCAMP_URL }, { id: 'r2' });
     const { spotify, show, unmount } = renderPlayer([reviewWith(both), other]);
     await pressPlay();
@@ -610,6 +610,7 @@ describe('Signing in', () => {
     expect(spotify.release).not.toHaveBeenCalled();
     unmount();
 
-    expect(spotify.release).toHaveBeenCalledOnce();
+    expect(spotify.last().session.stop).toHaveBeenCalledOnce();
+    expect(spotify.release).not.toHaveBeenCalled();
   });
 });

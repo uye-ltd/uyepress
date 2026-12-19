@@ -20,6 +20,7 @@ export interface SpotifyDevice {
   readonly player: SdkPlayer;
   /** Resolves to the device ID. */
   readonly ready: Promise<string>;
+  readonly readyAt: number;
   readonly close: () => void;
 }
 
@@ -40,6 +41,7 @@ export function connectSpotifyDevice(
   // A device closed while nobody waits for it is not an unhandled failure.
   ready.catch(() => undefined);
   let closed = false;
+  let readyAt = 0;
   let tokenProblem: string | null = null;
 
   const player = new sdk.Player({
@@ -74,6 +76,7 @@ export function connectSpotifyDevice(
 
   player.addListener('ready', ({ device_id }) => {
     if (closed) return;
+    readyAt = Date.now();
     events.onConnectionEvent('ready');
     clearTimeout(timer);
     resolve(device_id);
@@ -119,5 +122,12 @@ export function connectSpotifyDevice(
       lose(NO_DEVICE);
     },
   );
-  return { player, ready, close };
+  return {
+    player,
+    ready,
+    get readyAt() {
+      return readyAt;
+    },
+    close,
+  };
 }
