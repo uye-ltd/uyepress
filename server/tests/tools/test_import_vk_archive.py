@@ -1018,6 +1018,19 @@ def set_ledger_parts(ledger: dict[str, object], parts: object) -> None:
             ],
             r"cover_override\.source_url",
         ),
+        ([{"artist": "Artist", "title": "Album", "no_identity": " "}], "no_identity"),
+        ([{"artist": "Artist", "title": "Album", "no_identity": True}], "no_identity"),
+        (
+            [
+                {
+                    "artist": "Artist",
+                    "title": "Album",
+                    "no_identity": "Only on SoundCloud",
+                    "url_query": "https://a.bandcamp.com/album/b",
+                }
+            ],
+            "cannot combine no_identity with url_query",
+        ),
     ],
 )
 def test_invalid_ledger_parts(tmp_path: Path, parts: object, error: str) -> None:
@@ -2022,3 +2035,167 @@ async def test_lock_survives_import_transactions(
         created, _ = await apply(session, cards, cache, paths)
         assert len(created) == 2
         assert other.scalar(text("SELECT pg_try_advisory_lock(:key)"), {"key": IMPORT_LOCK}) is True
+
+
+OVERRIDE = CoverOverride("https://img.example/curated.jpg", "https://vk.com/music/playlist/x")
+NO_IDENTITY = "Only on SoundCloud"
+
+
+def curated_card(card: PlannedCard, *, reason: str | None = NO_IDENTITY) -> PlannedCard:
+    part = replace(card.parts[0], cover_override=OVERRIDE, no_identity=reason)
+    return replace(card, parts=(part, *card.parts[1:]))
+
+
+def block_lookups(monkeypatch: pytest.MonkeyPatch) -> None:
+    def unexpected(*_args: object, **_kwargs: object) -> None:
+        pytest.fail("a curated absence must not need a lookup")
+
+    monkeypatch.setattr(import_vk_archive, "album_source_states", unexpected)
+    monkeypatch.setattr(import_vk_archive, "open_uyedig_lookup", unexpected)
+
+
+def test_no_identity_is_read_from_parts_only(tmp_path: Path) -> None:
+    paths, ledger = ledger_files(tmp_path)
+    set_ledger_parts(ledger, [{"artist": "Artist", "title": "Album", "no_identity": NO_IDENTITY}])
+    (part,) = validate_ledger(ledger, paths)[0].lookup_parts
+    assert part.no_identity == NO_IDENTITY
+    assert match_result(part, result()) == ("no_match", NO_IDENTITY)
+
+    releases = ledger["releases"]
+    assert isinstance(releases, dict)
+    releases["k1"]["no_identity"] = NO_IDENTITY
+    with pytest.raises(ImportFailureError, match="no_identity must be defined inside parts"):
+        validate_ledger(ledger, paths)
+
+
+async def test_no_identity_settles_without_a_lookup_and_stores_its_cover(
+    planned: tuple[Paths, list[PlannedCard]], database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths, cards = planned
+    block_lookups(monkeypatch)
+    downloader = FakeDownloader({OVERRIDE.url: png(32, 32)})
+    monkeypatch.setattr(import_vk_archive, "_downloader", lambda _client: downloader)
+    second = replace(curated_card(cards[0]).parts[0], title="Second")
+    single = curated_card(cards[1])
+    bundle = replace(curated_card(cards[0]), parts=(curated_card(cards[0]).parts[0], second))
+    selected = [bundle, single]
+    cache = LookupCache(paths.cache)
+
+    for _ in range(2):
+        assert (
+            await import_vk_archive.enrich(selected, cache, Settings(), retry_no_match=True) == []
+        )
+    assert downloader.calls == [OVERRIDE.url] * 3
+
+    cache = LookupCache(paths.cache)
+    import_vk_archive.report(paths, cache, selected, [])
+    report = paths.report.read_text()
+    assert "Curated absences: 3" in report
+    assert "Lookups without a match: 0" in report
+    assert f"- `k2`: {NO_IDENTITY}" in report.partition("## Curated absences")[2]
+    assert "`k2`" not in report.partition("## Lookup conflicts")[2]
+    assert OVERRIDE.source_url in paths.report.with_suffix(".covers.csv").read_text()
+
+    with open_session(database_url) as session:
+        checks = import_vk_archive.check_database(session, selected, cache)
+        assert not checks.missing_cache + checks.stale_cache + checks.incomplete_sources
+        assert await apply(session, selected, cache, paths) == (["k1", "k2"], [])
+        assert await apply(session, selected, cache, paths, update_existing=True) == (
+            [],
+            ["k1", "k2"],
+        )
+        review = session.scalar(select(Review).where(Review.album_query == "Record"))
+        assert review is not None
+        assert review.lookup_error == NO_IDENTITY
+        assert review.cover_id == import_vk_archive.stable_id("k2:cover")
+        assert (paths.covers / review.id / f"{review.cover_id}.jpg").is_file()
+        parts = session.scalars(select(ArchiveReleasePart)).all()
+        assert [part.dossier for part in parts] == [None, None]
+        assert {part.cover_id for part in parts} == {
+            import_vk_archive.stable_id(f"k1#p{index}:cover") for index in (1, 2)
+        }
+        assert session.scalar(select(func.count()).select_from(Dossier)) == 0
+
+
+async def test_no_identity_keeps_the_cached_lookup_for_a_later_withdrawal(
+    planned: tuple[Paths, list[PlannedCard]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths, cards = planned
+    block_lookups(monkeypatch)
+    downloader = FakeDownloader({OVERRIDE.url: png(32, 32)})
+    monkeypatch.setattr(import_vk_archive, "_downloader", lambda _client: downloader)
+    cache = cache_with(paths, cards[:1])
+    matched = cache.entries["k1"]
+    assert "no_identity" not in json.loads(paths.cache.read_text())["entries"]["k1"]
+    card = curated_card(cards[0])
+    with pytest.raises(ImportFailureError, match="Stale lookup entries: k1"):
+        import_vk_archive.cache_ready([card], cache)
+
+    await import_vk_archive.enrich([card], cache, Settings(), retry_no_match=False)
+    entry = LookupCache(paths.cache).entries["k1"]
+    assert (entry.status, entry.reason, entry.result) == ("no_match", NO_IDENTITY, matched.result)
+    assert entry.cover is not None
+    assert entry.cover["url"] == OVERRIDE.url
+    import_vk_archive.cache_ready([card], cache)
+
+    # An edited reason keeps the downloaded cover.
+    edited = curated_card(cards[0], reason="Withdrawn from sale")
+    await import_vk_archive.enrich([edited], cache, Settings(), retry_no_match=False)
+    assert cache.entries["k1"].reason == "Withdrawn from sale"
+    assert downloader.calls == [OVERRIDE.url]
+
+    # Without the field the cached lookup is confirmed again.
+    (part,) = cards[0].lookup_parts
+    other = replace(part, label=None, no_identity=None)
+    assert not import_vk_archive.current_entry(part, cache)
+    assert import_vk_archive.reconfirm_no_match([other], cache) == 0
+    assert import_vk_archive.reconfirm_no_match([part], cache) == 1
+    assert cache.entries["k1"].status == "cover_pending"
+    assert cache.entries["k1"].cover is None
+
+
+def test_withdrawn_no_identity_restores_an_unconfirmed_lookup(
+    planned: tuple[Paths, list[PlannedCard]],
+) -> None:
+    paths, cards = planned
+    cache = cache_with(paths, cards[:1])
+    cache.entries["k1"] = replace(
+        cache.entries["k1"],
+        status="no_match",
+        reason=NO_IDENTITY,
+        no_identity=NO_IDENTITY,
+        result=result_to_json(result("Another")),
+    )
+    (part,) = cards[0].lookup_parts
+    assert import_vk_archive.reconfirm_no_match([part], cache) == 0
+    entry = LookupCache(paths.cache).entries["k1"]
+    assert (entry.status, entry.cover, entry.no_identity) == ("no_match", None, None)
+    assert entry.reason is not None
+    assert entry.reason.endswith("[title]")
+
+
+async def test_no_identity_cover_failure_is_reported_and_retried(
+    planned: tuple[Paths, list[PlannedCard]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths, cards = planned
+    block_lookups(monkeypatch)
+    images = {OVERRIDE.url: b"broken"}
+    downloader = FakeDownloader(images)
+    monkeypatch.setattr(import_vk_archive, "_downloader", lambda _client: downloader)
+    card = curated_card(cards[0])
+    cache = LookupCache(paths.cache)
+    assert await import_vk_archive.enrich([card], cache, Settings(), retry_no_match=False) == []
+    import_vk_archive.report(paths, cache, [card], [])
+    assert f"`k1` — curated `{OVERRIDE.url}`" in paths.report.read_text()
+    import_vk_archive.cache_ready([card], cache)
+
+    images[OVERRIDE.url] = png(32, 32)
+    for _ in range(2):
+        await import_vk_archive.retry_missing_covers([card], cache)
+    assert downloader.calls == [OVERRIDE.url] * 2
+    assert import_vk_archive.cached_cover(cache, cache.entries["k1"]) == png(32, 32)
+
+    # A changed override makes only the cover selection stale.
+    moved = replace(card.parts[0], cover_override=replace(OVERRIDE, url="https://img.example/2"))
+    with pytest.raises(ImportFailureError, match="Stale cover selection for k1"):
+        import_vk_archive.cache_ready([replace(card, parts=(moved,))], cache)

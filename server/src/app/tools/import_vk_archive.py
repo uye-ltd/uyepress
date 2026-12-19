@@ -199,6 +199,9 @@ class Part:
     catalog_number_query: str | None = field(default=None, kw_only=True)
     cover_override: CoverOverride | None = field(default=None, kw_only=True)
 
+    # Curated reason that no supported catalogue has the release.
+    no_identity: str | None = field(default=None, kw_only=True)
+
     @property
     def has_query_override(self) -> bool:
         """Check whether the ledger supplies any query field."""
@@ -268,6 +271,7 @@ class PlannedCard:
                 url_query=part.url_query,
                 catalog_number_query=part.catalog_number_query,
                 cover_override=part.cover_override,
+                no_identity=part.no_identity,
             )
             for index, part in enumerate(self.parts, start=1)
         )
@@ -362,6 +366,12 @@ class CacheEntry:
     source_outcomes: dict[str, SourceOutcome] = field(default_factory=dict)
     cover_override: CoverOverride | None = None
     cover_failures: list[CoverFailure] = field(default_factory=list)
+    no_identity: str | None = None
+
+    @property
+    def selects_cover(self) -> bool:
+        """Whether the outcome can carry a cover: a match or a curated absence."""
+        return self.status == "matched" or self.no_identity is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -409,6 +419,7 @@ class LookupCache:
                 if raw.get("cover_override") is not None
                 else None,
                 cover_failures=raw.get("cover_failures", []),
+                no_identity=raw.get("no_identity"),
             )
         self.prepared = data.get("prepared", {})
         self.committed = set(data.get("committed", []))
@@ -456,6 +467,7 @@ class LookupCache:
                         else {}
                     ),
                     **({"cover_failures": entry.cover_failures} if entry.cover_failures else {}),
+                    **({"no_identity": entry.no_identity} if entry.no_identity is not None else {}),
                 }
                 for key, entry in self.entries.items()
             },
@@ -777,6 +789,9 @@ def parse_parts(raw: object) -> tuple[Part, ...]:
             raise ValueError(f"part {index} needs a non-empty title")
         if label is not None and not isinstance(label, str):
             raise ValueError(f"part {index} label must be a string or null")
+        no_identity = _query_text(item.get("no_identity"), "no_identity", index)
+        if no_identity is not None and item.get("url_query") is not None:
+            raise ValueError(f"part {index} cannot combine no_identity with url_query")
         parts.append(
             Part(
                 artist,
@@ -792,6 +807,7 @@ def parse_parts(raw: object) -> tuple[Part, ...]:
                     item.get("catalog_number_query"), "catalog_number_query", index
                 ),
                 cover_override=_cover_override(item.get("cover_override"), index),
+                no_identity=no_identity,
             )
         )
     return tuple(parts)
@@ -809,6 +825,8 @@ def planned_card(
         raise ValueError("Query overrides must be defined inside parts")
     if "cover_override" in release:
         raise ValueError("Cover overrides must be defined inside parts")
+    if "no_identity" in release:
+        raise ValueError("no_identity must be defined inside parts")
     artist, title = release_identity(release)
     year = optional_int(release.get("year"))
     label = optional_str(release.get("label"))
@@ -1172,6 +1190,8 @@ def _bare_title(title: str, artist: str) -> str:
 
 def match_result(part: LookupPart, result: LookupResult) -> tuple[MatchStatus, str | None]:
     """Require a compatible edition identity or a verified album link from the source."""
+    if part.no_identity is not None:
+        return "no_match", part.no_identity
     request = release_request(part)
     if not result.artist or not result.title:
         reason = "uyedig found no record identity"
@@ -1659,13 +1679,70 @@ async def download_cover(
     )
 
 
+async def settle_no_identity(
+    part: LookupPart, downloader: CoverDownloader, cache: LookupCache
+) -> CacheEntry:
+    """Record a curated absence and its curated cover without a uyedig lookup."""
+    previous = cache.entries.get(part.key)
+
+    # A finished lookup stays cached, so dropping `no_identity` later needs no new one.
+    entry = (
+        previous
+        if previous is not None
+        and previous.result is not None
+        and not pending_sources(previous)
+        and current_lookup(part, previous, cache)
+        else CacheEntry(status="no_match", request=release_request(part), attempts=0)
+    )
+    if (
+        previous is not None
+        and previous.cover is not None
+        and "source_url" in previous.cover
+        and previous.cover_override == part.cover_override
+        and not invalid_cached_cover(cache, previous)
+    ):
+        entry = replace(
+            entry, cover=previous.cover, cover_override=part.cover_override, cover_failures=[]
+        )
+    else:
+        entry = await download_cover(entry, (), part.cover_override, downloader, cache)
+    entry = replace(
+        entry,
+        status="no_match",
+        reason=part.no_identity,
+        no_identity=part.no_identity,
+        updated_at=datetime.now(UTC).isoformat(),
+    )
+    save_entry(cache, part, entry)
+    return entry
+
+
+async def settle_curated(
+    parts: Sequence[LookupPart],
+    downloader: CoverDownloader,
+    cache: LookupCache,
+    on_part: Callable[[LookupPart, CacheEntry], None],
+) -> None:
+    """Record curated absences in order and report each one."""
+    for part in parts:
+        on_part(part, await settle_no_identity(part, downloader, cache))
+
+
 async def retry_missing_covers(cards: Sequence[PlannedCard], cache: LookupCache) -> None:
     """Retry image downloads for current completed matches without opening a lookup."""
     async with httpx.AsyncClient(follow_redirects=True, timeout=30.0) as client:
         downloader = _downloader(client)
         for part in (part for card in cards for part in card.lookup_parts):
             entry = cache.entries.get(part.key)
-            if (
+            if part.no_identity is not None:
+                if (
+                    entry is None
+                    or not current_entry(part, cache)
+                    or (entry.cover is None and part.cover_override is not None)
+                    or cover_selection_outdated(part, cache, entry)
+                ):
+                    await settle_no_identity(part, downloader, cache)
+            elif (
                 entry is not None
                 and current_entry(part, cache)
                 and entry.status in {"matched", "cover_pending"}
@@ -1681,29 +1758,37 @@ def reconfirm_no_match(card_parts: Sequence[LookupPart], cache: LookupCache) -> 
 
     A release whose cached dossier matches under the current rules becomes
     cover-pending, so the next pass selects its cover without a new lookup.
+    A lookup kept behind a withdrawn `no_identity` is confirmed the same way.
     """
     reconfirmed = 0
+    changed = False
     for part in card_parts:
         entry = cache.entries.get(part.key)
         if (
             entry is None
+            or part.no_identity is not None
             or entry.status != "no_match"
             or entry.result is None
             or pending_sources(entry)
-            or not current_entry(part, cache)
+            or not current_lookup(part, entry, cache)
         ):
             continue
         status, reason = match_result(part, result_from_json(entry.result))
-        if status != "matched":
+        if status != "matched" and entry.no_identity is None:
             continue
         cache.entries[part.key] = replace(
             entry,
-            status="cover_pending",
+            status="cover_pending" if status == "matched" else status,
             reason=reason,
             updated_at=datetime.now(UTC).isoformat(),
+            cover=None,
+            cover_override=None,
+            cover_failures=[],
+            no_identity=None,
         )
-        reconfirmed += 1
-    if reconfirmed:
+        changed = True
+        reconfirmed += status == "matched"
+    if changed:
         cache.save()
     return reconfirmed
 
@@ -1732,7 +1817,11 @@ def pending_parts(
         if not current_entry(part, cache)
         or not complete_entry(cache.entries[part.key])
         or cover_selection_outdated(part, cache, cache.entries[part.key])
-        or (retry_no_match and cache.entries[part.key].status == "no_match")
+        or (
+            retry_no_match
+            and part.no_identity is None
+            and cache.entries[part.key].status == "no_match"
+        )
     ]
 
 
@@ -1764,7 +1853,12 @@ async def enrich(
     batch: EnrichBatch | None = None,
 ) -> list[QueueItem]:
     """Process pending releases at most two at a time and return the unresolved pairs."""
-    pending = pending_parts(cards, cache, retry_no_match, batch)
+    selected = pending_parts(cards, cache, retry_no_match, batch)
+    on_part = batch.on_part if batch is not None else _print_enrichment_result
+    curated = [part for part in selected if part.no_identity is not None]
+    async with httpx.AsyncClient(follow_redirects=True, timeout=30.0) as client:
+        await settle_curated(curated, _downloader(client), cache, on_part)
+    pending = [part for part in selected if part.no_identity is None]
     if not pending:
         return []
     states = album_source_states(settings)
@@ -1791,10 +1885,7 @@ async def enrich(
             for part in work:
                 previous = _entry_for_enrichment(part, cache, batch)
                 entry = await enrich_card(lookup, downloader, part, previous, cache)
-                if batch is not None:
-                    batch.on_part(part, entry)
-                else:
-                    _print_enrichment_result(part, entry)
+                on_part(part, entry)
 
         async with asyncio.TaskGroup() as group:
             for _ in range(min(LOOKUP_CONCURRENCY, len(pending))):
@@ -1813,11 +1904,19 @@ def _downloader(client: httpx.AsyncClient) -> CoverDownloader:
 
 
 def current_entry(part: LookupPart, cache: LookupCache) -> bool:
-    """Check whether the entry can be used with the current request and source set."""
+    """Check whether the entry answers the part as the ledger describes it now."""
     entry = cache.entries.get(part.key)
+    if entry is None or entry.no_identity != part.no_identity:
+        return False
+    if part.no_identity is not None:
+        return entry.request == release_request(part)
+    return current_lookup(part, entry, cache)
+
+
+def current_lookup(part: LookupPart, entry: CacheEntry, cache: LookupCache) -> bool:
+    """Check whether the lookup can be used with the current request and source set."""
     return (
-        entry is not None
-        and entry.request == release_request(part)
+        entry.request == release_request(part)
         and entry.source_outcomes.keys() == set(cache.sources)
         and (entry.lookup_version == version("uyedig") or reusable_legacy_lookup(entry))
     )
@@ -1834,8 +1933,8 @@ def reusable_legacy_lookup(entry: CacheEntry) -> bool:
 
 
 def complete_entry(entry: CacheEntry) -> bool:
-    """Require a complete lookup and a finished cover selection."""
-    return (
+    """Require a curated absence, or a complete lookup with a finished cover selection."""
+    return entry.no_identity is not None or (
         entry.status in {"matched", "no_match"}
         and entry.result is not None
         and not pending_sources(entry)
@@ -1874,8 +1973,8 @@ def invalid_cached_cover(cache: LookupCache, entry: CacheEntry) -> bool:
 
 
 def cover_selection_outdated(part: LookupPart, cache: LookupCache, entry: CacheEntry) -> bool:
-    """Check if the current match needs its cover selection repeated."""
-    return entry.status == "matched" and (
+    """Check if the current outcome needs its cover selection repeated."""
+    return entry.selects_cover and (
         entry.cover_override != part.cover_override or invalid_cached_cover(cache, entry)
     )
 
@@ -1894,7 +1993,7 @@ def cache_ready(cards: Sequence[PlannedCard], cache: LookupCache) -> None:
         raise ImportFailureError(f"Incomplete uyedig source coverage: {', '.join(pending)}")
     for part in parts:
         entry = cache.entries[part.key]
-        if entry.status == "matched" and entry.cover_override != part.cover_override:
+        if entry.selects_cover and entry.cover_override != part.cover_override:
             raise ImportFailureError(f"Stale cover selection for {part.key}")
         try:
             validate_cached_cover(cache, entry)
@@ -2178,7 +2277,7 @@ async def store_archive_cover(
     store: FileCoverStore, entry: CacheEntry, data: bytes | None, review_id: str, cover_id: str
 ) -> Cover | None:
     """Store the cached winner through the normal cover pipeline."""
-    if entry.cover is None or data is None or entry.status != "matched":
+    if entry.cover is None or data is None or not entry.selects_cover:
         return None
     stored = await store.save(review_id, cover_id, data)
     return Cover(
@@ -2506,7 +2605,7 @@ def write_covers_csv(paths: Paths, cards: Sequence[PlannedCard], cache: LookupCa
                     ]
                 )
                 continue
-            if entry.status == "matched":
+            if entry.status == "matched" or entry.cover_failures:
                 reason = (
                     "all front cover candidates failed"
                     if entry.cover_failures
@@ -2546,8 +2645,15 @@ def report(
         for part in card.lookup_parts
         if part.key in cache.entries
     }
+    absent = {
+        key: entry.no_identity
+        for key, entry in selected_entries.items()
+        if entry.no_identity is not None
+    }
     matched = sum(1 for entry in selected_entries.values() if entry.status == "matched")
-    no_match = sum(1 for entry in selected_entries.values() if entry.status == "no_match")
+    no_match = sum(1 for entry in selected_entries.values() if entry.status == "no_match") - len(
+        absent
+    )
     failed = sum(1 for entry in selected_entries.values() if entry.status == "failed")
     no_cover = sum(1 for entry in selected_entries.values() if entry.cover is None)
     date_notes = [
@@ -2559,7 +2665,9 @@ def report(
         part.key: lookup_conflict_reason(part, entry)
         for card in cards
         for part in card.lookup_parts
-        if (entry := selected_entries.get(part.key)) is not None and entry.status != "matched"
+        if (entry := selected_entries.get(part.key)) is not None
+        and entry.status != "matched"
+        and part.key not in absent
     }
     lines = [
         "# UYEBAR archive import report",
@@ -2569,6 +2677,7 @@ def report(
         f"Cards updated: {len(updated)}",
         f"Lookups matched: {matched}",
         f"Lookups without a match: {no_match}",
+        f"Curated absences: {len(absent)}",
         f"Lookups failed: {failed}",
         f"Entries without a cover: {no_cover}",
         f"Cards without a valid date: {sum(1 for card in cards if card.published_at is None)}",
@@ -2598,6 +2707,10 @@ def report(
             for key, entry in sorted(selected_entries.items())
             for failure in entry.cover_failures
         ],
+        "",
+        "## Curated absences",
+        "",
+        *[f"- `{key}`: {reason}" for key, reason in sorted(absent.items())],
         "",
         "## Lookup conflicts",
         "",

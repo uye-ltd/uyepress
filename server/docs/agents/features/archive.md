@@ -149,6 +149,18 @@ public reader are read-only for them.
   this image after regular front covers fail and reports the provenance in the cover
   table. Editing the override makes its cover selection outdated and keeps its
   existing dossier reusable.
+- An explicit part can supply `no_identity`, a non-empty reason why no supported
+  catalogue has the release. The part always resolves to `no_match` with that reason,
+  even when a cached dossier would match, and stores no dossier. It cannot be combined
+  with `url_query`. `--enrich` settles such parts before the source preflight and
+  without a uyedig lookup; it only downloads the `cover_override`, which is cached,
+  validated, and written like any other cover. Regular cover candidates are ignored.
+  `--retry-no-match` skips these parts, and `--retry-missing-covers` repeats a failed
+  curated cover. Adding the field or editing its reason requires an `--enrich` pass
+  before `--apply`. A complete cached lookup with the same request stays in the entry,
+  so removing the field confirms it again without a new lookup; without one, the part
+  needs a normal lookup. The report lists these parts under `Curated absences`, apart
+  from the lookup conflicts.
 - `--apply` requires complete, current lookup outcomes for the selected batch. Before
   writing, it verifies the SHA-256 and readability of all cached cover files locally.
   It writes the review, archive card, source posts, many-to-many links, dossier
@@ -223,7 +235,8 @@ part of a bundle.
 Apply requires all selected parts to finish with `matched` or `no_match`. Incomplete
 source coverage, including `failed` lookups, stays in the enrichment queue. A bundle stores
 each part in `archive_release_parts` and commits its parts, posts, and cover rows together.
-Only a confirmed part has a dossier and can have a cover. The review's main cover is the
+Only a confirmed part has a dossier. A cover needs a confirmed part or a `no_identity`
+part with a `cover_override`. The review's main cover is the
 first part's cover, including when that part has none.
 
 The admin detail lists part identity, cover, and match outcome. Part covers are read-only.
