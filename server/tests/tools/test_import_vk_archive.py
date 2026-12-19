@@ -2199,3 +2199,103 @@ async def test_no_identity_cover_failure_is_reported_and_retried(
     moved = replace(card.parts[0], cover_override=replace(OVERRIDE, url="https://img.example/2"))
     with pytest.raises(ImportFailureError, match="Stale cover selection for k1"):
         import_vk_archive.cache_ready([replace(card, parts=(moved,))], cache)
+
+
+def removal_args(paths: Paths, database_url: str, *keys: str) -> list[str]:
+    args = cover_retry_args(paths)[:-2]
+    args += ["--covers-dir", str(paths.covers), "--database-url", database_url]
+    for key in keys:
+        args += ["--remove-release-key", key]
+    return args
+
+
+def drop_release(paths: Paths, ledger: dict[str, object], key: str) -> None:
+    releases, posts, playlists = ledger["releases"], ledger["posts"], ledger["playlists"]
+    assert isinstance(releases, dict)
+    assert isinstance(posts, dict)
+    assert isinstance(playlists, dict)
+    del releases[key]
+    for decision in (*posts.values(), *playlists.values()):
+        if decision["release_keys"] == [key]:
+            decision["release_keys"] = ["k2"]
+            releases["k2"]["sources"]["posts" if "vk_id" in decision else "playlists"].append(
+                decision.get("vk_id") or decision["playlist_id"]
+            )
+    releases["k2"] |= {"published_at": "2020-01-01T00:00:00Z", "date_source": "post"}
+    paths.ledger.write_text(json.dumps(ledger))
+
+
+async def test_remove_release_key_deletes_only_the_card_that_left_the_ledger(
+    tmp_path: Path, database_url: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    paths, ledger = ledger_files(tmp_path)
+    cards = validate_ledger(ledger, paths)
+    bundle = replace(cards[0], parts=(*cards[0].parts, Part("Artist", "Second", None, None)))
+    shared = replace(cards[1], texts=(*cards[1].texts, *cards[0].texts))
+    extra = replace(bundle, release_key="k3")
+    everything = [bundle, shared, extra]
+    with open_session(database_url) as session:
+        await apply(session, everything, cache_with(paths, everything), paths)
+    drop_release(paths, ledger, "k1")
+    review_id = import_vk_archive.stable_id("k1:review")
+    args = removal_args(paths, database_url, "k1", "gone")
+
+    assert await main_async(args) == 0
+    output = capsys.readouterr().out
+    assert f"To remove (review {review_id}): k1" in output
+    assert "Already absent: gone" in output
+    with open_session(database_url) as session:
+        assert session.get(Review, review_id) is not None
+
+    with pytest.raises(ImportFailureError, match="still in the ledger: k2"):
+        await main_async([*removal_args(paths, database_url, "k1", "k2"), "--apply"])
+    with open_session(database_url) as session:
+        assert session.get(Review, review_id) is not None
+        assert (paths.covers / review_id).is_dir()
+
+    assert await main_async([*args, "--apply"]) == 0
+    assert f"Removed (review {review_id}): k1" in capsys.readouterr().out
+    assert not (paths.covers / review_id).exists()
+    assert (paths.covers / import_vk_archive.stable_id("k3:review")).is_dir()
+    with open_session(database_url) as session:
+        assert set(session.scalars(select(ArchiveCard.release_key))) == {"k2", "k3"}
+        for owned in (Cover, ArchiveReleasePart, ArchiveCardPost, Dossier):
+            rows = select(func.count()).select_from(owned).where(owned.review_id == review_id)
+            assert session.scalar(rows) == 0
+        assert set(session.scalars(select(VkPost.vk_id))) == {"p1", "p2"}
+
+    assert await main_async([*args, "--apply"]) == 0
+    assert "Already absent: k1" in capsys.readouterr().out
+
+
+async def test_remove_release_key_refuses_other_reviews_and_a_held_lock(
+    planned: tuple[Paths, list[PlannedCard]], database_url: str
+) -> None:
+    paths, cards = planned
+    store = FileCoverStore(paths.covers)
+    with open_session(database_url) as session, open_session(database_url) as other:
+        await apply(session, cards, cache_with(paths, cards), paths)
+        review = session.get(Review, import_vk_archive.stable_id("k2:review"))
+        assert review is not None
+        review.status = "draft"
+        session.commit()
+        with pytest.raises(ImportFailureError, match="Not archive cards: k2"):
+            await import_vk_archive.remove_cards(session, ["k1", "k2"], [], store)
+        assert session.scalar(select(func.count()).select_from(Review)) == 2
+        session.commit()
+
+        assert other.scalar(text("SELECT pg_try_advisory_lock(:key)"), {"key": IMPORT_LOCK}) is True
+        with pytest.raises(ImportFailureError, match="holds the import lock"):
+            await import_vk_archive.remove_cards(session, ["k1"], [], store)
+        assert session.scalar(select(func.count()).select_from(Review)) == 2
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [["--enrich"], ["--apply", "--update-existing"], ["--release-key", "k2"], ["--limit", "1"]],
+)
+async def test_remove_release_key_refuses_other_modes(tmp_path: Path, extra: list[str]) -> None:
+    paths, _ = ledger_files(tmp_path)
+    args = removal_args(paths, "postgresql://unused/uyepress", "k1")
+    with pytest.raises(ImportFailureError, match="accepts only --dry-run or --apply"):
+        await main_async([*args, *extra])

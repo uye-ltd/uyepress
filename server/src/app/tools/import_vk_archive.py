@@ -9,6 +9,7 @@ Usage:
 lookup per release part and caches the request, result, version, and cover candidate.
 ``--apply`` writes the cards from the ledger and cache in one transaction per release;
 with ``--update-existing`` it also rewrites already imported releases from the cache.
+``--remove-release-key`` instead deletes archive cards that are no longer in the ledger.
 """
 
 import argparse
@@ -32,7 +33,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 from PIL import ImageOps
-from sqlalchemy import Engine, create_engine, select, text
+from sqlalchemy import Engine, create_engine, delete, select, text
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import NullPool
 from uyedig import (
@@ -2178,6 +2179,21 @@ def apply_card_data(  # noqa: PLR0913 - one persisted value per argument
     return review
 
 
+@contextmanager
+def import_lock(session: Session) -> Iterator[None]:
+    """Hold an advisory lock on a dedicated connection through every transaction of a run."""
+    engine = session.get_bind()
+    if not isinstance(engine, Engine):
+        raise ImportFailureError("Import requires an engine-backed database session")
+    with engine.connect() as lock:
+        if not lock.scalar(text("SELECT pg_try_advisory_lock(:key)"), {"key": IMPORT_LOCK}):
+            raise ImportFailureError("Another archive import holds the import lock")
+        try:
+            yield
+        finally:
+            lock.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": IMPORT_LOCK})
+
+
 async def apply(  # noqa: PLR0913 - the shared import context plus store and mode flags
     session: Session,
     cards: Sequence[PlannedCard],
@@ -2187,28 +2203,18 @@ async def apply(  # noqa: PLR0913 - the shared import context plus store and mod
     store: FileCoverStore | None = None,
     update_existing: bool = False,
 ) -> tuple[list[str], list[str]]:
-    """Hold an advisory lock on a dedicated connection through the entire import."""
-    engine = session.get_bind()
-    if not isinstance(engine, Engine):
-        raise ImportFailureError("Import requires an engine-backed database session")
-    with engine.connect() as lock:
-        if not lock.scalar(text("SELECT pg_try_advisory_lock(:key)"), {"key": IMPORT_LOCK}):
-            raise ImportFailureError("Another archive import holds the import lock")
-        try:
-            existing = set(session.scalars(select(ArchiveCard.release_key)))
-            taken = set(session.scalars(select(Review.slug)))
-            session.commit()
-            new = [card for card in cards if card.release_key not in existing]
-            update = [card for card in cards if card.release_key in existing]
-            cache_ready(cards, cache)
-            cover_store = store or FileCoverStore(paths.covers)
-            created = await apply_new(session, new, cache, cover_store, taken)
-            updated = (
-                await apply_update(session, update, cache, cover_store) if update_existing else []
-            )
-            return created, updated
-        finally:
-            lock.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": IMPORT_LOCK})
+    """Create new cards and optionally rewrite existing ones under the import lock."""
+    with import_lock(session):
+        existing = set(session.scalars(select(ArchiveCard.release_key)))
+        taken = set(session.scalars(select(Review.slug)))
+        session.commit()
+        new = [card for card in cards if card.release_key not in existing]
+        update = [card for card in cards if card.release_key in existing]
+        cache_ready(cards, cache)
+        cover_store = store or FileCoverStore(paths.covers)
+        created = await apply_new(session, new, cache, cover_store, taken)
+        updated = await apply_update(session, update, cache, cover_store) if update_existing else []
+        return created, updated
 
 
 async def apply_new(
@@ -2566,6 +2572,44 @@ async def apply_update(
     return updated
 
 
+def removable_cards(
+    session: Session, keys: Sequence[str], cards: Sequence[PlannedCard]
+) -> dict[str, str]:
+    """Map the present release keys to their review ids, or refuse the whole request."""
+    planned = sorted({card.release_key for card in cards}.intersection(keys))
+    if planned:
+        raise ImportFailureError(f"Release keys are still in the ledger: {', '.join(planned)}")
+    rows = session.execute(
+        select(ArchiveCard.release_key, Review.id, Review.status)
+        .join(Review, Review.id == ArchiveCard.review_id)
+        .where(ArchiveCard.release_key.in_(keys))
+        .order_by(ArchiveCard.release_key)
+    ).all()
+    session.commit()
+    foreign = [key for key, _, status in rows if status != "archive"]
+    if foreign:
+        raise ImportFailureError(f"Not archive cards: {', '.join(foreign)}")
+    return {key: review_id for key, review_id, _ in rows}
+
+
+async def remove_cards(
+    session: Session, keys: Sequence[str], cards: Sequence[PlannedCard], store: FileCoverStore
+) -> dict[str, str]:
+    """Delete archive cards that left the ledger, one transaction per card."""
+    with import_lock(session):
+        found = removable_cards(session, keys, cards)
+        for review_id in found.values():
+            with session.begin():
+                # The foreign keys cascade to everything the card owns; source posts stay.
+                session.execute(
+                    delete(Review)
+                    .where(Review.id == review_id, Review.status == "archive")
+                    .returning(Review.id)
+                ).one()
+            await store.delete_review(review_id)
+    return found
+
+
 def write_covers_csv(paths: Paths, cards: Sequence[PlannedCard], cache: LookupCache) -> Path:
     """Write one row per selected release with its cover URL, size, or absence reason."""
     target = paths.report.with_suffix(".covers.csv")
@@ -2744,6 +2788,12 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "--refresh", action="store_true", help="repeat lookup for selected releases"
     )
     parser.add_argument("--update-existing", action="store_true")
+    parser.add_argument(
+        "--remove-release-key",
+        action="append",
+        metavar="KEY",
+        help="delete an archive card that is no longer in the ledger; writes only with --apply",
+    )
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--dry-run", action="store_true")
     modes.add_argument("--enrich", action="store_true")
@@ -2789,11 +2839,36 @@ async def main_async(argv: Sequence[str] | None = None) -> int:
         not args.enrich or args.refresh or args.retry_no_match or args.retry_failed
     ):
         raise ImportFailureError("--retry-missing-covers requires --enrich without lookup retries")
+    if args.remove_release_key and (
+        args.enrich
+        or args.update_existing
+        or args.release_key
+        or args.limit is not None
+        or args.retry_failed
+        or args.retry_no_match
+    ):
+        raise ImportFailureError("--remove-release-key accepts only --dry-run or --apply")
     paths = paths_from(args)
     ledger = json.loads(paths.ledger.read_text())
     cards = select_cards(validate_ledger(ledger, paths), args.release_key, args.limit)
     with cache_lock(paths.cache) if args.enrich or args.apply else nullcontext():
         return await run_mode(args, paths, cards, LookupCache(paths.cache))
+
+
+async def run_removal(
+    args: argparse.Namespace, paths: Paths, session: Session, cards: Sequence[PlannedCard]
+) -> int:
+    """Delete the requested cards, or print the plan of a dry run."""
+    keys = sorted(set(args.remove_release_key))
+    if args.apply:
+        removed = await remove_cards(session, keys, cards, FileCoverStore(paths.covers))
+    else:
+        removed = removable_cards(session, keys, cards)
+    action = "Removed" if args.apply else "To remove"
+    for key in keys:
+        state = f"{action} (review {removed[key]})" if key in removed else "Already absent"
+        sys.stdout.write(f"{state}: {key}\n")
+    return 0
 
 
 async def run_mode(
@@ -2828,6 +2903,8 @@ async def run_mode(
         return 2 if queue else 0
     session = open_session(database_url(args.database_url))
     try:
+        if args.remove_release_key:
+            return await run_removal(args, paths, session, cards)
         if args.apply:
             created, updated = await apply(
                 session, cards, cache, paths, update_existing=args.update_existing

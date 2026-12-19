@@ -177,6 +177,15 @@ public reader are read-only for them.
   authorial body changed is still a hard error. A confirmed absence drops the dossier
   and cover. Covers keep their deterministic ids, and stored covers the fresh import no
   longer selects are deleted with their files.
+- `--remove-release-key <key>` (repeatable) deletes archive cards that left the ledger,
+  for example after merging duplicates. It imports nothing and is a dry run unless
+  `--apply` is given. Any key that is still in the ledger, or whose review does not have
+  the `archive` status, refuses the whole request before the first write; an absent key
+  is only reported. Under the import lock, each card is deleted in its own transaction
+  with its parts, dossier, cover rows, and post links, and its cover directory is removed
+  after the commit. Source posts always stay in `vk_posts`, including those left without
+  a card. Pass the `--covers-dir` used for the import. `--enrich`, `--update-existing`,
+  `--release-key`, `--limit`, and the retry flags are refused.
 - The canonical VK URL is built from the VK id, so the two posts without a source
   `post_url` still open. Author hashtags and verified listening links override uyedig;
   uyedig fills the rest and supplies the references. A card without a match is imported
