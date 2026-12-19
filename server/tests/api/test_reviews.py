@@ -135,6 +135,8 @@ def test_failed_lookup_is_recorded(client: TestClient, lookup: FakeLookup) -> No
 
 def test_list_filters_and_searches(client: TestClient) -> None:
     first = create(client, "Burial", "Untrue")
+    # Both lookups return the same record; finishing together, they would race for its slug.
+    settle(client)
     second = create(client, "Bohren & der Club of Gore", "Sunset Mission")
     settle(client)
     client.patch(f"/api/v1/reviews/{first}", json={"post_mode": "text"})
