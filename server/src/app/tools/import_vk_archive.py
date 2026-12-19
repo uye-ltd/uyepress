@@ -106,7 +106,7 @@ RELEASE_URL_PATHS: Final[Mapping[str, str]] = {
     "bandcamp.com": r"/album/[^/]+/?",
 }
 FORMAT_SUFFIX: Final[re.Pattern[str]] = re.compile(
-    r"(?:\s+|[-\u2013\u2014]\s*)(?:e\.?p\.?|single)$", re.IGNORECASE
+    r"(?:\s+|[-\u2013\u2014]\s*)(?:e\.?p\.?|single|mixtape)$", re.IGNORECASE
 )
 WITH_REMIXES: Final[re.Pattern[str]] = re.compile(r"(?:[&+]|\band\b)\s*remixes\b", re.IGNORECASE)
 SELF_TITLED: Final[re.Pattern[str]] = re.compile(r"s/t(?:\s+ep)?", re.IGNORECASE)
@@ -1633,11 +1633,12 @@ async def finish_cover(
         raise ImportFailureError(f"Missing confirmed lookup result for {part.key}")
     override = part.cover_override
     if (
-        entry.cover is not None
+        override is None
+        and entry.cover is not None
         and "source_url" not in entry.cover
         and not invalid_cached_cover(cache, entry)
     ):
-        updated = replace(entry, cover_override=override)
+        updated = replace(entry, cover_override=None)
     else:
         candidates = result_from_json(entry.result).cover_candidates
         updated = await download_cover(entry, candidates, override, downloader, cache)
@@ -1653,15 +1654,16 @@ async def download_cover(
     downloader: CoverDownloader,
     cache: LookupCache,
 ) -> CacheEntry:
-    """Download the best regular candidate or the curated fallback."""
+    """Download the curated cover, or the best regular candidate when it is missing or fails."""
     failures: list[CoverFailure] = []
-    cover = await choose_cover(candidates, downloader, failures=failures)
-    source_url = None
-    if cover is None and override is not None and all(c.url != override.url for c in candidates):
+    cover, source_url = None, None
+    if override is not None:
         cover = await choose_cover(
             (CoverCandidate(override.url, None, None, "curated"),), downloader, failures=failures
         )
-        source_url = override.source_url
+        source_url = override.source_url if cover is not None else None
+    if cover is None:
+        cover = await choose_cover(candidates, downloader, failures=failures)
     return replace(
         entry,
         status="matched",
@@ -1976,7 +1978,20 @@ def invalid_cached_cover(cache: LookupCache, entry: CacheEntry) -> bool:
 def cover_selection_outdated(part: LookupPart, cache: LookupCache, entry: CacheEntry) -> bool:
     """Check if the current outcome needs its cover selection repeated."""
     return entry.selects_cover and (
-        entry.cover_override != part.cover_override or invalid_cached_cover(cache, entry)
+        entry.cover_override != part.cover_override
+        or skipped_curated_cover(entry)
+        or invalid_cached_cover(cache, entry)
+    )
+
+
+def skipped_curated_cover(entry: CacheEntry) -> bool:
+    """Find a regular cover selected while the curated one was only a fallback."""
+    override = entry.cover_override
+    return (
+        override is not None
+        and entry.cover is not None
+        and "source_url" not in entry.cover
+        and all(failure["url"] != _diagnostic_url(override.url) for failure in entry.cover_failures)
     )
 
 
@@ -1994,7 +2009,9 @@ def cache_ready(cards: Sequence[PlannedCard], cache: LookupCache) -> None:
         raise ImportFailureError(f"Incomplete uyedig source coverage: {', '.join(pending)}")
     for part in parts:
         entry = cache.entries[part.key]
-        if entry.selects_cover and entry.cover_override != part.cover_override:
+        if entry.selects_cover and (
+            entry.cover_override != part.cover_override or skipped_curated_cover(entry)
+        ):
             raise ImportFailureError(f"Stale cover selection for {part.key}")
         try:
             validate_cached_cover(cache, entry)

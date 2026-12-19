@@ -716,7 +716,7 @@ def cover_retry_args(paths: Paths) -> list[str]:
     ]
 
 
-async def test_cover_only_retry_reports_failures_and_stores_curated_fallback(
+async def test_cover_only_retry_reports_a_failed_curated_cover_and_takes_a_regular_one(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     paths, ledger = ledger_files(tmp_path)
@@ -751,7 +751,7 @@ async def test_cover_only_retry_reports_failures_and_stores_curated_fallback(
 
     def handle(request: httpx.Request) -> httpx.Response:
         calls.append(str(request.url))
-        if request.url.host == "img.example":
+        if request.url.host == "covers.example":
             return httpx.Response(200, content=png(32, 32), headers={"content-type": "image/png"})
         return httpx.Response(404)
 
@@ -765,25 +765,24 @@ async def test_cover_only_retry_reports_failures_and_stores_curated_fallback(
         assert await main_async(args) == 0
         assert await main_async(args) == 0
 
-    assert calls == [candidate.url, override.url]
+    assert calls == [override.url, candidate.url]
     saved = LookupCache(paths.cache)
     selected = saved.entries["k1"]
     assert selected.cover_override == override
     assert selected.cover is not None
-    assert selected.cover["source_url"] == override.source_url
+    assert "source_url" not in selected.cover
     assert import_vk_archive.cached_cover(saved, selected) == png(32, 32)
     assert selected.cover_failures == [
-        {"source": "discogs", "url": safe_url, "reason": "answered 404"}
+        {"source": "curated", "url": "https://img.example/vk.jpg", "reason": "answered 404"}
     ]
     assert saved.entries["k2"].status == "no_match"
     report = paths.report.read_text()
     assert "ledger year 2000" in report
-    assert f"`k1` — discogs `{safe_url}` — answered 404" in report
-    assert "secret=material" not in report
-    assert override.source_url in paths.report.with_suffix(".covers.csv").read_text()
+    assert "`k1` — curated `https://img.example/vk.jpg` — answered 404" in report
+    assert "size=270" not in report
 
 
-async def test_changing_cover_override_keeps_lookup_and_valid_regular_cover(
+async def test_a_curated_cover_replaces_a_valid_regular_one_without_a_lookup(
     planned: tuple[Paths, list[PlannedCard]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     paths, cards = planned
@@ -798,13 +797,23 @@ async def test_changing_cover_override_keeps_lookup_and_valid_regular_cover(
     with pytest.raises(ImportFailureError, match="Stale cover selection for k1"):
         import_vk_archive.cache_ready([card], cache)
 
-    downloader = FakeDownloader({})
+    # Entries saved while the curated cover was only a fallback are selected again.
+    cache.entries[part.key] = replace(previous, cover_override=override)
+    with pytest.raises(ImportFailureError, match="Stale cover selection for k1"):
+        import_vk_archive.cache_ready([card], cache)
+
+    downloader = FakeDownloader({override.url: png(16, 16)})
     monkeypatch.setattr(import_vk_archive, "_downloader", lambda _: downloader)
+    await import_vk_archive.retry_missing_covers([card], cache)
     await import_vk_archive.retry_missing_covers([card], cache)
 
     import_vk_archive.cache_ready([card], cache)
-    assert cache.entries[part.key] == replace(previous, cover_override=override)
-    assert downloader.calls == []
+    selected = cache.entries[part.key]
+    assert selected.result == previous.result
+    assert selected.cover is not None
+    assert selected.cover["source_url"] == override.source_url
+    assert import_vk_archive.cached_cover(cache, selected) == png(16, 16)
+    assert downloader.calls == [override.url]
 
 
 async def test_cover_retry_requires_enrichment_mode(tmp_path: Path) -> None:
@@ -1611,6 +1620,7 @@ def test_match_result_rejects_another_record(
     assert match_result(cards[0].lookup_parts[0], result("Another"))[0] == "no_match"
     assert match_result(cards[0].lookup_parts[0], result())[0] == "matched"
     assert match_result(cards[0].lookup_parts[0], result("Album - EP"))[0] == "matched"
+    assert match_result(cards[0].lookup_parts[0], result("Album Mixtape"))[0] == "matched"
 
 
 def test_match_result_accepts_label_name_variants(

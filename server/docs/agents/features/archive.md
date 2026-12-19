@@ -145,9 +145,9 @@ public reader are read-only for them.
   uyedig lookup. Use `--release-key` or `--limit` to select cards. The report lists
   each failed candidate and its download or decoding error.
 - An explicit part can supply `cover_override` with a verified image `url` and a
-  `source_url` for the page that identifies it. Both use HTTPS. The importer tries
-  this image after regular front covers fail and reports the provenance in the cover
-  table. Editing the override makes its cover selection outdated and keeps its
+  `source_url` for the page that identifies it. Both use HTTPS. The importer takes
+  this image first, uses the regular front covers when it fails, and reports the
+  provenance in the cover table. Editing the override makes its cover selection outdated and keeps its
   existing dossier reusable.
 - An explicit part can supply `no_identity`, a non-empty reason why no supported
   catalogue has the release. The part always resolves to `no_match` with that reason,
