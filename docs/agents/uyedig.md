@@ -23,7 +23,7 @@ To work on uyedig and uyepress together, temporarily replace the `uyedig` entry 
 
 ```toml
 [tool.uv.sources]
-uyedig = { path = "/Users/rwrotson/dev/personal/uyedig", editable = true }
+uyedig = { path = "/Users/rwrotson/dev/uye/uyedig", editable = true }
 ```
 
 Never commit the override or the `uv.lock` it produces. Before committing, restore the git source and run `uv lock` so the lock points at the git tag again. Restart FastAPI after changing the checkout.
