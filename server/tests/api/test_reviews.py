@@ -324,11 +324,14 @@ def test_dossier_and_tag_suggestions(client: TestClient, lookup: FakeLookup) -> 
     }
 
 
-def test_reset_tech_field(client: TestClient) -> None:
+def test_reset_tech_field(client: TestClient, lookup: FakeLookup) -> None:
+    lookup.gate = gate = asyncio.Event()
     review_id = create(client)
     path = f"/api/v1/reviews/{review_id}/tech/reset"
     assert_problem(client.post(path, json={"field": "label"}), 409)
 
+    assert client.portal is not None
+    client.portal.call(gate.set)
     settle(client)
     tech = client.get(f"/api/v1/reviews/{review_id}").json()["tech"]
     client.patch(f"/api/v1/reviews/{review_id}", json={"tech": {**tech, "label": "Mine"}})
