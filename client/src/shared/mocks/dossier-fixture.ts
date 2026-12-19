@@ -8,7 +8,7 @@ const musicbrainz = (path: string) => ({
 const bandcamp = { source: 'bandcamp', url: 'https://danielcrommie.bandcamp.com/album/animosity' };
 const lastfm = { source: 'lastfm', url: 'https://www.last.fm/music/Daniel+Crommie/Animosity' };
 
-/** Dossier of a record, shaped like deadwax output, with the given artist and title. */
+/** Dossier of a record, shaped like uyedig output, with the given artist and title. */
 export function createDossierFixture(artist: string, title: string, generatedAt: string): Dossier {
   return {
     generated_at: generatedAt,

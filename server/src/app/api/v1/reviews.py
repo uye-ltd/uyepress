@@ -1,7 +1,7 @@
 from typing import Annotated
 
-from deadwax import Dossier
 from fastapi import APIRouter, Depends, Query, Response
+from uyedig import Dossier
 
 from app.api.dependencies.reviews import get_review_service
 from app.api.errors import problem_responses
@@ -65,7 +65,7 @@ async def lookup(review_id: str, reviews: Reviews) -> Review:
 
 @router.get("/{review_id}/dossier", responses=problem_responses(404))
 async def dossier(review_id: str, reviews: Reviews) -> Dossier:
-    """Return the deadwax dossier of a review; 404 until a lookup has completed."""
+    """Return the uyedig dossier of a review; 404 until a lookup has completed."""
     return Dossier.model_validate((await reviews.get_dossier(review_id)).payload)
 
 

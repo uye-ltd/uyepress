@@ -52,7 +52,7 @@ class LookupResult:
     tags: tuple[TagCandidate, ...]
     links: tuple[LinkCandidate, ...]
     dossier_json: dict[str, object]
-    deadwax_version: str
+    uyedig_version: str
     cover_candidates: tuple[CoverCandidate, ...] = ()
 
 
@@ -74,7 +74,7 @@ class StoredDossier:
     """The dossier saved for a review with the tag suggestions derived from it."""
 
     payload: dict[str, object]
-    deadwax_version: str
+    uyedig_version: str
     generated_at: datetime
     tag_suggestions: tuple[TagSuggestion, ...] = field(default=())
 

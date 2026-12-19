@@ -48,7 +48,7 @@ If the host cannot start both browsers within the launch timeout, use
 
 ## Settings and secrets
 
-The FastAPI agent runs in `server/`, so the server reads `server/.env` (`UYEPRESS_*`, nested fields with `__`). Put secrets such as `UYEPRESS_TELEGRAM__BOT_TOKEN` and `UYEPRESS_DEADWAX__*` keys there; the installer does not copy them into the plist. Non-secret `UYEPRESS_*` and `APP_*` variables exported while running the installer are persisted in the agent environment, for example `UYEPRESS_SCHEDULER__INTERVAL_SECONDS=10 ./scripts/install-launch-agent.sh`.
+The FastAPI agent runs in `server/`, so the server reads `server/.env` (`UYEPRESS_*`, nested fields with `__`). Put secrets such as `UYEPRESS_TELEGRAM__BOT_TOKEN` and `UYEPRESS_UYEDIG__*` keys there; the installer does not copy them into the plist. Non-secret `UYEPRESS_*` and `APP_*` variables exported while running the installer are persisted in the agent environment, for example `UYEPRESS_SCHEDULER__INTERVAL_SECONDS=10 ./scripts/install-launch-agent.sh`.
 
 ## Readiness
 

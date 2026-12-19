@@ -10,7 +10,7 @@ import { ErrorState, Skeleton } from '@/shared/ui';
 import { DossierTabs } from './dossier-tabs';
 import { LookupFailed, LookupProgress, NoDossier } from './lookup-states';
 
-/** Reference panel of a review: its deadwax dossier in tabs, or the lookup progress. */
+/** Reference panel of a review: its uyedig dossier in tabs, or the lookup progress. */
 export function ReferencePanel({ reviewId }: { readonly reviewId: string }): ReactNode {
   const repository = useReviewRepository();
   const review = useQuery(reviewQueries.detail(repository, reviewId));

@@ -6,7 +6,7 @@ export function makeCover(overrides: Partial<Cover> = {}): Cover {
   const id = overrides.id ?? 'cover-1';
   return {
     id,
-    origin: 'deadwax',
+    origin: 'uyedig',
     source: 'bandcamp',
     width: 1200,
     height: 1200,

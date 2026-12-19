@@ -99,6 +99,8 @@ def test_copies_every_table_and_converts_types(source: Path, target: str) -> Non
         (False, datetime(2026, 12, 8, 17, 5, 57, 766525, UTC))
     ]
     assert fetch(target, "SELECT tag_suggestions FROM dossiers") == [([],)]
+    assert fetch(target, "SELECT uyedig_version FROM dossiers") == [("0.6.0",)]
+    assert fetch(target, "SELECT origin, source FROM covers") == [("uyedig", "discogs")]
 
 
 def test_refuses_a_filled_target_unless_forced(

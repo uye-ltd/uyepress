@@ -1,7 +1,6 @@
 from datetime import datetime
 from typing import Final, Literal, Self, cast
 
-from deadwax import Artwork, Credit, Identity, Link, Relation, ReviewLink, Tag, Text
 from pydantic import (
     AwareDatetime,
     BaseModel,
@@ -11,6 +10,7 @@ from pydantic import (
     computed_field,
     model_validator,
 )
+from uyedig import Artwork, Credit, Identity, Link, Relation, ReviewLink, Tag, Text
 
 from app.services import (
     albums,
@@ -738,7 +738,7 @@ class PublicDossier(BaseModel):
 
     @classmethod
     def of(cls, payload: dict[str, object]) -> Self:
-        """Read a stored deadwax dossier and drop identity IDs and discrepancies."""
+        """Read a stored uyedig dossier and drop identity IDs and discrepancies."""
         dossier = cls.model_validate(payload)
         identity = dossier.identity.model_copy(update={"external_ids": [], "discrepancies": []})
         return dossier.model_copy(update={"identity": identity})

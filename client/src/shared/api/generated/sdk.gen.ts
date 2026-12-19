@@ -1000,7 +1000,7 @@ export const coversUpload = <ThrowOnError extends boolean = false>(
 /**
  * Dossier
  *
- * Return the deadwax dossier of a review; 404 until a lookup has completed.
+ * Return the uyedig dossier of a review; 404 until a lookup has completed.
  */
 export const reviewsDossier = <ThrowOnError extends boolean = false>(
   options: Options<ReviewsDossierData, ThrowOnError>,

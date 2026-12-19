@@ -5,7 +5,7 @@ Usage:
         --posts data/posts.json --playlists data/playlists.json \
         --ledger var/uyebar-archive/ledger.json --cache var/uyebar-archive/lookup-cache.json
 
-``--dry-run`` is the default and only reads the database. ``--enrich`` performs one deadwax
+``--dry-run`` is the default and only reads the database. ``--enrich`` performs one uyedig
 lookup per release part and caches the request, result, version, and cover candidate.
 ``--apply`` writes the cards from the ledger and cache in one transaction per release;
 with ``--update-existing`` it also rewrites already imported releases from the cache.
@@ -31,29 +31,23 @@ from typing import Final, Literal, NotRequired, Protocol, TypedDict, final
 from urllib.parse import urlsplit, urlunsplit
 
 import httpx
-from deadwax import (
+from PIL import ImageOps
+from sqlalchemy import Engine, create_engine, select, text
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import NullPool
+from uyedig import (
     AdapterCheckpoint,
     InvalidQueryError,
     VersionKind,
     parse_title,
     same_numbered_album_title,
 )
-from deadwax.core.normalize import fold
-from PIL import ImageOps
-from sqlalchemy import Engine, create_engine, select, text
-from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import NullPool
+from uyedig.core.normalize import fold
 
 from app.config import Settings, load_settings
 from app.infra.cover_downloader import HttpCoverDownloader
 from app.infra.covers import FileCoverStore, normalize, open_image
 from app.infra.db import MIGRATION_DRIVER, with_driver
-from app.infra.deadwax import (
-    ALBUM_LOOKUP_SOURCES,
-    AlbumLookupRequest,
-    album_source_states,
-    open_deadwax_lookup,
-)
 from app.infra.models import (
     ArchiveCard,
     ArchiveCardPost,
@@ -64,6 +58,12 @@ from app.infra.models import (
     VkPost,
 )
 from app.infra.repositories import suggestion_to_json, tech_to_json
+from app.infra.uyedig import (
+    ALBUM_LOOKUP_SOURCES,
+    AlbumLookupRequest,
+    album_source_states,
+    open_uyedig_lookup,
+)
 from app.services.body import parse_body
 from app.services.covers import CoverDownloader, CoverDownloadError, InvalidImageError
 from app.services.errors import InvalidInputError
@@ -343,7 +343,7 @@ class ArchiveLookup(Protocol):
 
 @dataclass
 class CacheEntry:
-    """One pinned deadwax outcome of a release."""
+    """One pinned uyedig outcome of a release."""
 
     status: MatchStatus | Literal["failed", "cover_pending"]
     request: Mapping[str, object]
@@ -352,7 +352,7 @@ class CacheEntry:
     attempts: int = 1
     updated_at: str = ""
     cover: dict[str, object] | None = None
-    lookup_version: str = field(default_factory=lambda: version("deadwax"))
+    lookup_version: str = field(default_factory=lambda: version("uyedig"))
     source_outcomes: dict[str, SourceOutcome] = field(default_factory=dict)
     cover_override: CoverOverride | None = None
     cover_failures: list[CoverFailure] = field(default_factory=list)
@@ -926,7 +926,7 @@ def result_from_json(data: Mapping[str, object]) -> LookupResult:
             url=str(item["url"]),
             width=item.get("width") if isinstance(item.get("width"), int) else None,
             height=item.get("height") if isinstance(item.get("height"), int) else None,
-            source=str(item.get("source", "deadwax")),
+            source=str(item.get("source", "uyedig")),
         )
         for item in (raw_covers if isinstance(raw_covers, list) else [])
         if isinstance(item, dict)
@@ -939,7 +939,8 @@ def result_from_json(data: Mapping[str, object]) -> LookupResult:
         tags=tags,
         links=links,
         dossier_json=dossier if isinstance(dossier, dict) else {},
-        deadwax_version=str(data.get("deadwax_version", "")),
+        # Entries cached before the rename hold `deadwax_version`.
+        uyedig_version=str(data.get("uyedig_version", data.get("deadwax_version", ""))),
         cover_candidates=covers,
     )
 
@@ -979,7 +980,7 @@ def result_to_json(result: LookupResult) -> dict[str, object]:
             for candidate in result.cover_candidates
         ],
         "dossier_json": result.dossier_json,
-        "deadwax_version": result.deadwax_version,
+        "uyedig_version": result.uyedig_version,
     }
 
 
@@ -1146,13 +1147,13 @@ def match_result(part: LookupPart, result: LookupResult) -> tuple[MatchStatus, s
     """Require a compatible edition identity or a verified album link from the source."""
     request = release_request(part)
     if not result.artist or not result.title:
-        reason = "deadwax found no record identity"
+        reason = "uyedig found no record identity"
         if SELF_TITLED.fullmatch((part.title_query or part.title).strip()):
             reason += f' (verify the self-titled release "{request["artist"]}" against the source)'
         return "no_match", reason
     identity = result.dossier_json.get("identity", {})
     if not isinstance(identity, dict) or identity.get("kind") not in {"record", "album"}:
-        return "no_match", "deadwax identity is not an album"
+        return "no_match", "uyedig identity is not an album"
     linked = any(
         link.url in part.listening_urls and link.target == "album" for link in result.links
     )
@@ -1208,7 +1209,7 @@ def service_of(url: str) -> str | None:
 def author_links(
     card: PlannedCard, slots: Sequence[LinkSlot]
 ) -> tuple[tuple[LinkSlot, ...], tuple[ExtraLink, ...]]:
-    """Let verified author links override the deadwax slots."""
+    """Let verified author links override the uyedig slots."""
     updates: dict[str, str] = {}
     extras: list[ExtraLink] = []
     for link in card.links:
@@ -1306,7 +1307,7 @@ def futile_retry(reason: str, delay: float) -> bool:
 
 
 def source_retry_at(raw: object) -> datetime | None:
-    """Read an optional structured deadline from deadwax or the cache."""
+    """Read an optional structured deadline from uyedig or the cache."""
     try:
         return parse_moment(raw)
     except ValueError, ImportFailureError:
@@ -1397,7 +1398,7 @@ def source_outcomes(
 
 
 def release_request(part: LookupPart) -> AlbumLookupRequest:
-    """Return the inputs sent to deadwax for this release."""
+    """Return the inputs sent to uyedig for this release."""
     artist = part.artist_query if part.artist_query is not None else part.artist
     title = part.title_query if part.title_query is not None else part.title
     request: AlbumLookupRequest = {
@@ -1423,7 +1424,7 @@ class ReleaseCheckpoints:
         self.path = directory / f"{key}.json"
         self._binding = {
             "request": request,
-            "deadwax_version": version("deadwax"),
+            "uyedig_version": version("uyedig"),
             "sources": sorted(cache.sources),
         }
         self._entries = {self._key(entry): entry for entry in self._load()}
@@ -1471,7 +1472,7 @@ class ReleaseCheckpoints:
 async def lookup_from_checkpoints(
     lookup: ArchiveLookup, request: AlbumLookupRequest, checkpoints: ReleaseCheckpoints
 ) -> tuple[LookupResult, frozenset[str]]:
-    """Restart from scratch if deadwax rejects a saved checkpoint set."""
+    """Restart from scratch if uyedig rejects a saved checkpoint set."""
     saved = checkpoints.entries()
     try:
         return await lookup.lookup_archive(request, resume=saved, on_checkpoint=checkpoints.save)
@@ -1747,7 +1748,7 @@ async def enrich(
         ]
 
     async with (
-        open_deadwax_lookup(settings, include=cache.sources) as lookup,
+        open_uyedig_lookup(settings, include=cache.sources) as lookup,
         httpx.AsyncClient(follow_redirects=True, timeout=30.0) as client,
     ):
         downloader = _downloader(client)
@@ -1785,7 +1786,7 @@ def current_entry(part: LookupPart, cache: LookupCache) -> bool:
         entry is not None
         and entry.request == release_request(part)
         and entry.source_outcomes.keys() == set(cache.sources)
-        and (entry.lookup_version == version("deadwax") or reusable_legacy_lookup(entry))
+        and (entry.lookup_version == version("uyedig") or reusable_legacy_lookup(entry))
     )
 
 
@@ -1857,7 +1858,7 @@ def cache_ready(cards: Sequence[PlannedCard], cache: LookupCache) -> None:
         raise ImportFailureError(f"Stale lookup entries: {', '.join(stale)}")
     pending = [part.key for part in parts if not complete_entry(cache.entries[part.key])]
     if pending:
-        raise ImportFailureError(f"Incomplete deadwax source coverage: {', '.join(pending)}")
+        raise ImportFailureError(f"Incomplete uyedig source coverage: {', '.join(pending)}")
     for part in parts:
         entry = cache.entries[part.key]
         if entry.status == "matched" and entry.cover_override != part.cover_override:
@@ -1918,7 +1919,7 @@ def print_dry_run(cards: Sequence[PlannedCard], checks: DryRunChecks) -> None:
         f"Missing cache entries: {len(checks.missing_cache)}",
         f"Stale cache entries: {len(checks.stale_cache)}",
         f"Invalid cached covers: {len(checks.invalid_covers)}",
-        f"Incomplete deadwax source coverage: {len(checks.incomplete_sources)}",
+        f"Incomplete uyedig source coverage: {len(checks.incomplete_sources)}",
         f"Without text: {sum(1 for card in cards if card.body is None)}",
         f"Without date: {sum(1 for card in cards if card.published_at is None)}",
     ]
@@ -1927,7 +1928,7 @@ def print_dry_run(cards: Sequence[PlannedCard], checks: DryRunChecks) -> None:
         ("Missing lookup", checks.missing_cache),
         ("Stale lookup", checks.stale_cache),
         ("Invalid cached cover", checks.invalid_covers),
-        ("Incomplete deadwax source coverage", checks.incomplete_sources),
+        ("Incomplete uyedig source coverage", checks.incomplete_sources),
     ):
         lines.extend(f"{reason} — {key}" for key in keys if key in bundle_keys)
     sys.stdout.write("\n".join(lines) + "\n")
@@ -1981,7 +1982,7 @@ def replace_dossier(
             Dossier(
                 review_id=review_id,
                 payload=result.dossier_json,
-                deadwax_version=result.deadwax_version,
+                uyedig_version=result.uyedig_version,
                 tag_suggestions=[suggestion_to_json(item) for item in rank_tags(result.tags)],
                 generated_at=now,
             )
@@ -2150,8 +2151,8 @@ async def store_archive_cover(
     return Cover(
         id=cover_id,
         review_id=review_id,
-        origin="deadwax",
-        source=str(entry.cover.get("source", "deadwax"))[:64],
+        origin="uyedig",
+        source=str(entry.cover.get("source", "uyedig"))[:64],
         public_url=str(entry.cover["url"]),
         path=stored.path,
         thumbnail_path=stored.thumbnail_path,
@@ -2226,7 +2227,7 @@ async def apply_bundle(
                         year=part.year,
                         label=part.label,
                         dossier=result.dossier_json if result is not None else None,
-                        deadwax_version=entry.lookup_version,
+                        uyedig_version=entry.lookup_version,
                         cover_id=cover.id if cover is not None else None,
                     )
                 )
@@ -2404,7 +2405,7 @@ async def update_bundle(
                         year=part.year,
                         label=part.label,
                         dossier=result.dossier_json if result is not None else None,
-                        deadwax_version=entry.lookup_version,
+                        uyedig_version=entry.lookup_version,
                         cover_id=cover.id if cover is not None else None,
                     )
                 )
@@ -2479,7 +2480,7 @@ def write_covers_csv(paths: Paths, cards: Sequence[PlannedCard], cache: LookupCa
                     else "no front cover candidates"
                 )
             else:
-                reason = entry.reason or "no confirmed deadwax match"
+                reason = entry.reason or "no confirmed uyedig match"
             writer.writerow([part.key, entry.status, "missing", "", "", "", "", reason, ""])
     return target
 

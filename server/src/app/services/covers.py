@@ -4,7 +4,7 @@ from typing import Literal, Protocol, final
 
 from app.services.errors import InvalidInputError
 
-type CoverOrigin = Literal["upload", "deadwax"]
+type CoverOrigin = Literal["upload", "uyedig"]
 
 
 @final
@@ -35,7 +35,7 @@ class Cover:
     review_id: str
     origin: CoverOrigin
 
-    # deadwax source of a downloaded candidate, or the file name of an upload.
+    # uyedig source of a downloaded candidate, or the file name of an upload.
     source: str | None
 
     # Original URL usable as a link preview; uploads have none.

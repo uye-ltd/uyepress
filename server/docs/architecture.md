@@ -1,6 +1,6 @@
 # Architecture and layer boundaries
 
-The service exposes `/live`, `/ready`, and the `/api/v1` routes; it does not serve the client. Persistence is Postgres (`app/infra/db.py`, models in `app/infra/models.py`, Alembic revisions in `app/infra/migrations/`). The `/api/v1` routes manage reviews, their deadwax dossiers, tech parts, and covers ([reviews feature guide](agents/features/reviews.md)), and render, schedule, and publish posts to Telegram channels ([publishing feature guide](agents/features/publishing.md)). `/api/v1/albums` lists album tracks for the player (complete lists are stored in `album_cache`) ([album player guide](agents/features/albums.md)). Every `/api/v1` route needs the admin session cookie except `/api/v1/auth/*` and the anonymous, cacheable `/api/v1/public/*` reads of published and archive reviews ([public reader guide](agents/features/reader.md)).
+The service exposes `/live`, `/ready`, and the `/api/v1` routes; it does not serve the client. Persistence is Postgres (`app/infra/db.py`, models in `app/infra/models.py`, Alembic revisions in `app/infra/migrations/`). The `/api/v1` routes manage reviews, their uyedig dossiers, tech parts, and covers ([reviews feature guide](agents/features/reviews.md)), and render, schedule, and publish posts to Telegram channels ([publishing feature guide](agents/features/publishing.md)). `/api/v1/albums` lists album tracks for the player (complete lists are stored in `album_cache`) ([album player guide](agents/features/albums.md)). Every `/api/v1` route needs the admin session cookie except `/api/v1/auth/*` and the anonymous, cacheable `/api/v1/public/*` reads of published and archive reviews ([public reader guide](agents/features/reader.md)).
 
 ## Layers
 
@@ -18,14 +18,14 @@ Business dependencies follow **HTTP → services ← infrastructure**. Services 
 ### Rules
 
 - A module or package whose name starts with `_` is imported only by modules in the same package and its subpackages.
-- Services import no FastAPI, Starlette, Pydantic Settings, SQLAlchemy, asyncpg, psycopg, aiogram, deadwax, or other application layers. Infrastructure imports no HTTP code. Configuration and `app/core/` import no business, HTTP, or infrastructure code (`core` and `config` are the lowest layers).
+- Services import no FastAPI, Starlette, Pydantic Settings, SQLAlchemy, asyncpg, psycopg, aiogram, uyedig, or other application layers. Infrastructure imports no HTTP code. Configuration and `app/core/` import no business, HTTP, or infrastructure code (`core` and `config` are the lowest layers).
 - A new third-party dependency belongs to the lowest layer that needs it.
 - Every package with more than one module has an exhaustive `layers` contract: a new module must be added to it.
 - Packages installed only as transitive dependencies are not imported directly.
 
 Import-linter checks these boundaries with `uv run poe lint-imports`; contracts are in `pyproject.toml`. Each package with several modules has an exhaustive `layers` contract, so a new module must be added to it; packages installed only transitively cannot be imported directly.
 
-`app.config.Settings` holds defaults in code and reads `UYEPRESS_*` values from `.env` and the process environment. `create_app()` loads a fresh settings instance unless one is supplied explicitly. During lifespan, `open_container()` (`app/container.py`) opens the `Database`, the deadwax client (unless `create_app(reference_lookup=...)` supplies a replacement, as tests do), the `JobRunner`, and the Telegram bot when a token is set (or `create_app(telegram_gateway=...)`), builds the `ReviewService`, `ChannelService`, `PublishingService`, `ReaderService`, and `AdminAuth`, recovers interrupted lookups and scheduled sends, starts the `Scheduler`, and yields an `AppContainer` as lifespan state, which Starlette copies into each `request.state`. HTTP providers resolve that container from the current `Request`, so two application instances have separate resources. Lifespan closes resources on shutdown, including after a failed startup. FastAPI `dependency_overrides` remain available to tests and are never changed by startup code.
+`app.config.Settings` holds defaults in code and reads `UYEPRESS_*` values from `.env` and the process environment. `create_app()` loads a fresh settings instance unless one is supplied explicitly. During lifespan, `open_container()` (`app/container.py`) opens the `Database`, the uyedig client (unless `create_app(reference_lookup=...)` supplies a replacement, as tests do), the `JobRunner`, and the Telegram bot when a token is set (or `create_app(telegram_gateway=...)`), builds the `ReviewService`, `ChannelService`, `PublishingService`, `ReaderService`, and `AdminAuth`, recovers interrupted lookups and scheduled sends, starts the `Scheduler`, and yields an `AppContainer` as lifespan state, which Starlette copies into each `request.state`. HTTP providers resolve that container from the current `Request`, so two application instances have separate resources. Lifespan closes resources on shutdown, including after a failed startup. FastAPI `dependency_overrides` remain available to tests and are never changed by startup code.
 
 ## A request through the layers
 
@@ -87,8 +87,8 @@ task = asyncio.create_task(worker(), context=contextvars.Context())
 | Table | Columns |
 | --- | --- |
 | `reviews` | `id`, `slug` (unique), `artist_query`, `album_query`, `status` (`draft`, `scheduled`, `published`, `missed`, `archive`), `post_mode` (`caption`, `text`), `body` (ProseMirror JSON), `tech` and `tech_auto` (edited and dossier-derived tech part, JSON), `cover_id` → `covers` (`SET NULL`), `lookup_status` (`pending`, `running`, `done`, `failed`), `lookup_error`, `created_at`, `updated_at` |
-| `dossiers` | `review_id` (primary key) → `reviews` (`CASCADE`), `payload` (deadwax dossier JSON), `deadwax_version`, `tag_suggestions` (ranked hashtags, JSON), `generated_at` |
-| `covers` | `id`, `review_id` → `reviews` (`CASCADE`), `origin` (`upload`, `deadwax`), `source`, `public_url`, `path`, `thumbnail_path`, `width`, `height`, `position`, `created_at` |
+| `dossiers` | `review_id` (primary key) → `reviews` (`CASCADE`), `payload` (uyedig dossier JSON), `uyedig_version`, `tag_suggestions` (ranked hashtags, JSON), `generated_at` |
+| `covers` | `id`, `review_id` → `reviews` (`CASCADE`), `origin` (`upload`, `uyedig`), `source`, `public_url`, `path`, `thumbnail_path`, `width`, `height`, `position`, `created_at` |
 | `channels` | `id`, `title`, `chat_id` (numeric or `@username`), `is_test`, `position`, `created_at` |
 | `album_cache` | `url` (canonical album URL, primary key), `tracks` (JSON), `fetched_at` |
 | `archive_cards` | `review_id` → `reviews` (`CASCADE`, primary key), `release_key` (unique), `published_at` (historical, nullable), `date_source` (`post`, `playlist`, `none`), `date_reason`, `source_playlists` (JSON), `primary_post_id`, `created_at`, `updated_at` |

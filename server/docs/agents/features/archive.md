@@ -47,7 +47,7 @@ comes from the UYEBAR VK community: the migration ledger and importer are descri
   stays editable. The body editor, cover picker, and Telegram publishing controls are
   hidden.
 - An archive card does not start a background lookup on open. The importer runs the one
-  deadwax lookup per release; a manual `POST /reviews/{id}/lookup` answers 409.
+  uyedig lookup per release; a manual `POST /reviews/{id}/lookup` answers 409.
 - Publishing, scheduling, and test sending answer 409 before Telegram is called.
 - The public reader shows `published` and `archive` cards. A card carries `status`,
   `vk_url`, and a nullable `published_at`; the detail returns `posts` with the date,
@@ -71,14 +71,14 @@ public reader are read-only for them.
   Original listening links outside the fixed service slots are kept as extra links.
 - `--enrich` looks up each release with `artist`, `title`, `year`, and `label`, with
   `artwork_min_size` unset. It runs exactly the shared `ALBUM_LOOKUP_SOURCES` set from
-  `app.infra.deadwax` (see [deadwax](../../../../docs/agents/deadwax.md)) and requires
+  `app.infra.uyedig` (see [uyedig](../../../../docs/agents/uyedig.md)) and requires
   every one of its 22 adapters to be ready before the first lookup. Adapters outside the
   set — MusicBrainz, YouTube, ListenBrainz, Last.fm, Phonica, Rate Your Music — never run,
   and their configuration does not block the preflight. Start [TRAWL](../../../../docs/agents/local-dev.md#trawl)
   before enrichment for browser-backed requests.
 - An explicit ledger part can supply `artist_query`, `title_query`, `year_query`, and
   `label_query`. Missing or null query fields use that part's curated values. The effective
-  query drives the deadwax request, cache pin, and identity confirmation, including the
+  query drives the uyedig request, cache pin, and identity confirmation, including the
   year used in date notes. Changing the effective query makes the old cache entry stale.
   A singleton with overrides keeps the card's curated identity in its tech part and uses
   the confirmed dossier for tags, links, references, and cover selection.
@@ -95,13 +95,13 @@ public reader are read-only for them.
   queued and frees a slot for the next one. At the end, the command prints the completed
   release count and each pending release and source with its reason. A nonempty queue
   returns exit code 2.
-- Cache v5 records the request, deadwax version, and every selected source's outcome
+- Cache v5 records the request, uyedig version, and every selected source's outcome
   after each attempt. A source must have a fresh or replayed adapter checkpoint.
   Failed, skipped, and unconfirmed sources keep the release queued. Cache v4 entries
   and entries with a different source set require a fresh lookup.
-- With deadwax v0.9.0, `--enrich` saves each successful result or confirmed absence
+- With uyedig v0.9.0, `--enrich` saves each successful result or confirmed absence
   in an atomic per-part file next to the main cache, under `<cache filename>.checkpoints/`.
-  Restart with the same cache path to reuse the results. Deadwax retries the failed
+  Restart with the same cache path to reuse the results. Uyedig retries the failed
   and missing sources and refreshes later passes when their inputs change. The importer
   discards unusable checkpoints and clears the file after the full dossier is saved.
 - Fully covered v0.8.0 and v0.9.0–v0.9.3 dossiers remain usable with their original
@@ -115,7 +115,7 @@ public reader are read-only for them.
   dossiers. Use it after a parser correction when a completed dossier used an
   affected page. `--refresh` requires explicit keys.
 - Confirm a matching normalized artist and title with compatible edition metadata, or
-  use a verified listening link shared by the ledger and the deadwax album result.
+  use a verified listening link shared by the ledger and the uyedig album result.
   Matching tolerates Latin diacritics and typography. Labels also accept corporate
   suffixes, function words, and joint credits. Artist credits accept aliases in
   parentheses, leading articles, and collaborator lists. Titles accept edition
@@ -132,13 +132,13 @@ public reader are read-only for them.
   suggest verifying a self-titled release when an `S/T` or `S/T EP` query has no
   record identity.
 - The cover winner is the unique front-cover candidate with the largest real width ×
-  height after EXIF orientation and before normalization; a tie keeps deadwax order. The
+  height after EXIF orientation and before normalization; a tie keeps uyedig order. The
   winner is cached locally and stored through `FileCoverStore` as a JPEG up to 2560 px
   with a thumbnail. The archive downloader also accepts octet-stream responses and
   decodes their bytes as images before selection.
 - `--enrich --retry-missing-covers` uses current, fully covered cached matches and
   repeats their missing, invalid, or outdated cover selections without opening a
-  deadwax lookup. Use `--release-key` or `--limit` to select cards. The report lists
+  uyedig lookup. Use `--release-key` or `--limit` to select cards. The report lists
   each failed candidate and its download or decoding error.
 - An explicit part can supply `cover_override` with a verified image `url` and a
   `source_url` for the page that identifies it. Both use HTTPS. The importer tries
@@ -162,15 +162,15 @@ public reader are read-only for them.
   and cover. Covers keep their deterministic ids, and stored covers the fresh import no
   longer selects are deleted with their files.
 - The canonical VK URL is built from the VK id, so the two posts without a source
-  `post_url` still open. Author hashtags and verified listening links override deadwax;
-  deadwax fills the rest and supplies the references. A card without a match is imported
+  `post_url` still open. Author hashtags and verified listening links override uyedig;
+  uyedig fills the rest and supplies the references. A card without a match is imported
   with its ledger metadata and no dossier.
 
 ## Batch enrichment
 
 Run the tracked package command from `server/` with the original VK exports,
 ledger, and shared lookup cache. For an existing run, use its existing runs
-directory and set `UYEPRESS_DATA_DIR` to the same location used for deadwax HTTP
+directory and set `UYEPRESS_DATA_DIR` to the same location used for uyedig HTTP
 responses and rate-limit deadlines.
 
 ```sh

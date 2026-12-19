@@ -16,7 +16,7 @@ function capitalize(name: string): string {
   return SOURCE_NAMES[key] ?? `${key.charAt(0).toUpperCase()}${key.slice(1)}`;
 }
 
-/** Where a cover came from: "Upload", or its deadwax sources with proper capitalisation. */
+/** Where a cover came from: "Upload", or its uyedig sources with proper capitalisation. */
 export function coverSource(cover: Pick<Cover, 'origin' | 'source'>): string {
   if (cover.origin === 'upload') {
     return 'Upload';

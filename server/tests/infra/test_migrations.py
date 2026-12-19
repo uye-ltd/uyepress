@@ -54,6 +54,60 @@ def test_upgrade_is_idempotent_and_reversible(create_database: DatabaseFactory) 
     assert table_names(url) == {"alembic_version"}
 
 
+def test_uyedig_revision_renames_stored_values(create_database: DatabaseFactory) -> None:
+    url = create_database()
+    config = alembic_config(url)
+    command.upgrade(config, "0004")
+    engine = create_engine(with_driver(url, MIGRATION_DRIVER))
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO reviews (id, slug, artist_query, album_query, status, post_mode,"
+                " tech, tech_auto, lookup_status, created_at, updated_at)"
+                " VALUES ('r1', 'a-b', 'A', 'B', 'draft', 'text', '{}', '{}', 'done', now(), now())"
+            )
+        )
+        for cover, origin, source in (
+            ("c1", "deadwax", "discogs"),
+            ("c2", "deadwax", "deadwax"),
+            ("c3", "upload", "mine.png"),
+        ):
+            connection.execute(
+                text(
+                    "INSERT INTO covers (id, review_id, origin, source, path, width, height,"
+                    " position, created_at)"
+                    " VALUES (:id, 'r1', :origin, :source, 'x.jpg', 1, 1, 0, now())"
+                ),
+                {"id": cover, "origin": origin, "source": source},
+            )
+        connection.execute(
+            text(
+                "INSERT INTO dossiers (review_id, payload, deadwax_version, generated_at)"
+                " VALUES ('r1', '{}', '0.9.3', now())"
+            )
+        )
+    covers = text("SELECT origin, source FROM covers ORDER BY id")
+
+    command.upgrade(config, "0005")
+    with engine.connect() as connection:
+        assert connection.execute(covers).all() == [
+            ("uyedig", "discogs"),
+            ("uyedig", "uyedig"),
+            ("upload", "mine.png"),
+        ]
+        version = connection.execute(text("SELECT uyedig_version FROM dossiers")).scalar_one()
+        assert version == "0.9.3"
+
+    command.downgrade(config, "0004")
+    with engine.connect() as connection:
+        assert connection.execute(covers).all() == [
+            ("deadwax", "discogs"),
+            ("deadwax", "deadwax"),
+            ("upload", "mine.png"),
+        ]
+    engine.dispose()
+
+
 def test_offline_mode_renders_sql(capsys: pytest.CaptureFixture[str]) -> None:
     command.upgrade(alembic_config("postgresql://offline/uyepress"), "head", sql=True)
 

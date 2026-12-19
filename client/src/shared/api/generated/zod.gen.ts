@@ -98,7 +98,7 @@ export const zChannelCheck = z.object({
   username: z.string().nullable(),
 });
 
-export const zCoverOrigin = z.enum(['upload', 'deadwax']);
+export const zCoverOrigin = z.enum(['upload', 'uyedig']);
 
 /**
  * Cover
@@ -696,7 +696,9 @@ export const zAdapterError = z.object({
   access: zSourceAccess.nullish(),
   kind: zErrorKind,
   reason: z.string(),
+  retry_at: z.iso.datetime().nullish(),
   source: z.string(),
+  status: z.int().nullish(),
   url: z.string().nullish(),
 });
 
@@ -1218,7 +1220,7 @@ export const zReview = z.object({
  *
  * Type of a related entity.
  */
-export const zDeadwaxCoreModelsEntityType = z.enum([
+export const zUyedigCoreModelsEntityType = z.enum([
   'recording',
   'release',
   'artist',
@@ -1239,7 +1241,7 @@ export const zEntity = z.object({
   date: z.string().nullish(),
   ids: z.record(z.string(), z.string()).optional().default({}),
   name: z.string(),
-  type: zDeadwaxCoreModelsEntityType,
+  type: zUyedigCoreModelsEntityType,
   url: z.string().nullish(),
 });
 

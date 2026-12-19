@@ -30,7 +30,7 @@ NAMING_CONVENTION: Final[dict[str, str]] = {
 REVIEW_STATUSES: Final[tuple[str, ...]] = ("draft", "scheduled", "published", "missed", "archive")
 POST_MODES: Final[tuple[str, ...]] = ("caption", "text")
 LOOKUP_STATUSES: Final[tuple[str, ...]] = ("pending", "running", "done", "failed")
-COVER_ORIGINS: Final[tuple[str, ...]] = ("upload", "deadwax")
+COVER_ORIGINS: Final[tuple[str, ...]] = ("upload", "uyedig")
 PUBLICATION_KINDS: Final[tuple[str, ...]] = ("channel", "test")
 ARCHIVE_DATE_SOURCES: Final[tuple[str, ...]] = ("post", "playlist", "none")
 
@@ -214,7 +214,7 @@ class ArchiveReleasePart(Base):
     year: Mapped[int | None]
     label: Mapped[str | None] = mapped_column(Text)
     dossier: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
-    deadwax_version: Mapped[str] = mapped_column(String(64))
+    uyedig_version: Mapped[str] = mapped_column(String(64))
     cover_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("covers.id", ondelete="SET NULL")
     )
@@ -259,7 +259,7 @@ class ArchiveCardPost(Base):
 
 
 class Dossier(Base):
-    """The deadwax dossier collected for a review."""
+    """The uyedig dossier collected for a review."""
 
     __tablename__ = "dossiers"
 
@@ -269,10 +269,10 @@ class Dossier(Base):
         primary_key=True,
     )
 
-    # deadwax `Dossier.model_dump(mode="json")`.
+    # uyedig `Dossier.model_dump(mode="json")`.
     payload: Mapped[dict[str, object]] = mapped_column(JSONB)
 
-    deadwax_version: Mapped[str] = mapped_column(String(32))
+    uyedig_version: Mapped[str] = mapped_column(String(32))
 
     # Ranked genre hashtags derived from the payload: name, hashtag, kind, weight, source_count.
     tag_suggestions: Mapped[list[dict[str, object]]] = mapped_column(
@@ -299,7 +299,7 @@ class Cover(Base):
     )
     origin: Mapped[str] = mapped_column(status_enum("cover_origin", COVER_ORIGINS))
 
-    # deadwax source name for downloaded candidates.
+    # uyedig source name for downloaded candidates.
     source: Mapped[str | None] = mapped_column(String(64))
 
     # Original URL, usable by Telegram as a link preview; uploads have none.

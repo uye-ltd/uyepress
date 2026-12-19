@@ -65,7 +65,7 @@ class CoverCollector:
     """Downloads cover candidates of a lookup; implements `CoverCollection`.
 
     Candidates already stored for the review (by `public_url`) are skipped, and the review keeps
-    at most `max_candidates` deadwax covers, picked round-robin across sources so that one source
+    at most `max_candidates` uyedig covers, picked round-robin across sources so that one source
     cannot fill every slot. Failures are logged and skipped. Positions follow the candidate
     order. The cover selected automatically is the best one by `best_cover`, and only when the
     review has no selection and no uploaded cover.
@@ -91,7 +91,7 @@ class CoverCollector:
         async with self._unit_of_work() as uow:
             existing = await uow.covers.for_review(review_id)
         known = {cover.public_url for cover in existing}
-        room = self._policy.max_candidates - sum(cover.origin == "deadwax" for cover in existing)
+        room = self._policy.max_candidates - sum(cover.origin == "uyedig" for cover in existing)
         chosen = pick_candidates([c for c in candidates if c.url not in known], room)
 
         gate = asyncio.Semaphore(DOWNLOAD_CONCURRENCY)
@@ -120,7 +120,7 @@ class CoverCollector:
         return Cover(
             id=cover_id,
             review_id=review_id,
-            origin="deadwax",
+            origin="uyedig",
             source=candidate.source[:MAX_SOURCE_LENGTH],
             public_url=candidate.url,
             path=image.path,

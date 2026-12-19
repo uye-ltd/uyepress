@@ -4,9 +4,9 @@ from datetime import UTC, datetime
 from typing import Final
 
 import pytest
-from deadwax import AlbumQuery, Dossier, RecordIdentity, Sourced
 from fastapi.testclient import TestClient
 from PIL import Image
+from uyedig import AlbumQuery, Dossier, RecordIdentity, Sourced
 
 from app.container import AppContainer
 from app.services.techpart import LINK_SERVICES

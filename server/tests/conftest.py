@@ -166,7 +166,7 @@ def admin_token(password_hash: str = ADMIN_HASH, secret: str = SESSION_SECRET) -
 
 @pytest.fixture
 def lookup() -> FakeLookup:
-    """Provide the reference lookup of the test application in place of deadwax."""
+    """Provide the reference lookup of the test application in place of uyedig."""
     return FakeLookup()
 
 
@@ -182,7 +182,7 @@ def app(
     lookup: FakeLookup,
     telegram: FakeTelegramGateway,
 ) -> FastAPI:
-    """Create an application from the test settings, without deadwax or bot."""
+    """Create an application from the test settings, without uyedig or bot."""
     return create_app(
         settings,
         reference_lookup=lookup,

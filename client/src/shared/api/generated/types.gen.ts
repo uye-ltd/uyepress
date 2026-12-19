@@ -17,9 +17,17 @@ export type AdapterError = {
    */
   reason: string;
   /**
+   * Retry At
+   */
+  retry_at?: string | null;
+  /**
    * Source
    */
   source: string;
+  /**
+   * Status
+   */
+  status?: number | null;
   /**
    * Url
    */
@@ -573,7 +581,7 @@ export type Cover = {
   width: number;
 };
 
-export type CoverOrigin = 'upload' | 'deadwax';
+export type CoverOrigin = 'upload' | 'uyedig';
 
 /**
  * CreateChannel
@@ -742,7 +750,7 @@ export type Entity = {
    * Name
    */
   name: string;
-  type: DeadwaxCoreModelsEntityType;
+  type: UyedigCoreModelsEntityType;
   /**
    * Url
    */
@@ -2507,7 +2515,7 @@ export type AppServicesRenderEntityType =
  *
  * Type of a related entity.
  */
-export type DeadwaxCoreModelsEntityType =
+export type UyedigCoreModelsEntityType =
   'recording' | 'release' | 'artist' | 'label' | 'work' | 'mix' | 'broadcast' | 'chart';
 
 /**

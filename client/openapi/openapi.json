@@ -22,9 +22,32 @@
             "title": "Reason",
             "type": "string"
           },
+          "retry_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry At"
+          },
           "source": {
             "title": "Source",
             "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
           },
           "url": {
             "anyOf": [
@@ -1021,7 +1044,7 @@
       "CoverOrigin": {
         "enum": [
           "upload",
-          "deadwax"
+          "uyedig"
         ],
         "type": "string"
       },
@@ -1318,7 +1341,7 @@
             "type": "string"
           },
           "type": {
-            "$ref": "#/components/schemas/deadwax__core__models__EntityType"
+            "$ref": "#/components/schemas/uyedig__core__models__EntityType"
           },
           "url": {
             "anyOf": [
@@ -4447,7 +4470,7 @@
         ],
         "type": "string"
       },
-      "deadwax__core__models__EntityType": {
+      "uyedig__core__models__EntityType": {
         "description": "Type of a related entity.",
         "enum": [
           "recording",
@@ -8141,7 +8164,7 @@
     },
     "/api/v1/reviews/{review_id}/dossier": {
       "get": {
-        "description": "Return the deadwax dossier of a review; 404 until a lookup has completed.",
+        "description": "Return the uyedig dossier of a review; 404 until a lookup has completed.",
         "operationId": "reviews-dossier",
         "parameters": [
           {

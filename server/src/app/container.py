@@ -14,13 +14,13 @@ from app.infra.clock import SystemClock
 from app.infra.cover_downloader import open_cover_downloader
 from app.infra.covers import FileCoverStore
 from app.infra.db import Database
-from app.infra.deadwax import open_deadwax_lookup
 from app.infra.jobs import JobRunner
 from app.infra.passwords import Argon2PasswordVerifier, is_argon2id_hash
 from app.infra.reader import SqlPublishedReviews
 from app.infra.repositories import SqlReviewUnitOfWork
 from app.infra.scheduler import Scheduler
 from app.infra.telegram import open_telegram
+from app.infra.uyedig import open_uyedig_lookup
 from app.services.albums import AlbumService
 from app.services.auth import AdminAuth, signing_key
 from app.services.channels import ChannelService
@@ -84,7 +84,7 @@ async def open_container(
     reference_lookup: ReferenceLookup | None = None,
     telegram_gateway: TelegramGateway | None = None,
 ) -> AsyncIterator[AppContainer]:
-    """Open the database, deadwax, job runner, bot, and scheduler; close them in reverse order."""
+    """Open the database, uyedig, job runner, bot, and scheduler; close them in reverse order."""
     async with AsyncExitStack() as stack:
         database = Database(settings.database)
         stack.push_async_callback(database.close)
@@ -92,7 +92,7 @@ async def open_container(
 
         lookup = reference_lookup
         if lookup is None:
-            lookup = await stack.enter_async_context(open_deadwax_lookup(settings))
+            lookup = await stack.enter_async_context(open_uyedig_lookup(settings))
 
         jobs = JobRunner(limit=settings.lookup.max_concurrent_jobs)
         stack.push_async_callback(jobs.aclose)

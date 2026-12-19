@@ -53,11 +53,11 @@ class TelegramSettings(BaseModel):
     )
 
 
-class DeadwaxSettings(BaseModel):
-    """Transport, credentials, and limits for deadwax reference lookups."""
+class UyedigSettings(BaseModel):
+    """Transport, credentials, and limits for uyedig reference lookups."""
 
     browser_backend: Literal["local", "flaresolverr", "trawl"] = Field(
-        default="trawl", description="Browser backend for deadwax HTML lookups"
+        default="trawl", description="Browser backend for uyedig HTML lookups"
     )
     trawl_url: str = Field(default="http://127.0.0.1:8192/scrape", description="TRAWL API endpoint")
     genius_token: SecretStr | None = Field(default=None, description="Genius API access token")
@@ -77,17 +77,17 @@ class DeadwaxSettings(BaseModel):
     adapter_timeout: float = Field(
         default=30.0,
         gt=0,
-        description="Seconds one deadwax source may take before it is skipped",
+        description="Seconds one uyedig source may take before it is skipped",
     )
     concurrency: int = Field(
         default=8,
         ge=1,
-        description="Deadwax sources queried at the same time",
+        description="Uyedig sources queried at the same time",
     )
 
 
 class SpotifySettings(BaseModel):
-    """Spotify app credentials, shared by deadwax lookups and the album player."""
+    """Spotify app credentials, shared by uyedig lookups and the album player."""
 
     client_id: SecretStr | None = Field(
         default=None, description="Spotify client ID; sent to the browser for sign-in"
@@ -247,7 +247,7 @@ class Settings(BaseSettings):
     data_dir: Path = Field(
         default=DEFAULT_DATA_DIR,
         validate_default=True,
-        description="Directory for covers and the deadwax cache",
+        description="Directory for covers and the uyedig cache",
     )
     database: DatabaseSettings = Field(
         default_factory=DatabaseSettings,
@@ -257,9 +257,9 @@ class Settings(BaseSettings):
         default_factory=TelegramSettings,
         description="Telegram publishing",
     )
-    deadwax: DeadwaxSettings = Field(
-        default_factory=DeadwaxSettings,
-        description="Deadwax reference lookups",
+    uyedig: UyedigSettings = Field(
+        default_factory=UyedigSettings,
+        description="Uyedig reference lookups",
     )
     spotify: SpotifySettings = Field(
         default_factory=SpotifySettings,
@@ -295,9 +295,9 @@ class Settings(BaseSettings):
         return self.data_dir / "covers"
 
     @property
-    def deadwax_cache_path(self) -> Path:
-        """SQLite cache file of deadwax responses."""
-        return self.data_dir / "deadwax-cache.sqlite"
+    def uyedig_cache_path(self) -> Path:
+        """SQLite cache file of uyedig responses."""
+        return self.data_dir / "uyedig-cache.sqlite"
 
     @property
     def resolved_log_format(self) -> Literal["json", "console"]:

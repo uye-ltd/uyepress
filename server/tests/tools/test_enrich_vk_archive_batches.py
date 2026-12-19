@@ -9,7 +9,7 @@ import httpx
 import pytest
 
 from app.config import Settings
-from app.config.settings import DeadwaxSettings
+from app.config.settings import UyedigSettings
 from app.tools import enrich_vk_archive_batches as batches
 from app.tools.enrich_vk_archive_batches import BatchOptions, BatchSnapshot, BatchState, Progress
 from app.tools.import_vk_archive import (
@@ -440,7 +440,7 @@ async def test_trawl_checks_configured_health_endpoint(
 
     monkeypatch.setattr(httpx, "AsyncClient", client)
     settings = Settings(
-        deadwax=DeadwaxSettings(trawl_url="http://trawl.internal:8123/service/scrape")
+        uyedig=UyedigSettings(trawl_url="http://trawl.internal:8123/service/scrape")
     )
     if status == 200:
         await batches.check_trawl(settings)

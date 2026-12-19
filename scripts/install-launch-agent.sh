@@ -13,7 +13,7 @@ if [[ ! -x "$server" ]]; then
 fi
 mkdir -p "$HOME/Library/LaunchAgents" "$log_dir"
 
-# The server runs in server/ and reads secrets (bot token, deadwax keys) from server/.env.
+# The server runs in server/ and reads secrets (bot token, uyedig keys) from server/.env.
 # Non-secret settings exported while installing are persisted in the agent environment,
 # e.g. UYEPRESS_SCHEDULER__INTERVAL_SECONDS=10 ./scripts/install-launch-agent.sh
 xml_escape() {

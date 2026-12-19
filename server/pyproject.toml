@@ -28,7 +28,7 @@ dependencies = [
     "aiogram>=3.34.0",
     "python-multipart>=0.0.34",
     "pillow>=13.0.0",
-    "deadwax[stealth]",
+    "uyedig[stealth]",
     "httpx>=0.29.0",
     "asyncpg>=0.31",
     "psycopg[binary]>=3.3",
@@ -76,7 +76,7 @@ source-exclude = ["**/.DS_Store"]
 wheel-exclude = ["**/.DS_Store"]
 
 [tool.uv.sources]
-deadwax = { git = "https://github.com/rwrotson/deadwax", rev = "v0.9.3" }
+uyedig = { git = "https://github.com/uye-ltd/uyedig", rev = "v0.10.0" }
 
 
 # PYTEST -----------------------------------------------------------------------
@@ -246,7 +246,7 @@ forbidden_modules = [
     "asyncpg",
     "psycopg",
     "aiogram",
-    "deadwax",
+    "uyedig",
     "app.api",
     "app.infra",
     "app.core",
@@ -311,7 +311,7 @@ type = "layers"
 containers = ["app.infra"]
 layers = [
     "reader",
-    "albums | album_cache | repositories | deadwax | jobs | covers | cover_downloader | clock | telegram | scheduler | passwords",
+    "albums | album_cache | repositories | uyedig | jobs | covers | cover_downloader | clock | telegram | scheduler | passwords",
     "db | models | http",
 ]
 exhaustive = true

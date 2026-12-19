@@ -136,7 +136,7 @@ def test_data_dir_defaults_under_home_and_derives_paths(tmp_path: Path) -> None:
     assert settings.data_dir == data_dir
     assert settings.database.url is None
     assert settings.covers_dir == data_dir / "covers"
-    assert settings.deadwax_cache_path == data_dir / "deadwax-cache.sqlite"
+    assert settings.uyedig_cache_path == data_dir / "uyedig-cache.sqlite"
     assert Settings(data_dir=Path("~/elsewhere")).data_dir == tmp_path / "home" / "elsewhere"
 
 
@@ -169,7 +169,7 @@ def test_settings_start_without_credentials() -> None:
     settings = Settings()
 
     assert settings.telegram.bot_token is None
-    assert settings.deadwax.lastfm_api_key is None
+    assert settings.uyedig.lastfm_api_key is None
 
 
 @pytest.mark.parametrize(

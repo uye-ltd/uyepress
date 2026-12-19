@@ -669,21 +669,6 @@ wheels = [
 ]
 
 [[package]]
-name = "deadwax"
-version = "0.9.3"
-source = { git = "https://github.com/rwrotson/deadwax?rev=v0.9.3#624c063f6d68a929534e8d44db04964c11c03aaf" }
-dependencies = [
-    { name = "httpx", extra = ["http2"] },
-    { name = "pydantic" },
-    { name = "selectolax" },
-]
-
-[package.optional-dependencies]
-stealth = [
-    { name = "curl-cffi" },
-]
-
-[[package]]
 name = "docker"
 version = "7.2.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2095,6 +2080,21 @@ wheels = [
 ]
 
 [[package]]
+name = "uyedig"
+version = "0.10.0"
+source = { git = "https://github.com/uye-ltd/uyedig?rev=v0.10.0#107e8dceb727e2e94ce339966717ded76f0a4103" }
+dependencies = [
+    { name = "httpx", extra = ["http2"] },
+    { name = "pydantic" },
+    { name = "selectolax" },
+]
+
+[package.optional-dependencies]
+stealth = [
+    { name = "curl-cffi" },
+]
+
+[[package]]
 name = "uyepress"
 version = "0.1.0"
 source = { editable = "." }
@@ -2103,7 +2103,6 @@ dependencies = [
     { name = "alembic" },
     { name = "argon2-cffi" },
     { name = "asyncpg" },
-    { name = "deadwax", extra = ["stealth"] },
     { name = "fastapi" },
     { name = "httpx" },
     { name = "pillow" },
@@ -2115,6 +2114,7 @@ dependencies = [
     { name = "starlette" },
     { name = "structlog" },
     { name = "uvicorn" },
+    { name = "uyedig", extra = ["stealth"] },
 ]
 
 [package.dev-dependencies]
@@ -2140,7 +2140,6 @@ requires-dist = [
     { name = "alembic", specifier = ">=1.20.0" },
     { name = "argon2-cffi", specifier = ">=25.1" },
     { name = "asyncpg", specifier = ">=0.31" },
-    { name = "deadwax", extras = ["stealth"], git = "https://github.com/rwrotson/deadwax?rev=v0.9.3" },
     { name = "fastapi", specifier = ">=0.143.0" },
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "pillow", specifier = ">=13.0.0" },
@@ -2152,6 +2151,7 @@ requires-dist = [
     { name = "starlette", specifier = ">=1.7.0" },
     { name = "structlog", specifier = ">=26.1.0" },
     { name = "uvicorn", specifier = ">=0.54.0" },
+    { name = "uyedig", extras = ["stealth"], git = "https://github.com/uye-ltd/uyedig?rev=v0.10.0" },
 ]
 
 [package.metadata.requires-dev]

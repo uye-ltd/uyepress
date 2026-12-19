@@ -328,7 +328,7 @@ class SqlDossierRepository:
             return None
         return StoredDossier(
             payload=row.payload,
-            deadwax_version=row.deadwax_version,
+            uyedig_version=row.uyedig_version,
             generated_at=row.generated_at,
             tag_suggestions=tuple(suggestion_from_json(item) for item in row.tag_suggestions),
         )
@@ -340,7 +340,7 @@ class SqlDossierRepository:
             row = models.Dossier(review_id=review_id)
             self._session.add(row)
         row.payload = dossier.payload
-        row.deadwax_version = dossier.deadwax_version
+        row.uyedig_version = dossier.uyedig_version
         row.generated_at = dossier.generated_at
         row.tag_suggestions = [suggestion_to_json(item) for item in dossier.tag_suggestions]
         await self._session.flush()

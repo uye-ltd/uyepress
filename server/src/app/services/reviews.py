@@ -469,7 +469,7 @@ class ReviewService:
         )
         dossier = StoredDossier(
             payload=result.dossier_json,
-            deadwax_version=result.deadwax_version,
+            uyedig_version=result.uyedig_version,
             generated_at=self._clock.now(),
             tag_suggestions=rank_tags(result.tags),
         )

@@ -18,7 +18,7 @@ import type {
   Text,
 } from '@/shared/api';
 
-/** Everything deadwax knows about a record, with the source of every fact. */
+/** Everything uyedig knows about a record, with the source of every fact. */
 export type Dossier = DossierDto;
 
 /** The reference data a reader sees: the dossier without errors, metrics, and identity IDs. */

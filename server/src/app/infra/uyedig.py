@@ -4,13 +4,12 @@ from importlib.metadata import version
 from typing import Final, NotRequired, TypedDict, final
 
 import httpx
-from deadwax import (
+from uyedig import (
     AdapterCheckpoint,
     AlbumQuery,
     Artwork,
     ArtworkKind,
     CacheSettings,
-    Deadwax,
     Dossier,
     EntityKind,
     HttpSettings,
@@ -22,6 +21,7 @@ from deadwax import (
     Request,
     Scope,
     Tag,
+    Uyedig,
     describe_sources,
     parse_query,
 )
@@ -29,10 +29,10 @@ from deadwax import (
 from app.config import Settings
 from app.services.lookup import CoverCandidate, LinkCandidate, LookupResult, TagCandidate
 
-DISTRIBUTION: Final[str] = "deadwax"
+DISTRIBUTION: Final[str] = "uyedig"
 
-# Album adapters shared by review lookups and the archive importer, in the deadwax
-# registry order. Pinned explicitly so a deadwax upgrade never adds adapters on its own.
+# Album adapters shared by review lookups and the archive importer, in the uyedig
+# registry order. Pinned explicitly so a uyedig upgrade never adds adapters on its own.
 ALBUM_LOOKUP_SOURCES: Final[tuple[str, ...]] = (
     "spotify",
     "odesli",
@@ -74,8 +74,8 @@ class AlbumLookupRequest(TypedDict):
 
 
 def lookup_config(settings: Settings) -> LookupConfig:
-    """Configure deadwax from the application settings."""
-    credentials = settings.deadwax
+    """Configure uyedig from the application settings."""
+    credentials = settings.uyedig
     sources = PerSourceSettings.model_validate(
         {
             "lastfm": {"api_key": credentials.lastfm_api_key},
@@ -91,7 +91,7 @@ def lookup_config(settings: Settings) -> LookupConfig:
     )
     return LookupConfig(
         # The per-request timeout also caps TRAWL's scrape deadline (two seconds
-        # below it), so it must follow the adapter timeout instead of deadwax's
+        # below it), so it must follow the adapter timeout instead of uyedig's
         # 15-second default, or a longer adapter timeout never reaches TRAWL.
         http=HttpSettings.model_validate(
             {
@@ -100,7 +100,7 @@ def lookup_config(settings: Settings) -> LookupConfig:
                 "timeout": credentials.adapter_timeout,
             }
         ),
-        cache=CacheSettings(path=settings.deadwax_cache_path),
+        cache=CacheSettings(path=settings.uyedig_cache_path),
         adapter_timeout=credentials.adapter_timeout,
         concurrency=credentials.concurrency,
         default_sources=ALBUM_LOOKUP_SOURCES,
@@ -123,7 +123,7 @@ def album_source_states(settings: Settings) -> dict[str, str]:
 
 
 def tag_candidate(tag: Tag) -> TagCandidate:
-    """Map a deadwax tag."""
+    """Map a uyedig tag."""
     return TagCandidate(
         name=tag.name,
         kind=tag.kind.value,
@@ -133,7 +133,7 @@ def tag_candidate(tag: Tag) -> TagCandidate:
 
 
 def link_candidate(link: Link) -> LinkCandidate:
-    """Map a deadwax link."""
+    """Map a uyedig link."""
     return LinkCandidate(
         service=link.service,
         url=link.url,
@@ -143,7 +143,7 @@ def link_candidate(link: Link) -> LinkCandidate:
 
 
 def cover_candidates(artwork: Iterable[Artwork]) -> tuple[CoverCandidate, ...]:
-    """Map the album's front covers, keeping deadwax's order and dropping repeated URLs."""
+    """Map the album's front covers, keeping uyedig's order and dropping repeated URLs."""
     candidates: dict[str, CoverCandidate] = {}
     for item in artwork:
         if item.kind is not ArtworkKind.FRONT or item.scope not in ALBUM_SCOPES:
@@ -155,13 +155,13 @@ def cover_candidates(artwork: Iterable[Artwork]) -> tuple[CoverCandidate, ...]:
             url=item.url,
             width=item.width,
             height=item.height,
-            source=", ".join(names) or "deadwax",
+            source=", ".join(names) or "uyedig",
             thumbnail_url=item.thumbnail_url,
         )
     return tuple(candidates.values())
 
 
-def to_lookup_result(dossier: Dossier, deadwax_version: str) -> LookupResult:
+def to_lookup_result(dossier: Dossier, uyedig_version: str) -> LookupResult:
     """Map a dossier to the facts the tech part needs, keeping the whole dossier as JSON."""
     identity = dossier.identity
     record = identity if isinstance(identity, RecordIdentity) else RecordIdentity()
@@ -175,17 +175,17 @@ def to_lookup_result(dossier: Dossier, deadwax_version: str) -> LookupResult:
         links=tuple(link_candidate(link) for link in dossier.links),
         cover_candidates=cover_candidates(dossier.artwork),
         dossier_json=dossier.model_dump(mode="json"),
-        deadwax_version=deadwax_version,
+        uyedig_version=uyedig_version,
     )
 
 
 @final
-class DeadwaxLookup:
-    """Reference lookups through one open deadwax client; implements `ReferenceLookup`."""
+class UyedigLookup:
+    """Reference lookups through one open uyedig client; implements `ReferenceLookup`."""
 
     def __init__(
         self,
-        client: Deadwax,
+        client: Uyedig,
         *,
         include: Collection[str] | None = None,
         artwork_min_size: int | None = None,
@@ -203,7 +203,7 @@ class DeadwaxLookup:
         year: int | None = None,
         label: str | None = None,
     ) -> LookupResult:
-        """Look the album up in the configured deadwax sources; the hints only rank matches."""
+        """Look the album up in the configured uyedig sources; the hints only rank matches."""
         return await self._lookup(
             artist,
             album,
@@ -268,12 +268,12 @@ def album_request(query: AlbumLookupRequest, *, min_size: int | None) -> Request
 
 
 @asynccontextmanager
-async def open_deadwax_lookup(
+async def open_uyedig_lookup(
     settings: Settings,
     *,
     transport: httpx.AsyncBaseTransport | None = None,
     include: Collection[str] | None = None,
-) -> AsyncIterator[DeadwaxLookup]:
-    """Open the deadwax client and its response cache for one application lifespan."""
-    async with Deadwax(lookup_config(settings), transport=transport) as client:
-        yield DeadwaxLookup(client, include=include, artwork_min_size=settings.covers.min_size)
+) -> AsyncIterator[UyedigLookup]:
+    """Open the uyedig client and its response cache for one application lifespan."""
+    async with Uyedig(lookup_config(settings), transport=transport) as client:
+        yield UyedigLookup(client, include=include, artwork_min_size=settings.covers.min_size)

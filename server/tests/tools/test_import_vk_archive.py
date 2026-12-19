@@ -11,14 +11,13 @@ from pathlib import Path
 
 import httpx
 import pytest
-from deadwax import AdapterCheckpoint
 from PIL import Image
 from sqlalchemy import func, select, text
+from uyedig import AdapterCheckpoint
 
 from app.config import Settings
 from app.infra.cover_downloader import HttpCoverDownloader
 from app.infra.covers import FileCoverStore
-from app.infra.deadwax import ALBUM_LOOKUP_SOURCES, AlbumLookupRequest
 from app.infra.models import (
     ArchiveCard,
     ArchiveCardPost,
@@ -28,6 +27,7 @@ from app.infra.models import (
     Review,
     VkPost,
 )
+from app.infra.uyedig import ALBUM_LOOKUP_SOURCES, AlbumLookupRequest
 from app.services.covers import StoredImage
 from app.services.lookup import CoverCandidate, LinkCandidate, LookupResult, TagCandidate
 from app.tools import import_vk_archive
@@ -74,9 +74,9 @@ def result(title: str = "Album") -> LookupResult:
         date="2000",
         labels=("Label",),
         tags=(TagCandidate("techno", "genre", 5.0, 2), TagCandidate("ambient", "style", 1.0, 1)),
-        links=(LinkCandidate("bandcamp", "https://deadwax.bandcamp.com/album/x", "album", 2),),
+        links=(LinkCandidate("bandcamp", "https://uyedig.bandcamp.com/album/x", "album", 2),),
         dossier_json={"identity": {"kind": "record"}},
-        deadwax_version="0.8.0",
+        uyedig_version="0.8.0",
         cover_candidates=(
             CoverCandidate("https://covers.example/a.jpg", 3000, 3000, "discogs"),
             CoverCandidate("https://covers.example/b.jpg", 2600, 2600, "musicbrainz"),
@@ -357,7 +357,7 @@ async def test_update_existing_rewrites_card_from_the_cache(
     )
     cache.entries[card.release_key] = replace(
         cache.entries[card.release_key],
-        result=result_to_json(replace(result(), deadwax_version="0.9.0")),
+        result=result_to_json(replace(result(), uyedig_version="0.9.0")),
         lookup_version="0.9.0",
         cover={
             "url": "https://covers.example/fresh.jpg",
@@ -379,7 +379,7 @@ async def test_update_existing_rewrites_card_from_the_cache(
         assert review.cover_id == import_vk_archive.stable_id("k1:cover")
         dossier = session.get(Dossier, review.id)
         assert dossier is not None
-        assert dossier.deadwax_version == "0.9.0"
+        assert dossier.uyedig_version == "0.9.0"
         cover = session.get(Cover, review.cover_id)
         assert cover is not None
         assert (cover.source, cover.width, cover.height) == ("itunes", 2000, 2000)
@@ -409,7 +409,7 @@ async def test_update_existing_confirmed_absence_drops_dossier_and_cover(
         cache.entries[card.release_key],
         status="no_match",
         cover=None,
-        reason="deadwax found no record identity",
+        reason="uyedig found no record identity",
     )
     cache.save()
 
@@ -420,7 +420,7 @@ async def test_update_existing_confirmed_absence_drops_dossier_and_cover(
         assert review is not None
         assert review.cover_id is None
         assert review.lookup_status == "failed"
-        assert review.lookup_error == "deadwax found no record identity"
+        assert review.lookup_error == "uyedig found no record identity"
         assert session.get(Dossier, review.id) is None
         assert (
             session.scalar(
@@ -508,7 +508,7 @@ async def test_update_existing_replaces_bundle_parts_and_stale_covers(
         cache.entries["k1#p1"],
         status="no_match",
         cover=None,
-        reason="deadwax found no record identity",
+        reason="uyedig found no record identity",
     )
     cache.entries["k1#p2"] = replace(
         cache.entries["k1#p2"],
@@ -648,7 +648,7 @@ async def test_apply_checks_later_covers_before_creating_cards(
         session.close()
 
 
-async def test_cover_choice_uses_real_area_and_keeps_deadwax_order() -> None:
+async def test_cover_choice_uses_real_area_and_keeps_uyedig_order() -> None:
     candidates = (
         CoverCandidate("https://a", 3000, 3000, "first"),
         CoverCandidate("https://b", 2600, 2600, "second"),
@@ -831,7 +831,7 @@ async def test_enrich_retries_and_records_a_failed_lookup(
     assert entry.cover is None
 
 
-async def test_partial_deadwax_match_is_incomplete(
+async def test_partial_uyedig_match_is_incomplete(
     planned: tuple[Paths, list[PlannedCard]],
 ) -> None:
     paths, cards = planned
@@ -901,7 +901,7 @@ async def test_apply_refuses_incomplete_sources(
     cache = cache_with(paths, cards)
     cache.entries["k2"].status = "failed"
     with open_session(database_url) as session:
-        with pytest.raises(ImportFailureError, match="Incomplete deadwax source coverage"):
+        with pytest.raises(ImportFailureError, match="Incomplete uyedig source coverage"):
             await apply(session, cards, cache, paths)
         assert session.scalar(select(func.count()).select_from(Review)) == 0
         assert session.scalar(select(func.count()).select_from(VkPost)) == 0
@@ -946,7 +946,7 @@ def install_lookup(monkeypatch: pytest.MonkeyPatch, lookup: RoutingLookup) -> No
 
     states = dict.fromkeys(SOURCES, "ready")
     monkeypatch.setattr(import_vk_archive, "album_source_states", lambda _settings: states)
-    monkeypatch.setattr(import_vk_archive, "open_deadwax_lookup", open_lookup)
+    monkeypatch.setattr(import_vk_archive, "open_uyedig_lookup", open_lookup)
 
 
 def set_ledger_parts(ledger: dict[str, object], parts: object) -> None:
@@ -1251,8 +1251,8 @@ async def test_apply_bundle_keeps_part_order_and_primary_cover_contract(
     with open_session(database_url) as session:
         checks = import_vk_archive.check_database(session, [bundle], cache)
         import_vk_archive.print_dry_run([bundle], checks)
-        assert "Incomplete deadwax source coverage — k1#p1" in capsys.readouterr().out
-        with pytest.raises(ImportFailureError, match=r"Incomplete deadwax source coverage: k1#p1"):
+        assert "Incomplete uyedig source coverage — k1#p1" in capsys.readouterr().out
+        with pytest.raises(ImportFailureError, match=r"Incomplete uyedig source coverage: k1#p1"):
             await apply(session, [bundle], cache, paths)
         assert not paths.covers.exists()
         cache.entries["k1#p1"] = replace(first, status="no_match", cover=None)
@@ -1268,7 +1268,7 @@ async def test_apply_bundle_keeps_part_order_and_primary_cover_contract(
         assert (two.title, two.part_index) == ("Second", 2)
         assert two.dossier is not None
         assert two.cover_id is not None
-        assert two.deadwax_version == first.lookup_version
+        assert two.uyedig_version == first.lookup_version
         assert (paths.covers / str(review.id) / f"{two.cover_id}_thumb.jpg").is_file()
     assert not cache.prepared
     assert cache.committed == {"k1"}
@@ -1464,7 +1464,7 @@ def itunes_checkpoint() -> AdapterCheckpoint:
     return AdapterCheckpoint.model_validate(
         {
             "schema_version": 1,
-            "deadwax_version": "0.9.0",
+            "uyedig_version": "0.9.0",
             "request_key": "request",
             "sources": sorted(SOURCES),
             "pass_": "enrich",
@@ -1514,7 +1514,7 @@ async def test_apply_accepts_completed_legacy_dossiers_alongside_current_parts(
     entry.status = "matched"
     cache.entries[second.key].lookup_version = current_version
     cache.entries[second.key].result = result_to_json(
-        replace(result(), deadwax_version=current_version)
+        replace(result(), uyedig_version=current_version)
     )
     cache.save()
 
@@ -1524,7 +1524,7 @@ async def test_apply_accepts_completed_legacy_dossiers_alongside_current_parts(
             [],
         )
         parts = session.scalars(select(ArchiveReleasePart).order_by(ArchiveReleasePart.part_index))
-        assert [(part.deadwax_version, part.cover_id is not None) for part in parts] == [
+        assert [(part.uyedig_version, part.cover_id is not None) for part in parts] == [
             (legacy_version, True),
             (current_version, True),
         ]
@@ -1552,7 +1552,7 @@ async def test_archive_preflight_ignores_adapters_outside_the_shared_set(
         assert include == SOURCES
         yield FakeLookup(replace(result(), cover_candidates=()))
 
-    monkeypatch.setattr(import_vk_archive, "open_deadwax_lookup", open_lookup)
+    monkeypatch.setattr(import_vk_archive, "open_uyedig_lookup", open_lookup)
     cache = LookupCache(paths.cache)
     assert await import_vk_archive.enrich(cards[:1], cache, Settings(), retry_no_match=False) == []
     assert cache.entries["k1"].status == "matched"
@@ -1575,7 +1575,7 @@ async def test_enrichment_preflight_requires_every_shared_source(
         yield FakeLookup(replace(result(), cover_candidates=()))
 
     monkeypatch.setattr(import_vk_archive, "album_source_states", lambda _settings: states)
-    monkeypatch.setattr(import_vk_archive, "open_deadwax_lookup", open_lookup)
+    monkeypatch.setattr(import_vk_archive, "open_uyedig_lookup", open_lookup)
     cache = LookupCache(paths.cache)
     queue = await import_vk_archive.enrich(cards[:1], cache, Settings(), retry_no_match=False)
     assert ("k1", "discogs", "missing_credential") in queue
@@ -1815,7 +1815,7 @@ def test_reconfirm_no_match_flips_only_confirmable_entries(
     cache.entries[cards[1].release_key] = CacheEntry(
         status="no_match",
         request=import_vk_archive.release_request(cards[1].lookup_parts[0]),
-        reason="deadwax found no record identity",
+        reason="uyedig found no record identity",
         result=result_to_json(replace(result(), artist="", title="", cover_candidates=())),
         source_outcomes={name: {"status": "ok", "reason": None} for name in cache.sources},
         updated_at=datetime.now(UTC).isoformat(),
@@ -1853,7 +1853,7 @@ async def test_enrich_reconfirms_a_cached_no_match_release(
 
     states = dict.fromkeys(SOURCES, "ready")
     monkeypatch.setattr(import_vk_archive, "album_source_states", lambda _settings: states)
-    monkeypatch.setattr(import_vk_archive, "open_deadwax_lookup", open_lookup)
+    monkeypatch.setattr(import_vk_archive, "open_uyedig_lookup", open_lookup)
 
     queue = await import_vk_archive.enrich([cards[0]], cache, Settings(), retry_no_match=False)
 

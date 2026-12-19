@@ -390,9 +390,9 @@ def _failure_summary(cache: LookupCache, progress: Progress) -> list[str]:
 
 async def check_trawl(settings: Settings) -> None:
     """Fail before lookup when the configured TRAWL instance is unavailable."""
-    if settings.deadwax.browser_backend != "trawl":
+    if settings.uyedig.browser_backend != "trawl":
         return
-    trawl = urlsplit(settings.deadwax.trawl_url)
+    trawl = urlsplit(settings.uyedig.trawl_url)
     prefix = trawl.path.rstrip("/").removesuffix("/scrape")
     url = urlunsplit((trawl.scheme, trawl.netloc, f"{prefix}/health", "", ""))
     try:

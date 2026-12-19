@@ -8,7 +8,7 @@ Install development dependencies with `uv sync --all-groups`. Run `uv run poe se
 
 Rows live in Postgres (`UYEPRESS_DATABASE__URL`, required). For local development, `docker compose up -d postgres` in the repository root starts Postgres 18 on `127.0.0.1:5433` with the `uyepress` database, the `uyepress_owner` role (migrations), and the `uyepress_app` role (row access only), as in production; `.env.example` holds the matching DSNs. Startup applies pending Alembic migrations as the owner (`UYEPRESS_DATABASE__MIGRATION_URL`, else the runtime DSN) under an advisory lock, so concurrent starts migrate once; `uv run poe migrate` applies them without starting the server.
 
-Files live in `UYEPRESS_DATA_DIR` (default `~/Library/Application Support/Uyepress/`): `covers/` and the deadwax cache `deadwax-cache.sqlite`.
+Files live in `UYEPRESS_DATA_DIR` (default `~/Library/Application Support/Uyepress/`): `covers/` and the uyedig cache `uyedig-cache.sqlite`.
 
 ### Moving a SQLite database to Postgres
 
@@ -26,11 +26,11 @@ All routes are under `/api/v1`; errors are RFC 9457 `application/problem+json`. 
 
 | Route | Purpose |
 | --- | --- |
-| `POST /reviews` `{artist, album}` | Create a draft (201) and queue its deadwax lookup. |
+| `POST /reviews` `{artist, album}` | Create a draft (201) and queue its uyedig lookup. |
 | `GET /reviews?status=&q=` | List reviews, newest change first; `status` includes `archive`; `q` matches every word against artist and album. |
 | `GET`, `PATCH`, `DELETE /reviews/{id}` | Read, partially update (`body`, `tech`, `post_mode`, `cover_id`), or delete a review with its covers. |
 | `POST /reviews/{id}/lookup` | Queue the lookup again (202); 409 while one is queued or running. |
-| `GET /reviews/{id}/dossier` | The deadwax `Dossier`; 404 until a lookup has completed. |
+| `GET /reviews/{id}/dossier` | The uyedig `Dossier`; 404 until a lookup has completed. |
 | `GET /reviews/{id}/tag-suggestions` | Ranked genre hashtags of the dossier. |
 | `POST /reviews/{id}/tech/reset` `{field}` | Restore one tech field to its dossier value; 409 before a lookup. |
 | `GET`, `POST /reviews/{id}/covers` | List covers, or upload one (multipart `file`, 201); invalid images answer 422. |
@@ -111,26 +111,26 @@ Without it, publishing and channel checks answer 503; everything else works.
 
 `UYEPRESS_TELEGRAM__API_BASE_URL` points the bot at another Bot API server (a local `telegram-bot-api`); leave it unset for the official one.
 
-### deadwax sources
+### uyedig sources
 
 Reference lookups can use sources that require no keys. Set up TRAWL for HTML lookups and
 add credentials for the sources you use.
 
 1. From the repository root, run `docker compose up -d trawl` and check
    `curl -fsS http://127.0.0.1:8192/health`.
-2. Keep `UYEPRESS_DEADWAX__BROWSER_BACKEND=trawl` in `server/.env`. The host default for
-   `UYEPRESS_DEADWAX__TRAWL_URL` is `http://127.0.0.1:8192/scrape`. Set it explicitly if
+2. Keep `UYEPRESS_UYEDIG__BROWSER_BACKEND=trawl` in `server/.env`. The host default for
+   `UYEPRESS_UYEDIG__TRAWL_URL` is `http://127.0.0.1:8192/scrape`. Set it explicitly if
    you run TRAWL elsewhere. The Compose server uses `http://trawl:8191/scrape`.
 3. For Genius, sign in at <https://genius.com/api-clients>, create an API client, and
-   generate a client access token. Put it in `UYEPRESS_DEADWAX__GENIUS_TOKEN`.
+   generate a client access token. Put it in `UYEPRESS_UYEDIG__GENIUS_TOKEN`.
 4. For SoundCloud, register an app at <https://soundcloud.com/you/apps>, open its
-   credentials, and copy the client ID into `UYEPRESS_DEADWAX__SOUNDCLOUD_CLIENT_ID`.
+   credentials, and copy the client ID into `UYEPRESS_UYEDIG__SOUNDCLOUD_CLIENT_ID`.
 5. Add any other keys below to `server/.env` and restart FastAPI.
 
-- `UYEPRESS_DEADWAX__LASTFM_API_KEY`: create an API account at <https://www.last.fm/api/account/create> and copy the API key.
-- `UYEPRESS_DEADWAX__DISCOGS_TOKEN`: in Discogs, open Settings → Developers (<https://www.discogs.com/settings/developers>) and generate a personal access token.
+- `UYEPRESS_UYEDIG__LASTFM_API_KEY`: create an API account at <https://www.last.fm/api/account/create> and copy the API key.
+- `UYEPRESS_UYEDIG__DISCOGS_TOKEN`: in Discogs, open Settings → Developers (<https://www.discogs.com/settings/developers>) and generate a personal access token.
 - `UYEPRESS_SPOTIFY__CLIENT_ID` and `UYEPRESS_SPOTIFY__CLIENT_SECRET`: create an app at <https://developer.spotify.com/dashboard>, then copy its client ID and client secret from the app settings. They also let the album player list Spotify tracks; the client ID, but never the secret, reaches the browser. See [Listening to albums](#listening-to-albums).
-- `UYEPRESS_DEADWAX__YOUTUBE_API_KEY`: in Google Cloud Console, create a project, enable "YouTube Data API v3", and create an API key under APIs & Services → Credentials.
+- `UYEPRESS_UYEDIG__YOUTUBE_API_KEY`: in Google Cloud Console, create a project, enable "YouTube Data API v3", and create an API key under APIs & Services → Credentials.
 
 ### Listening to albums
 
@@ -150,7 +150,7 @@ Packages are layered; a layer imports only layers below it: `openapi` | `tools` 
 | `tools` | One-off command-line tools; `migrate_sqlite` copies a legacy SQLite database into Postgres, and `import_vk_archive` imports the verified UYEBAR ledger. |
 | `api` | `/live`, `/ready`, the versioned `/api/v1` router, RFC 9457 error handlers, and dependency wiring. |
 | `container` | `AppContainer`: resources owned by one application lifespan. |
-| `infra` | Postgres engine, unit of work, ORM models, Alembic migrations, repositories, the deadwax lookup, the Spotify and Bandcamp clients, cover files, and the background job runner. |
+| `infra` | Postgres engine, unit of work, ORM models, Alembic migrations, repositories, the uyedig lookup, the Spotify and Bandcamp clients, cover files, and the background job runner. |
 | `services` | Review use cases, the tech part rules, transport-independent types, errors, and ports. |
 | `core` | structlog logging, request-ID middleware, and problem details. |
 | `config` | Pydantic Settings. |

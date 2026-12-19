@@ -20,7 +20,7 @@ LINK_SERVICES: Final[tuple[LinkService, ...]] = (
 )
 TECH_FIELDS: Final[tuple[TechField, ...]] = ("artist", "title", "year", "label", "tags", "links")
 
-# deadwax `Link.service` names that fill each slot, preferred first.
+# uyedig `Link.service` names that fill each slot, preferred first.
 SLOT_SERVICES: Final[Mapping[LinkService, tuple[str, ...]]] = {
     "apple": ("apple_music", "itunes_store"),
     "spotify": ("spotify",),
@@ -29,7 +29,7 @@ SLOT_SERVICES: Final[Mapping[LinkService, tuple[str, ...]]] = {
     "bandcamp": ("bandcamp",),
 }
 
-# deadwax tag kinds that become hashtags, by rank when weights and support tie.
+# uyedig tag kinds that become hashtags, by rank when weights and support tie.
 TAG_KINDS: Final[Mapping[str, int]] = {"genre": 0, "secondary_genre": 1, "style": 2}
 
 DEFAULT_TAG_COUNT: Final[int] = 4

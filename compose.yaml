@@ -50,7 +50,7 @@ services:
     environment:
       # `environment` overrides env_file, so a local data path in server/.env cannot leak in.
       UYEPRESS_DATA_DIR: /data
-      UYEPRESS_DEADWAX__TRAWL_URL: http://trawl:8191/scrape
+      UYEPRESS_UYEDIG__TRAWL_URL: http://trawl:8191/scrape
       UYEPRESS_DATABASE__URL: postgresql+asyncpg://uyepress_app:${UYEPRESS_APP_PASSWORD:-uyepress_app}@postgres:5432/uyepress
       UYEPRESS_DATABASE__MIGRATION_URL: postgresql+psycopg://uyepress_owner:${UYEPRESS_OWNER_PASSWORD:-uyepress_owner}@postgres:5432/uyepress
       # The client forwards the browser's Host header; add the public domain here.

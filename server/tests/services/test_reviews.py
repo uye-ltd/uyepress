@@ -203,7 +203,7 @@ async def test_run_lookup_stores_dossier_and_derives_tech(world: World) -> None:
     assert stored.updated_at == world.clock.now()
     dossier = await world.service.get_dossier(review.id)
     assert dossier.payload == {"identity": {"title": "Animosity"}}
-    assert dossier.deadwax_version == "0.3.0"
+    assert dossier.uyedig_version == "0.3.0"
     assert [s.hashtag for s in await world.service.tag_suggestions(review.id)] == [
         "dungeon_synth",
         "electronic",

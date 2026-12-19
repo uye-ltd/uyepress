@@ -298,11 +298,11 @@ export function createReviewsDb({
           : value,
       ]),
     ) as TechPart;
-    if (stored.covers.every((cover) => cover.origin !== 'deadwax')) {
+    if (stored.covers.every((cover) => cover.origin !== 'uyedig')) {
       stored.covers = [
         ...stored.covers,
         makeCover(review.id, stored.covers.length, {
-          origin: 'deadwax',
+          origin: 'uyedig',
           source: 'bandcamp',
           width: 1200,
           height: 1200,
@@ -310,7 +310,7 @@ export function createReviewsDb({
           source_format: 'JPEG',
         }),
         makeCover(review.id, stored.covers.length + 1, {
-          origin: 'deadwax',
+          origin: 'uyedig',
           source: 'discogs',
           width: 600,
           height: 600,

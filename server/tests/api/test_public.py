@@ -652,7 +652,7 @@ def test_multi_release_archive_has_part_covers_and_sanitized_references(
         conn.execute(
             "INSERT INTO archive_release_parts"
             " (id, review_id, part_index, artist, title, year, label, dossier,"
-            " deadwax_version, cover_id)"
+            " uyedig_version, cover_id)"
             " SELECT 'part-one', id, 1, 'First artist', 'First record', 2016, 'Label',"
             " dossiers.payload, '0.8.0', cover_id"
             " FROM reviews JOIN dossiers ON dossiers.review_id = reviews.id WHERE id = %s",
@@ -660,7 +660,7 @@ def test_multi_release_archive_has_part_covers_and_sanitized_references(
         )
         conn.execute(
             "INSERT INTO archive_release_parts"
-            " (id, review_id, part_index, artist, title, deadwax_version, cover_id)"
+            " (id, review_id, part_index, artist, title, uyedig_version, cover_id)"
             " VALUES ('part-two', %s, 2, 'Second artist', 'Second record', '0.8.0', %s),"
             " ('part-three', %s, 3, 'Third artist', 'Third record', '0.8.0', NULL)",
             (review_id, second_cover, review_id),

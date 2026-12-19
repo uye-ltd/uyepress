@@ -16,9 +16,11 @@ from urllib.parse import quote
 from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import (
+    ColumnElement,
     Connection,
     Table,
     Update,
+    column,
     create_engine,
     func,
     insert,
@@ -53,6 +55,11 @@ SQLITE_TABLES: Final[tuple[str, ...]] = (
 
 # Columns that Postgres revisions added after the SQLite schema; the copy computes them.
 DERIVED: Final[Mapping[str, frozenset[str]]] = {"reviews": frozenset({"slug"})}
+
+# Columns that Postgres revisions renamed after the SQLite schema: new name to old name.
+RENAMED: Final[Mapping[str, Mapping[str, str]]] = {
+    "dossiers": {"uyedig_version": "deadwax_version"}
+}
 
 # Postgres sets sequences only through their own functions; no table uses one today, so this
 # keeps future serial or identity columns consistent after an explicit copy.
@@ -117,7 +124,8 @@ class Copier:
 
         for table in self._tables:
             columns = {column["name"] for column in inspect(self._source).get_columns(table.name)}
-            if columns != set(self._source_columns(table)):
+            renamed = RENAMED.get(table.name, {})
+            if columns != {renamed.get(name, name) for name in self._source_columns(table)}:
                 raise MigrationError(f"Columns of {table.name} differ from the Postgres schema")
 
         filled = [table.name for table in self._tables if self._count(self._target, table)]
@@ -147,8 +155,8 @@ class Copier:
 
     def _insert(self, table: Table) -> list[Update]:
         """Insert the rows of a table with late keys empty; return the updates that set them."""
-        columns = [table.c[name] for name in self._source_columns(table)]
-        statement = select(*columns).order_by(*table.primary_key.columns)
+        columns = [source_column(table, name) for name in self._source_columns(table)]
+        statement = select(*columns).select_from(table).order_by(*table.primary_key.columns)
         rows = [dict(row) for row in self._source.execute(statement).mappings()]
         if table.name == "reviews":
             fill_slugs(rows)
@@ -174,6 +182,14 @@ class Copier:
     @staticmethod
     def _count(connection: Connection, table: Table) -> int:
         return int(connection.execute(select(func.count()).select_from(table)).scalar_one())
+
+
+def source_column(table: Table, name: str) -> ColumnElement[object]:
+    """Select a column of the SQLite schema under its current name and value."""
+    if table.name == "covers" and name == "origin":
+        return func.replace(table.c[name], "deadwax", "uyedig").label(name)
+    old = RENAMED.get(table.name, {}).get(name)
+    return table.c[name] if old is None else column(old, table.c[name].type).label(name)
 
 
 def fill_slugs(rows: list[dict[str, object]]) -> None:

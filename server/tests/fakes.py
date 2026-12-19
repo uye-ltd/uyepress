@@ -39,7 +39,7 @@ def lookup_result(**overrides: object) -> LookupResult:
             LinkCandidate("bandcamp", "https://crommie.bandcamp.com/album/animosity", "album", 2),
         ),
         "dossier_json": {"identity": {"title": "Animosity"}},
-        "deadwax_version": "0.3.0",
+        "uyedig_version": "0.3.0",
     }
     values.update(overrides)
     return LookupResult(**values)  # type: ignore[arg-type]

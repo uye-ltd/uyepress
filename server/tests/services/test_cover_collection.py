@@ -84,8 +84,8 @@ async def test_downloads_candidates_and_selects_the_first(world: World) -> None:
 
     stored = world.stored(review_id)
     assert [(c.origin, c.source, c.public_url, c.position) for c in stored] == [
-        ("deadwax", "caa", "a", 0),
-        ("deadwax", "itunes", "b", 1),
+        ("uyedig", "caa", "a", 0),
+        ("uyedig", "itunes", "b", 1),
     ]
     assert (stored[0].width, stored[0].height) == (1200, 1200)
     assert [c.source_format for c in stored] == ["PNG", "PNG"]
@@ -204,7 +204,7 @@ async def test_lookup_stays_running_until_covers_are_ready(world: World) -> None
     assert finished.lookup_status == "done"
     assert selected is not None
     assert finished.cover_id == selected.id
-    assert [cover.origin for cover in world.stored(review.id)] == ["upload", "deadwax"]
+    assert [cover.origin for cover in world.stored(review.id)] == ["upload", "uyedig"]
 
 
 async def test_review_deleted_during_download_discards_files(world: World) -> None:
@@ -248,7 +248,7 @@ def test_pick_candidates_prefers_source_diversity_in_original_order() -> None:
 
 def test_best_cover_rule() -> None:
     def cover(width: int, height: int) -> Cover:
-        return Cover("i", "r", "deadwax", None, None, "p", None, width, height, 0)
+        return Cover("i", "r", "uyedig", None, None, "p", None, width, height, 0)
 
     assert best_cover([], 1000) is None
     wide, small, ok = cover(2000, 1000), cover(600, 600), cover(1100, 1060)

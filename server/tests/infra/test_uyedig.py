@@ -6,7 +6,8 @@ from unittest.mock import AsyncMock
 
 import httpx
 import pytest
-from deadwax import (
+from pydantic import SecretStr
+from uyedig import (
     AdapterCheckpoint,
     AlbumQuery,
     ArtistIdentity,
@@ -26,15 +27,14 @@ from deadwax import (
     TagKind,
     describe_sources,
 )
-from pydantic import SecretStr
 
 from app.config import Settings
-from app.config.settings import DeadwaxSettings, SpotifySettings
-from app.infra.deadwax import (
+from app.config.settings import SpotifySettings, UyedigSettings
+from app.infra.uyedig import (
     ALBUM_LOOKUP_SOURCES,
-    DeadwaxLookup,
+    UyedigLookup,
     lookup_config,
-    open_deadwax_lookup,
+    open_uyedig_lookup,
     to_lookup_result,
 )
 from app.services.lookup import CoverCandidate, LinkCandidate, TagCandidate
@@ -59,7 +59,7 @@ def sources(*names: str) -> list[Provenance]:
 def test_lookup_config_uses_settings(tmp_path: Path) -> None:
     settings = Settings(
         data_dir=tmp_path,
-        deadwax=DeadwaxSettings(
+        uyedig=UyedigSettings(
             trawl_url="http://trawl.test:8191/scrape",
             genius_token=SecretStr("genius"),
             soundcloud_client_id=SecretStr("soundcloud"),
@@ -72,7 +72,7 @@ def test_lookup_config_uses_settings(tmp_path: Path) -> None:
 
     config = lookup_config(settings)
 
-    assert config.cache.path == tmp_path / "deadwax-cache.sqlite"
+    assert config.cache.path == tmp_path / "uyedig-cache.sqlite"
     assert config.http.browser_backend == "trawl"
     assert str(config.http.trawl_url) == "http://trawl.test:8191/scrape"
     assert config.http.timeout == 5
@@ -167,7 +167,7 @@ def test_dossier_maps_to_lookup_result() -> None:
         LinkCandidate("bandcamp", "https://crommie.bandcamp.com/album/animosity", "album", 2),
     )
     assert result.cover_candidates == ()
-    assert result.deadwax_version == "0.3.0"
+    assert result.uyedig_version == "0.3.0"
     assert Dossier.model_validate(result.dossier_json) == dossier
 
 
@@ -193,7 +193,7 @@ async def test_lookup_through_mock_transport(tmp_path: Path) -> None:
     settings = Settings(data_dir=tmp_path)
     transport = httpx.MockTransport(handler)
 
-    async with open_deadwax_lookup(settings, transport=transport, include=["itunes"]) as lookup:
+    async with open_uyedig_lookup(settings, transport=transport, include=["itunes"]) as lookup:
         result = await lookup.lookup("Daniel Crommie", "Animosity")
 
     assert [r.url.host for r in requests] == ["itunes.apple.com"]
@@ -218,7 +218,7 @@ async def test_lookup_through_mock_transport(tmp_path: Path) -> None:
         "country": None,
         "format": None,
     }
-    assert (tmp_path / "deadwax-cache.sqlite").exists()
+    assert (tmp_path / "uyedig-cache.sqlite").exists()
 
 
 async def test_archive_lookup_uses_release_url_and_catalog_number(tmp_path: Path) -> None:
@@ -227,7 +227,7 @@ async def test_archive_lookup_uses_release_url_and_catalog_number(tmp_path: Path
         assert request.url.params["id"] == "123"
         return httpx.Response(200, json={"results": [ITUNES_ALBUM]})
 
-    async with open_deadwax_lookup(
+    async with open_uyedig_lookup(
         Settings(data_dir=tmp_path), include=["itunes"], transport=httpx.MockTransport(handler)
     ) as lookup:
         found, sources = await lookup.lookup_archive(
@@ -252,7 +252,7 @@ async def test_archive_lookup_confirms_adapter_completion(tmp_path: Path) -> Non
         return httpx.Response(200, json={"results": items})
 
     checkpoints: list[AdapterCheckpoint] = []
-    async with open_deadwax_lookup(
+    async with open_uyedig_lookup(
         Settings(data_dir=tmp_path), include=["itunes"], transport=httpx.MockTransport(handler)
     ) as lookup:
         found, found_sources = await lookup.lookup_archive(
@@ -267,7 +267,7 @@ async def test_archive_lookup_confirms_adapter_completion(tmp_path: Path) -> Non
     def unexpected(request: httpx.Request) -> httpx.Response:
         pytest.fail(f"Replay requested {request.url}")
 
-    async with open_deadwax_lookup(
+    async with open_uyedig_lookup(
         Settings(data_dir=tmp_path / "empty"),
         include=["itunes"],
         transport=httpx.MockTransport(unexpected),
@@ -308,7 +308,7 @@ async def test_archive_replay_retries_a_failed_adapter_and_rebuilds_later_contex
 
     checkpoints: list[AdapterCheckpoint] = []
     sources = ["itunes", "odesli"]
-    async with open_deadwax_lookup(
+    async with open_uyedig_lookup(
         Settings(data_dir=tmp_path / "first"),
         include=sources,
         transport=httpx.MockTransport(blocked),
@@ -332,7 +332,7 @@ async def test_archive_replay_retries_a_failed_adapter_and_rebuilds_later_contex
         return httpx.Response(404)
 
     fresh: list[AdapterCheckpoint] = []
-    async with open_deadwax_lookup(
+    async with open_uyedig_lookup(
         Settings(data_dir=tmp_path / "second"),
         include=sources,
         transport=httpx.MockTransport(recovered),
@@ -393,8 +393,8 @@ async def test_lookup_passes_hints_to_the_query(tmp_path: Path) -> None:
         generated_at=datetime(2026, 12, 1, tzinfo=UTC),
     )
 
-    await DeadwaxLookup(client).lookup("A", "B", year=2019, label="Label")
-    await DeadwaxLookup(client).lookup("A", "B")
+    await UyedigLookup(client).lookup("A", "B", year=2019, label="Label")
+    await UyedigLookup(client).lookup("A", "B")
 
     first, second = (call.args[0].query for call in client.lookup.await_args_list)
     assert (first.year, first.label) == (2019, "Label")
@@ -410,7 +410,7 @@ async def test_lookup_requests_artwork_with_the_minimum_size(tmp_path: Path) -> 
         return httpx.Response(200, json={"results": [itunes]})
 
     transport = httpx.MockTransport(handler)
-    async with open_deadwax_lookup(settings, transport=transport, include=["itunes"]) as lookup:
+    async with open_uyedig_lookup(settings, transport=transport, include=["itunes"]) as lookup:
         result = await lookup.lookup("Daniel Crommie", "Animosity")
 
     assert all(c.url.startswith("https://is1.example/") for c in result.cover_candidates)
