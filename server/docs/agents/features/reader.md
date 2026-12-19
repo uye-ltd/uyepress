@@ -29,6 +29,7 @@ Read alongside the layer guides when changing the public read API, link previews
 
 - `reviews.slug` is unique and not null (revision 0002 backfills existing rows, oldest first). The base is `slug_base(tech.artist or artist_query, tech.title or album_query)`: casefold, Cyrillic and a few Latin letters transliterated, other accents stripped by NFKD, `&` → `and`, every other run of characters → `-`, at most 80 characters, `review` when nothing is left (`GB — Herzsprung` → `gb-herzsprung`). A taken base gets the lowest free suffix from `-2`.
 - `assign_slug` runs on create, update, a completed lookup, and a tech reset. It keeps the slug while it still belongs to the base (`x` or `x-<n>`), and never changes the slug of a published or archive review; the importer fixes archive slugs.
+- `taken_slugs` takes a transaction-level advisory lock (`SLUG_LOCK`), so concurrent transactions cannot choose the same slug. Call `assign_slug` before any write in the transaction; a row lock taken earlier can deadlock with another holder.
 - `app.tools.migrate_sqlite` fills `slug` the same way when it copies the SQLite `0006` schema (`DERIVED` columns are not read from the source).
 
 ## Public read API

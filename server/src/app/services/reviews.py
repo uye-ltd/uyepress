@@ -15,6 +15,7 @@ from app.services.errors import ConflictError, InvalidInputError, NotFoundError
 from app.services.lookup import (
     CoverCandidate,
     DossierRepository,
+    LookupResult,
     ReferenceLookup,
     StoredDossier,
     TagSuggestion,
@@ -41,6 +42,7 @@ type LookupStatus = Literal["pending", "running", "done", "failed"]
 MAX_SOURCE_LENGTH: Final[int] = 64
 
 INTERRUPTED: Final[str] = "Interrupted by a restart; run the lookup again"
+NOT_STORED: Final[str] = "The lookup result could not be saved; run the lookup again"
 
 
 class Unset(Enum):
@@ -219,7 +221,11 @@ class ReviewRepository(Protocol):
         ...
 
     async def taken_slugs(self, base: str) -> set[str]:
-        """Return the stored slugs equal to a base or to the base with a numeric suffix."""
+        """Return the stored slugs equal to a base or to the base with a numeric suffix.
+
+        Other transactions wait here until this one ends, so the slug chosen from the result
+        stays free. Call it before writing anything else in the transaction.
+        """
         ...
 
 
@@ -460,6 +466,15 @@ class ReviewService:
             await self._collect_covers(review_id, result.cover_candidates)
         except Exception:  # noqa: BLE001 - artwork is optional and the dossier is still usable
             structlog.get_logger().exception("lookup_cover_collection_failed", review_id=review_id)
+
+        try:
+            await self._store_result(review, result)
+        except Exception:
+            await self._record_failure(review_id, NOT_STORED)
+            raise
+
+    async def _store_result(self, review: Review, result: LookupResult) -> None:
+        """Store the dossier of a finished lookup and merge it into the review."""
         auto = derive_tech(
             result,
             review.artist_query,
@@ -474,7 +489,7 @@ class ReviewService:
             tag_suggestions=rank_tags(result.tags),
         )
         async with self._unit_of_work() as uow:
-            current = await uow.reviews.get(review_id)
+            current = await uow.reviews.get(review.id)
             if current is None:
                 return
             previous = current.tech_auto or initial_tech(
@@ -483,7 +498,6 @@ class ReviewService:
                 current.year_query,
                 current.label_query,
             )
-            await uow.dossiers.put(review_id, dossier)
             merged = replace(
                 current,
                 tech=merge_tech(current.tech, previous, auto),
@@ -492,7 +506,9 @@ class ReviewService:
                 lookup_error=None,
                 updated_at=self._clock.now(),
             )
-            await uow.reviews.save(await assign_slug(uow.reviews, merged))
+            merged = await assign_slug(uow.reviews, merged)
+            await uow.dossiers.put(review.id, dossier)
+            await uow.reviews.save(merged)
             await uow.commit()
 
     async def _collect_covers(self, review_id: str, candidates: Sequence[CoverCandidate]) -> None:

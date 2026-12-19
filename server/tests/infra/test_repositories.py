@@ -1,3 +1,4 @@
+import asyncio
 from dataclasses import replace
 from datetime import timedelta
 
@@ -374,3 +375,16 @@ def test_extra_links_json_round_trip_and_tolerance() -> None:
             ],
         },
     ).extra_links == (ExtraLink("ok", "https://ok"),)
+
+
+async def test_choosing_a_slug_waits_for_the_other_transaction(database: Database) -> None:
+    async with unit(database) as first, unit(database) as second:
+        assert await first.reviews.taken_slugs("x") == set()
+        waiting = asyncio.create_task(second.reviews.taken_slugs("x"))
+        done, _ = await asyncio.wait({waiting}, timeout=0.2)
+        assert not done
+
+        await first.reviews.add(make_review("r1", slug="x"))
+        await first.commit()
+
+        assert await waiting == {"x"}

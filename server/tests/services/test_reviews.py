@@ -9,6 +9,7 @@ from app.services.errors import ConflictError, InvalidInputError, NotFoundError
 from app.services.lookup import LookupResult, TagCandidate
 from app.services.reviews import (
     INTERRUPTED,
+    NOT_STORED,
     CoverNotFoundError,
     Review,
     ReviewChanges,
@@ -23,6 +24,7 @@ from tests.fakes import (
     FakeJobQueue,
     FakeLookup,
     MemoryDatabase,
+    MemoryDossiers,
     lookup_result,
 )
 
@@ -276,6 +278,23 @@ async def test_run_lookup_failure_without_message_uses_type_name(world: World) -
         await world.service.run_lookup(review.id)
 
     assert world.stored(review.id).lookup_error == "TimeoutError"
+
+
+async def test_run_lookup_records_a_result_that_cannot_be_stored(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    review = await world.service.create("Artist", "Album")
+
+    async def put(*_: object) -> None:
+        raise RuntimeError("database down")
+
+    monkeypatch.setattr(MemoryDossiers, "put", put)
+
+    with pytest.raises(RuntimeError, match="database down"):
+        await world.service.run_lookup(review.id)
+
+    stored = world.stored(review.id)
+    assert (stored.lookup_status, stored.lookup_error) == ("failed", NOT_STORED)
 
 
 async def test_run_lookup_of_deleted_review_does_nothing(world: World) -> None:

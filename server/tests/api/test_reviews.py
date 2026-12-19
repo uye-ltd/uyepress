@@ -162,6 +162,19 @@ def test_list_filters_and_searches(client: TestClient) -> None:
     assert_problem(client.get("/api/v1/reviews", params={"status": "nope"}), 422)
 
 
+def test_two_lookups_of_one_record_both_finish(client: TestClient, lookup: FakeLookup) -> None:
+    lookup.gate = gate = asyncio.Event()
+    ids = [create(client, "Burial", "Untrue"), create(client, "Bohren", "Sunset Mission")]
+
+    assert client.portal is not None
+    client.portal.call(gate.set)
+    settle(client)
+    reviews = [client.get(f"/api/v1/reviews/{review_id}").json() for review_id in ids]
+
+    assert [review["lookup_status"] for review in reviews] == ["done", "done"]
+    assert len({review["slug"] for review in reviews}) == 2
+
+
 def test_search_matches_the_query_before_lookup(client: TestClient, lookup: FakeLookup) -> None:
     lookup.gate = asyncio.Event()
     review_id = create(client, "Burial", "Untrue")

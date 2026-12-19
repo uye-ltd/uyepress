@@ -1,9 +1,10 @@
+import zlib
 from collections.abc import Mapping
 from datetime import datetime
 from types import TracebackType
 from typing import TYPE_CHECKING, Final, Literal, Self, cast, final
 
-from sqlalchemy import CursorResult, Select, or_, select, update
+from sqlalchemy import CursorResult, Select, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
@@ -30,6 +31,9 @@ if TYPE_CHECKING:
     from app.services.lookup import DossierRepository
     from app.services.publications import ChannelRepository, PublicationRepository
     from app.services.reviews import ReviewRepository
+
+# Transaction-level advisory lock key held from choosing a review slug until commit.
+SLUG_LOCK: Final[int] = zlib.crc32(b"uyepress:review-slug")
 
 SERVICES: Final[Mapping[str, LinkService]] = {service: service for service in LINK_SERVICES}
 
@@ -306,7 +310,11 @@ class SqlReviewRepository:
         return list((await self._session.scalars(statement)).all())
 
     async def taken_slugs(self, base: str) -> set[str]:
-        """Return the stored slugs equal to a base or to the base with a suffix."""
+        """Return the stored slugs equal to a base or to the base with a suffix.
+
+        The advisory lock makes choosing a slug and committing it one step across transactions.
+        """
+        await self._session.execute(select(func.pg_advisory_xact_lock(SLUG_LOCK)))
         statement = select(models.Review.slug).where(
             or_(models.Review.slug == base, models.Review.slug.startswith(f"{base}-")),
         )
