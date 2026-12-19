@@ -68,7 +68,7 @@ from app.services.body import parse_body
 from app.services.covers import CoverDownloader, CoverDownloadError, InvalidImageError
 from app.services.errors import InvalidInputError
 from app.services.lookup import CoverCandidate, LinkCandidate, LookupResult, TagCandidate
-from app.services.slugs import slug_base, unique_slug
+from app.services.slugs import TRANSLITERATION, slug_base, unique_slug
 from app.services.techpart import (
     MAX_URL,
     ExtraLink,
@@ -84,7 +84,7 @@ from app.services.techpart import (
 FORMAT: Final[str] = "uyebar-archive-ledger/1"
 CACHE_VERSION: Final[int] = 5
 LEGACY_LOOKUP_VERSIONS: Final[frozenset[str]] = frozenset(
-    {"0.8.0", "0.9.0", "0.9.1", "0.9.2", "0.9.3"}
+    {"0.8.0", "0.9.0", "0.9.1", "0.9.2", "0.9.3", "0.10.0"}
 )
 IMPORT_LOCK: Final[int] = 728_913_461
 MAX_ATTEMPTS: Final[int] = 3
@@ -109,6 +109,11 @@ FORMAT_SUFFIX: Final[re.Pattern[str]] = re.compile(
 )
 WITH_REMIXES: Final[re.Pattern[str]] = re.compile(r"(?:[&+]|\band\b)\s*remixes\b", re.IGNORECASE)
 SELF_TITLED: Final[re.Pattern[str]] = re.compile(r"s/t(?:\s+ep)?", re.IGNORECASE)
+SELF_TITLED_MARKER: Final[re.Pattern[str]] = re.compile(
+    r"(?<=\S)(?:\s*[-\u2013\u2014:]\s*|\s+)(?:s/t|\(s/t\))$", re.IGNORECASE
+)
+ARTIST_SEPARATOR: Final[re.Pattern[str]] = re.compile(r"\s+[-\u2013\u2014]\s+|\s*:\s+")
+CYRILLIC: Final[re.Pattern[str]] = re.compile(r"[\u0400-\u04ff]")
 TITLE_AMPERSAND: Final[re.Pattern[str]] = re.compile(r"\s+&\s+")
 CATALOG_TITLE: Final[re.Pattern[str]] = re.compile(r"^([a-z]{2,}) ?(0\d+)$")
 REMIX_WORDS: Final[frozenset[str]] = frozenset({"remix", "mix", "version", "edit"})
@@ -127,6 +132,7 @@ LABEL_SUFFIX_WORDS: Final[frozenset[str]] = frozenset(
         "limited",
         "ltd",
         "music",
+        "rec",
         "record",
         "records",
         "recording",
@@ -1010,20 +1016,32 @@ def _canonical_label(label: str) -> str:
     )
 
 
-def label_matches(found: str, curated: str) -> bool:
+def _label_words(label: str) -> list[str]:
+    """Split a canonical label into normalized words with Cyrillic letters transliterated."""
+    latin = CYRILLIC.sub(
+        lambda match: TRANSLITERATION.get(match[0], match[0]), _canonical_label(label).casefold()
+    )
+    return normalized(latin).split()
+
+
+def label_matches(found: str, curated: str, artist: str = "") -> bool:
     """Confirm a label against corporate suffixes, function words, and joint credits.
 
-    The names match when they agree normalized, when they agree with trailing
-    corporate suffix words or pure function words dropped, or when one credit
-    contains the other, as joint ventures and catalog listings do.
+    The names match when they agree normalized, with or without spaces, when
+    they agree with trailing corporate suffix words or pure function words
+    dropped, or when one credit contains the other, as joint ventures and
+    catalog listings do. The artist's own name also matches a self-release.
     """
-    curated_words = normalized(_canonical_label(curated)).split()
-    found_words = normalized(_canonical_label(found)).split()
+    curated_words, found_words = _label_words(curated), _label_words(found)
     if not curated_words or not found_words:
         return False
+    curated_name, found_name = "".join(curated_words), "".join(found_words)
+    own_names = {"selfreleased", "".join(_label_words(artist))}
+    if curated_name == found_name or {curated_name, found_name} <= own_names:
+        return True
     curated_core = strip_suffix_words(curated_words, LABEL_SUFFIX_WORDS)
     found_core = strip_suffix_words(found_words, LABEL_SUFFIX_WORDS)
-    if curated_core and curated_core == found_core:
+    if curated_core and "".join(curated_core) == "".join(found_core):
         return True
     curated_plain = [word for word in curated_words if word not in LABEL_STOP_WORDS]
     found_plain = [word for word in found_words if word not in LABEL_STOP_WORDS]
@@ -1143,6 +1161,15 @@ def title_matches(curated: str, found: str) -> bool:
     return _series_segment(curated, found_core) or _series_segment(found, curated_core)
 
 
+def _bare_title(title: str, artist: str) -> str:
+    """Drop a trailing `S/T` marker and the artist's name in front of a title."""
+    bare = SELF_TITLED_MARKER.sub("", title.strip())
+    for separator in ARTIST_SEPARATOR.finditer(bare):
+        if normalized(bare[: separator.start()]) == normalized(artist):
+            return bare[separator.end() :]
+    return bare
+
+
 def match_result(part: LookupPart, result: LookupResult) -> tuple[MatchStatus, str | None]:
     """Require a compatible edition identity or a verified album link from the source."""
     request = release_request(part)
@@ -1161,11 +1188,17 @@ def match_result(part: LookupPart, result: LookupResult) -> tuple[MatchStatus, s
     found_year = re.match(r"^(\d{4})", result.date or "")
     date_conflict = year is not None and found_year is not None and year != int(found_year.group(1))
     artist_ok = artist_matches(request["artist"], result.artist)
-    title_ok = title_matches(request["album"], result.title)
+    title_ok = title_matches(request["album"], result.title) or title_matches(
+        _bare_title(request["album"], request["artist"]),
+        _bare_title(result.title, request["artist"]),
+    )
     label_conflict = (
         bool(label)
         and bool(result.labels)
-        and not any(label_matches(found_label, label or "") for found_label in result.labels)
+        and not any(
+            label_matches(found_label, label or "", request["artist"])
+            for found_label in result.labels
+        )
     )
     if (artist_ok and title_ok and not label_conflict) or linked:
         note = f"found {result.date}; ledger year {year}" if date_conflict else None

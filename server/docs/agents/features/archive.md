@@ -104,7 +104,7 @@ public reader are read-only for them.
   Restart with the same cache path to reuse the results. Uyedig retries the failed
   and missing sources and refreshes later passes when their inputs change. The importer
   discards unusable checkpoints and clears the file after the full dossier is saved.
-- Fully covered v0.8.0 and v0.9.0–v0.9.3 dossiers remain usable with their original
+- Fully covered v0.8.0, v0.9.0–v0.9.3, and v0.10.0 dossiers remain usable with their original
   version when the request and all 22 sources match. This includes dossiers
   awaiting cover selection. The importer checks cover readability and the
   recorded SHA-256. Incomplete lookups from older versions start fresh with the
@@ -117,11 +117,15 @@ public reader are read-only for them.
 - Confirm a matching normalized artist and title with compatible edition metadata, or
   use a verified listening link shared by the ledger and the uyedig album result.
   Matching tolerates Latin diacritics and typography. Labels also accept corporate
-  suffixes, function words, and joint credits. Artist credits accept aliases in
+  suffixes, function words, joint credits, different spacing (`Mambarec` and
+  `Mamba Rec`), and Cyrillic spellings transliterated with the slug table. A label equal
+  to the artist's own name matches a self-release in both directions. Artist credits accept aliases in
   parentheses, leading articles, and collaborator lists. Titles accept edition
   qualifiers, release-format suffixes, leading articles, one leading alias word,
   series prefixes before a colon, `&` and `and` between title words, and spacing
   in standalone catalog-style titles such as `Whities002` and `Whities 002`.
+  The artist's name with a separator in front of a title and a trailing `S/T` marker
+  are ignored.
   A found title with exactly one
   trailing year also matches an otherwise identical title of at least two words.
   Explicit remix names must agree when both titles carry them. `Not On Label`,

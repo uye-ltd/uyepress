@@ -1493,7 +1493,7 @@ def test_checkpoint_file_survives_reload_and_ignores_corruption(
     assert ReleaseCheckpoints(cache, part, request).entries() == ()
 
 
-@pytest.mark.parametrize("legacy_version", ["0.8.0", "0.9.0", "0.9.1", "0.9.2"])
+@pytest.mark.parametrize("legacy_version", ["0.8.0", "0.9.0", "0.9.1", "0.9.2", "0.10.0"])
 async def test_apply_accepts_completed_legacy_dossiers_alongside_current_parts(
     planned: tuple[Paths, list[PlannedCard]],
     database_url: str,
@@ -1617,6 +1617,78 @@ def test_match_result_rejects_a_conflicting_label(
     card = replace(cards[0].lookup_parts[0], label="Hanson")
     found = replace(result(), labels=("Dais Records",))
     assert match_result(card, found)[0] == "no_match"
+
+
+@pytest.mark.parametrize(
+    ("found", "curated", "artist"),
+    [
+        ("Mister Lies", "self-released", "Mister Lies"),
+        ("Not On Label", "Gus Dapperton", "Gus Dapperton"),
+        ("PowerUser", "no label", "Power User"),
+        ("Mamba Rec", "Mambarec", "Artist"),
+        ("Night Slugs Records", "Nightslugs", "Artist"),
+        ("Trip Recordings", "трип", "Artist"),
+        ("трип", "Trip", "Artist"),
+    ],
+)
+def test_label_matches_own_name_spacing_and_cyrillic(found: str, curated: str, artist: str) -> None:
+    assert import_vk_archive.label_matches(found, curated, artist)
+
+
+@pytest.mark.parametrize(
+    ("found", "curated", "artist"),
+    [
+        ("Mister Lies", "self-released", "Another Artist"),
+        ("Orchid Tapes", "Mister Lies", "Mister Lies"),
+        ("Mister Lies", "Orchid Tapes", "Mister Lies"),
+        ("Orchid Tapes", "self-released", "Mister Lies"),
+        ("Mamba Rec", "Mambo", "Artist"),
+        ("Trap Recordings", "трип", "Artist"),
+        ("Label", "self-released", ""),
+    ],
+)
+def test_label_matches_keeps_other_labels_apart(found: str, curated: str, artist: str) -> None:
+    assert not import_vk_archive.label_matches(found, curated, artist)
+
+
+@pytest.mark.parametrize(
+    ("artist", "title", "found_title", "status"),
+    [
+        ("Brugmansia in Excelsis", "S/T", "Brugmansia in Excelsis - S/T", "matched"),
+        ("Brugmansia in Excelsis", "S/T", "Brugmansia in Excelsis (S/T)", "matched"),
+        (
+            "Scott Walker",
+            "The Childhood of a Leader",
+            "Scott Walker - The Childhood of a Leader",
+            "matched",
+        ),
+        ("Scott Walker", "Scott Walker: Tilt", "Tilt", "matched"),
+        ("Scott Walker", "Tilt", "Scott Walker - S/T", "no_match"),
+        ("Scott Walker", "Tilt", "Scott Walker - Climate of Hunter", "no_match"),
+        ("Scott Walker", "Tilt", "Scott Engel - Tilt", "no_match"),
+        ("Scott Walker", "Tilt", "Scott Walker Tilt", "no_match"),
+        ("Scott Walker", "S/T", "Scott Walker - Tilt", "no_match"),
+    ],
+)
+def test_match_result_drops_artist_prefix_and_self_titled_marker(
+    planned: tuple[Paths, list[PlannedCard]],
+    artist: str,
+    title: str,
+    found_title: str,
+    status: str,
+) -> None:
+    _, cards = planned
+    part = replace(cards[0].lookup_parts[0], artist=artist, title=title)
+    assert match_result(part, replace(result(found_title), artist=artist))[0] == status
+
+
+def test_match_result_accepts_the_own_name_as_a_self_release(
+    planned: tuple[Paths, list[PlannedCard]],
+) -> None:
+    _, cards = planned
+    part = replace(cards[0].lookup_parts[0], label="self-released")
+    assert match_result(part, replace(result(), labels=("Artist",)))[0] == "matched"
+    assert match_result(part, replace(result(), labels=("Someone",)))[0] == "no_match"
 
 
 def test_match_result_accepts_artist_aliases_and_collaborators(
