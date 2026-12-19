@@ -46,7 +46,7 @@ from uyedig import (
 from uyedig.core.normalize import fold
 
 from app.config import Settings, load_settings
-from app.infra.cover_downloader import HttpCoverDownloader
+from app.infra.cover_downloader import USER_AGENT, HttpCoverDownloader
 from app.infra.covers import FileCoverStore, normalize, open_image
 from app.infra.db import MIGRATION_DRIVER, with_driver
 from app.infra.models import (
@@ -1733,7 +1733,7 @@ async def settle_curated(
 
 async def retry_missing_covers(cards: Sequence[PlannedCard], cache: LookupCache) -> None:
     """Retry image downloads for current completed matches without opening a lookup."""
-    async with httpx.AsyncClient(follow_redirects=True, timeout=30.0) as client:
+    async with _cover_client() as client:
         downloader = _downloader(client)
         for part in (part for card in cards for part in card.lookup_parts):
             entry = cache.entries.get(part.key)
@@ -1859,7 +1859,7 @@ async def enrich(
     selected = pending_parts(cards, cache, retry_no_match, batch)
     on_part = batch.on_part if batch is not None else _print_enrichment_result
     curated = [part for part in selected if part.no_identity is not None]
-    async with httpx.AsyncClient(follow_redirects=True, timeout=30.0) as client:
+    async with _cover_client() as client:
         await settle_curated(curated, _downloader(client), cache, on_part)
     pending = [part for part in selected if part.no_identity is None]
     if not pending:
@@ -1879,7 +1879,7 @@ async def enrich(
 
     async with (
         open_uyedig_lookup(settings, include=cache.sources) as lookup,
-        httpx.AsyncClient(follow_redirects=True, timeout=30.0) as client,
+        _cover_client() as client,
     ):
         downloader = _downloader(client)
         work = iter(pending)
@@ -1899,6 +1899,13 @@ async def enrich(
         for part in pending
         for name, reason in pending_sources(cache.entries[part.key]).items()
     ]
+
+
+def _cover_client() -> httpx.AsyncClient:
+    """Name the importer to image hosts, as Wikimedia refuses the default client."""
+    return httpx.AsyncClient(
+        follow_redirects=True, timeout=30.0, headers={"User-Agent": USER_AGENT}
+    )
 
 
 def _downloader(client: httpx.AsyncClient) -> CoverDownloader:
