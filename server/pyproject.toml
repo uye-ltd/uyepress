@@ -76,7 +76,7 @@ source-exclude = ["**/.DS_Store"]
 wheel-exclude = ["**/.DS_Store"]
 
 [tool.uv.sources]
-uyedig = { git = "https://github.com/uye-ltd/uyedig", rev = "v0.10.0" }
+uyedig = { git = "https://github.com/uye-ltd/uyedig", rev = "v0.11.0" }
 
 
 # PYTEST -----------------------------------------------------------------------
