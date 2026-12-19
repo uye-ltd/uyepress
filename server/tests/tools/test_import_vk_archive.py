@@ -2309,3 +2309,20 @@ async def test_remove_release_key_refuses_other_modes(tmp_path: Path, extra: lis
     args = removal_args(paths, "postgresql://unused/uyepress", "k1")
     with pytest.raises(ImportFailureError, match="accepts only --dry-run or --apply"):
         await main_async([*args, *extra])
+
+
+async def test_choose_cover_skips_a_known_placeholder(monkeypatch: pytest.MonkeyPatch) -> None:
+    candidates = [
+        CoverCandidate("https://covers.example/none.png", None, None, "albumoftheyear"),
+        CoverCandidate("https://covers.example/front.png", None, None, "discogs"),
+    ]
+    placeholders = frozenset({candidates[0].url})
+    monkeypatch.setattr(import_vk_archive, "PLACEHOLDER_COVERS", placeholders)
+    downloader = FakeDownloader({c.url: png(32, 32) for c in candidates})
+    failures: list[import_vk_archive.CoverFailure] = []
+
+    choice = await import_vk_archive.choose_cover(candidates, downloader, failures=failures)
+
+    assert choice is not None
+    assert choice.url == candidates[1].url
+    assert [failure["reason"] for failure in failures] == ["is a placeholder for a missing cover"]

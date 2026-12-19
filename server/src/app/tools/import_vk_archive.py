@@ -142,6 +142,15 @@ LABEL_SUFFIX_WORDS: Final[frozenset[str]] = frozenset(
 )
 LABEL_STOP_WORDS: Final[frozenset[str]] = frozenset({"at", "for", "in", "of", "on", "the"})
 MIN_NAME_WORDS: Final[int] = 2
+
+# "This release has no known cover art" images that Album of the Year serves as covers. Its CDN
+# encodes them anew, so their checksums change.
+PLACEHOLDER_COVERS: Final[frozenset[str]] = frozenset(
+    {
+        "https://cdn.albumoftheyear.org/album/70165-guccistreams-2_122438.jpg",
+        "https://cdn.albumoftheyear.org/album/70270-chalice_164816.jpg",
+    }
+)
 EMPTY_DOC: Final[dict[str, object]] = {"type": "doc", "content": []}
 
 type MatchStatus = Literal["matched", "no_match"]
@@ -1324,6 +1333,8 @@ async def choose_cover(
             continue
         seen.add(candidate.url)
         try:
+            if candidate.url in PLACEHOLDER_COVERS:
+                raise CoverDownloadError("is a placeholder for a missing cover")
             data = await downloader.fetch(candidate.url)
             width, height = await asyncio.to_thread(image_dimensions, data)
             if winner is None or width * height > winner.width * winner.height:
