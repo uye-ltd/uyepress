@@ -3,6 +3,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from structlog.testing import capture_logs
 
 from app.services.channels import ChannelNotFoundError
 from app.services.covers import Cover
@@ -13,7 +14,14 @@ from app.services.render import Entity
 from app.services.reviews import CoverNotFoundError, Review, ReviewNotFoundError
 from app.services.techpart import initial_tech
 from app.services.telegram import TelegramNotConfiguredError, TelegramRequestError
-from tests.fakes import START, FakeClock, FakeCoverStore, FakeTelegramGateway, MemoryDatabase
+from tests.fakes import (
+    START,
+    FakeClock,
+    FakeCoverStore,
+    FakeTelegramGateway,
+    MemoryDatabase,
+    MemoryUnitOfWork,
+)
 
 BODY: dict[str, object] = {
     "type": "doc",
@@ -397,6 +405,172 @@ async def test_claim_lost_to_another_sender_skips(
 
     assert await world.service.run_due() == []
     assert world.gateway.calls == []
+
+
+class FlakyDatabase:
+    """Fails chosen commits: `failures` holds one entry per commit, True to fail it."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, *, stored: bool = False) -> None:
+        self.failures: list[bool] = []
+        commit = MemoryUnitOfWork.commit
+
+        async def flaky(uow: MemoryUnitOfWork) -> None:
+            failed = bool(self.failures) and self.failures.pop(0)
+            if stored or not failed:
+                await commit(uow)
+            if failed:
+                raise ConnectionError("database is down")
+
+        monkeypatch.setattr(MemoryUnitOfWork, "commit", flaky)
+
+
+async def schedule_two(world: World) -> None:
+    world.database.tables.reviews["r2"] = replace(world.review(), id="r2", slug="a-c")
+    await world.service.schedule("r1", "ch", START + timedelta(minutes=1), silent=False)
+    await world.service.schedule("r2", "ch", START + timedelta(minutes=2), silent=False)
+    world.clock.advance(2 * 60)
+
+
+async def test_unrecorded_scheduled_send_is_missed_and_the_next_post_is_sent(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await schedule_two(world)
+    FlakyDatabase(monkeypatch).failures = [False, True]
+
+    with capture_logs() as logs:
+        outcomes = await world.service.run_due()
+
+    assert [(item.review_id, item.status, item.error) for item in outcomes] == [
+        ("r1", "missed", INTERRUPTED_SEND),
+        ("r2", "published", None),
+    ]
+    assert (world.review("r1").status, world.review("r2").status) == ("missed", "published")
+    [log] = logs
+    assert (log["event"], log["review_id"], log["message_id"]) == (
+        "sent_post_not_recorded",
+        "r1",
+        101,
+    )
+    assert await world.service.run_due() == []
+    assert world.gateway.names == ["send_photo", "send_photo"]
+
+
+async def test_unsettled_publication_is_retried_until_it_is_missed(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await schedule_two(world)
+    world.database.tables.publications = {
+        key: replace(item, scheduled_at=world.clock.now() + timedelta(minutes=1))
+        if item.review_id == "r2"
+        else item
+        for key, item in world.database.tables.publications.items()
+    }
+    flaky = FlakyDatabase(monkeypatch)
+
+    flaky.failures = [False, True, True]
+    assert await world.service.run_due() == []
+    assert world.review("r1").status == "scheduled"
+
+    world.clock.advance()
+    flaky.failures = [True]
+    assert [item.review_id for item in await world.service.run_due()] == ["r2"]
+    assert world.review("r1").status == "scheduled"
+
+    [outcome] = await world.service.run_due()
+    assert (outcome.review_id, outcome.status, outcome.error) == ("r1", "missed", INTERRUPTED_SEND)
+    assert world.review("r1").status == "missed"
+    assert await world.service.run_due() == []
+    assert len(world.gateway.calls) == 2
+
+
+async def test_failed_send_that_cannot_be_marked_keeps_its_message(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await schedule_two(world)
+    world.gateway.error = TelegramRequestError("chat not found")
+    FlakyDatabase(monkeypatch).failures = [False, True]
+
+    assert [item.review_id for item in await world.service.run_due()] == ["r2"]
+    [outcome] = await world.service.run_due()
+
+    assert (outcome.review_id, outcome.error) == ("r1", "chat not found")
+
+
+async def test_unsettled_publication_leaves_a_rescheduled_post_alone(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await world.service.schedule("r1", "ch", START + timedelta(minutes=1), silent=False)
+    world.clock.advance()
+    world.gateway.error = TelegramRequestError("chat not found")
+    FlakyDatabase(monkeypatch).failures = [False, True]
+    assert await world.service.run_due() == []
+
+    await world.service.schedule("r1", "ch", START + GRACE, silent=False)
+
+    assert await world.service.run_due() == []
+    assert world.review().status == "scheduled"
+    assert world.publications()[0].error is None
+
+
+@pytest.mark.parametrize("stored", [False, True])
+async def test_failed_claim_is_sent_later_or_missed_when_stored(
+    world: World, monkeypatch: pytest.MonkeyPatch, *, stored: bool
+) -> None:
+    await schedule_two(world)
+    FlakyDatabase(monkeypatch, stored=stored).failures = [True]
+
+    first = await world.service.run_due()
+    second = await world.service.run_due()
+
+    statuses = [(item.review_id, item.status) for item in first + second]
+    if stored:
+        assert statuses == [("r1", "missed"), ("r2", "published")]
+    else:
+        assert statuses == [("r2", "published"), ("r1", "published")]
+
+
+async def test_record_that_was_stored_but_raised_stays_published(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await world.service.schedule("r1", "ch", START + timedelta(minutes=1), silent=False)
+    world.clock.advance()
+    FlakyDatabase(monkeypatch, stored=True).failures = [False, True]
+
+    assert await world.service.run_due() == []
+
+    assert world.review().status == "published"
+    assert world.publications()[0].error is None
+
+
+async def test_unrecorded_manual_publish_is_a_conflict(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    FlakyDatabase(monkeypatch).failures = [True]
+
+    with capture_logs() as logs, pytest.raises(ConflictError, match="Interrupted") as raised:
+        await world.service.publish("r1", "ch", silent=False)
+
+    assert isinstance(raised.value.__cause__, ConnectionError)
+    assert (logs[0]["review_id"], logs[0]["message_id"]) == ("r1", 101)
+    assert world.review().status == "draft"
+
+
+async def test_unrecorded_manual_publish_of_a_scheduled_review_is_not_sent_again(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await world.service.schedule("r1", "ch", START + timedelta(minutes=1), silent=False)
+    flaky = FlakyDatabase(monkeypatch)
+    flaky.failures = [True, True]
+    with pytest.raises(ConflictError, match="Interrupted"):
+        await world.service.publish("r1", "ch", silent=False)
+    world.clock.advance()
+
+    flaky.failures = [True]
+    assert await world.service.run_due() == []
+    [outcome] = await world.service.run_due()
+
+    assert (outcome.status, outcome.error) == ("missed", INTERRUPTED_SEND)
+    assert world.gateway.names == ["send_photo"]
 
 
 async def test_unschedule_of_unknown_review(world: World) -> None:

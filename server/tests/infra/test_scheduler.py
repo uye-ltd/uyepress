@@ -9,6 +9,7 @@ from app.infra.db import Database
 from app.infra.repositories import SqlReviewUnitOfWork
 from app.infra.scheduler import Scheduler
 from app.services.publishing import DueOutcome, PublishingService
+from app.services.telegram import TelegramRequestError
 from tests.fakes import START, FakeClock, FakeCoverStore, FakeTelegramGateway
 from tests.infra.test_repositories import make_channel, make_cover, make_review
 from tests.services.test_publishing import BODY
@@ -65,6 +66,15 @@ async def test_start_twice_and_close_idle() -> None:
     await scheduler.aclose()
 
 
+async def add_ready_review(database: Database) -> None:
+    async with SqlReviewUnitOfWork(database.sessions) as uow:
+        await uow.reviews.add(make_review("r1", body=BODY))
+        await uow.covers.add(make_cover("c1", "r1", 0))
+        await uow.reviews.save(make_review("r1", body=BODY, cover_id="c1"))
+        await uow.channels.add(make_channel("ch"))
+        await uow.commit()
+
+
 async def test_two_schedulers_on_one_database_send_once(database: Database) -> None:
     gateway, clock = FakeTelegramGateway(), FakeClock()
     services = [
@@ -77,12 +87,7 @@ async def test_two_schedulers_on_one_database_send_once(database: Database) -> N
         )
         for _ in range(2)
     ]
-    async with SqlReviewUnitOfWork(database.sessions) as uow:
-        await uow.reviews.add(make_review("r1", body=BODY))
-        await uow.covers.add(make_cover("c1", "r1", 0))
-        await uow.reviews.save(make_review("r1", body=BODY, cover_id="c1"))
-        await uow.channels.add(make_channel("ch"))
-        await uow.commit()
+    await add_ready_review(database)
     await services[0].schedule("r1", "ch", START + timedelta(minutes=1), silent=False)
     clock.advance()
 
@@ -90,3 +95,22 @@ async def test_two_schedulers_on_one_database_send_once(database: Database) -> N
 
     assert sorted(len(outcomes) for outcomes in results) == [0, 1]
     assert gateway.names == ["send_photo"]
+
+
+async def test_failed_send_is_marked_missed_in_the_database(database: Database) -> None:
+    gateway, clock = FakeTelegramGateway(), FakeClock()
+    service = PublishingService(
+        unit_of_work=lambda: SqlReviewUnitOfWork(database.sessions),
+        gateway=gateway,
+        covers=FakeCoverStore(),
+        clock=clock,
+        missed_grace=timedelta(minutes=15),
+    )
+    await add_ready_review(database)
+    await service.schedule("r1", "ch", START + timedelta(minutes=1), silent=False)
+    clock.current = START + timedelta(minutes=1, microseconds=123457)
+    gateway.error = TelegramRequestError("chat not found")
+
+    [outcome] = await service.run_due()
+
+    assert (outcome.status, outcome.error) == ("missed", "chat not found")

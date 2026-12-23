@@ -5,6 +5,8 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import ClassVar, Final, Literal, assert_never, final
 
+import structlog
+
 from app.services.body import parse_body
 from app.services.channels import ChannelNotFoundError
 from app.services.clock import Clock
@@ -86,6 +88,10 @@ class PublishingService:
         # request never send the same review twice.
         self._lock = asyncio.Lock()
 
+        # Publications that could not be marked missed, by ID, with the message to store;
+        # `run_due` retries them and never sends them.
+        self._unsettled: dict[str, tuple[Publication, str]] = {}
+
     async def preview(
         self,
         body: Mapping[str, object] | None,
@@ -134,7 +140,15 @@ class PublishingService:
                 sendable = await self._prepare(uow, review, channel_id)
 
             message_id = await self._send(gateway, sendable, silent=silent)
-            await self._record_published(sendable, message_id, silent=silent)
+            try:
+                await self._record_published(sendable, message_id, silent=silent)
+            except Exception as exc:
+                self._log_unrecorded(review_id, message_id)
+
+                # Keeps the scheduler from sending a post that was scheduled for later again.
+                if review.publication is not None:
+                    await self._settle(review.publication, INTERRUPTED_SEND)
+                raise ConflictError(INTERRUPTED_SEND) from exc
         return await self._reload(review_id)
 
     async def test_send(self, review_id: str, channel_id: str) -> Publication:
@@ -251,10 +265,17 @@ class PublishingService:
         """Send scheduled reviews whose time has come; mark those too late or failing missed."""
         outcomes: list[DueOutcome] = []
         async with self._lock:
+            for publication, message in list(self._unsettled.values()):
+                outcome = await self._settle(publication, message)
+                if outcome is not None:
+                    outcomes.append(outcome)
+
             now = self._clock.now()
             async with self._unit_of_work() as uow:
                 due = await uow.publications.due(now)
             for publication in due:
+                if publication.id in self._unsettled:
+                    continue
                 outcome = await self._run_scheduled(publication, now)
                 if outcome is not None:
                     outcomes.append(outcome)
@@ -272,15 +293,26 @@ class PublishingService:
         scheduled_at = publication.scheduled_at or now
         if now - scheduled_at > self._missed_grace:
             when = scheduled_at.strftime("%Y-%m-%d %H:%M UTC")
-            return await self._miss(
+            return await self._settle(
                 publication,
                 f"Missed: the app was not running at {when}; publish now or reschedule",
             )
 
-        async with self._unit_of_work() as uow:
-            if not await uow.publications.claim(publication.id, now):
-                return None
-            await uow.commit()
+        claimed = replace(publication, claimed_at=now)
+        try:
+            async with self._unit_of_work() as uow:
+                if not await uow.publications.claim(publication.id, now):
+                    return None
+                await uow.commit()
+        except Exception:  # noqa: BLE001  # one failed claim must not stop the scan
+            structlog.get_logger().exception(
+                "publication_claim_failed",
+                review_id=publication.review_id,
+                publication_id=publication.id,
+            )
+
+            # Marks it missed only if the claim was stored; otherwise the next scan sends it.
+            return await self._settle(claimed, INTERRUPTED_SEND)
 
         try:
             gateway = self._require_gateway()
@@ -291,21 +323,51 @@ class PublishingService:
                 sendable = await self._prepare(uow, review, publication.channel_id)
             message_id = await self._send(gateway, sendable, silent=publication.silent)
         except Exception as exc:  # noqa: BLE001  # any failure is shown to the author as missed
-            return await self._miss(publication, str(exc) or type(exc).__name__)
+            return await self._settle(claimed, str(exc) or type(exc).__name__)
 
-        await self._record_published(sendable, message_id, silent=publication.silent)
+        try:
+            await self._record_published(sendable, message_id, silent=publication.silent)
+        except Exception:  # noqa: BLE001  # the post is sent; settle it instead
+            self._log_unrecorded(publication.review_id, message_id)
+            return await self._settle(claimed, INTERRUPTED_SEND)
         return DueOutcome(publication.review_id, publication.id, "published")
 
+    @staticmethod
+    def _log_unrecorded(review_id: str, message_id: int) -> None:
+        structlog.get_logger().exception(
+            "sent_post_not_recorded",
+            review_id=review_id,
+            message_id=message_id,
+        )
+
+    async def _settle(self, publication: Publication, message: str) -> DueOutcome | None:
+        """Mark a publication missed, or remember it for the next scan when that fails."""
+        try:
+            outcome = await self._miss(publication, message)
+        except Exception:  # noqa: BLE001  # retried by the next scan
+            structlog.get_logger().exception(
+                "publication_not_settled",
+                review_id=publication.review_id,
+                publication_id=publication.id,
+            )
+            self._unsettled[publication.id] = (publication, message)
+            return None
+        self._unsettled.pop(publication.id, None)
+        return outcome
+
     async def _miss(self, publication: Publication, message: str) -> DueOutcome | None:
+        """Mark a scheduled publication missed unless it was replaced or claimed since read."""
         async with self._unit_of_work() as uow:
             review = await uow.reviews.get(publication.review_id)
             if review is None or review.status != "scheduled":
                 return None
             current = review.publication
-            stored = (
-                current if current is not None and current.id == publication.id else publication
-            )
-            await uow.publications.save(replace(stored, error=message))
+            if current is None or (current.id, current.claimed_at) != (
+                publication.id,
+                publication.claimed_at,
+            ):
+                return None
+            await uow.publications.save(replace(current, error=message))
             await uow.reviews.save(replace(review, status="missed"))
             await uow.commit()
         return DueOutcome(publication.review_id, publication.id, "missed", message)
