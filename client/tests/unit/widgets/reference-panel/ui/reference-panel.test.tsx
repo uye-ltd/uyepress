@@ -37,6 +37,27 @@ describe('ReferencePanel', () => {
     expect(lookup).toHaveBeenCalledWith('r1');
   });
 
+  it('shows a failed lookup of an archive card without a retry', async () => {
+    renderPanel(
+      makeReview({
+        id: 'r1',
+        status: 'archive',
+        lookup_status: 'failed',
+        lookup_error: 'Timed out',
+      }),
+    );
+
+    expect(await screen.findByText('Timed out')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  });
+
+  it('explains a missing dossier of an archive card without a lookup', async () => {
+    renderPanel(makeReview({ id: 'r1', status: 'archive' }), {});
+
+    expect(await screen.findByText('No dossier yet.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Look up' })).not.toBeInTheDocument();
+  });
+
   it('shows the identity with sources, discrepancies, and external IDs', async () => {
     renderPanel(done);
 

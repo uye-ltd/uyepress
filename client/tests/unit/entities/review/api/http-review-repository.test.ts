@@ -39,6 +39,22 @@ describe('createHttpReviewRepository', () => {
     });
   });
 
+  it('keeps the API error of a conflict outside lookup', async () => {
+    server.use(
+      http.patch(`${BASE_URL}/api/v1/reviews/:id`, () =>
+        HttpResponse.json(
+          { title: 'Conflict', status: 409, detail: 'The review is archived' },
+          { status: 409 },
+        ),
+      ),
+    );
+
+    await expect(createRepository().update('r1', {})).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 409,
+    });
+  });
+
   it('reads tag suggestions once the lookup is done', async () => {
     const repository = createRepository();
     const done = createReviewsDb({

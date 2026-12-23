@@ -33,9 +33,6 @@ async function mapErrors<T>(id: string, request: Promise<T>): Promise<T> {
     if (isApiError(error, 404)) {
       throw new ReviewNotFoundError(id);
     }
-    if (isApiError(error, 409)) {
-      throw new LookupInProgressError();
-    }
     throw error;
   }
 }
@@ -84,6 +81,18 @@ function toReview(dto: ReviewDto): Review {
   return { ...dto, body: isReviewBody(dto.body) ? dto.body : null };
 }
 
+/** A 409 means a queued lookup only for `lookup`; elsewhere it keeps its own reason. */
+async function mapLookupErrors<T>(id: string, request: Promise<T>): Promise<T> {
+  try {
+    return await mapErrors(id, request);
+  } catch (error) {
+    if (isApiError(error, 409)) {
+      throw new LookupInProgressError();
+    }
+    throw error;
+  }
+}
+
 /** Review repository backed by the `/api/v1/reviews` endpoints. */
 export function createHttpReviewRepository(client: ApiClient): ReviewRepository {
   return {
@@ -124,7 +133,7 @@ export function createHttpReviewRepository(client: ApiClient): ReviewRepository 
       await mapErrors(id, reviewsDelete({ client, path: { review_id: id }, throwOnError: true }));
     },
     lookup: async (id) => {
-      const { data } = await mapErrors(
+      const { data } = await mapLookupErrors(
         id,
         reviewsLookup({ client, path: { review_id: id }, throwOnError: true }),
       );

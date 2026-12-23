@@ -24,8 +24,9 @@ export interface NewReview {
 
 /**
  * Port for review storage. The HTTP adapter lives in the `api` segment; tests use the in-memory fake
- * from `@tests/support/review`. Implementations throw `ReviewNotFoundError` for missing reviews and
- * `LookupInProgressError` when a lookup is already queued. Publishing methods throw `PublishError`.
+ * from `@tests/support/review`. Implementations throw `ReviewNotFoundError` for missing reviews, and
+ * `lookup` throws `LookupInProgressError` when one is already queued. Publishing methods throw
+ * `PublishError`.
  */
 export interface ReviewRepository {
   list(filter?: ReviewListFilter): Promise<ReviewSummary[]>;

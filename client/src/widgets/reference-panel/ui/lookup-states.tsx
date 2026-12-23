@@ -19,7 +19,7 @@ export function LookupProgress({ review }: { readonly review: Review }): ReactNo
   );
 }
 
-/** The failed lookup with its error and a retry that starts a lookup at once. */
+/** The failed lookup with its error and, unless the card is archived, an immediate retry. */
 export function LookupFailed({ review }: { readonly review: Review }): ReactNode {
   const refresh = useRefreshLookup(review.id);
   return (
@@ -29,14 +29,18 @@ export function LookupFailed({ review }: { readonly review: Review }): ReactNode
         refresh.isError ? getErrorMessage(refresh.error) : (review.lookup_error ?? undefined)
       }
       retryLabel="Retry"
-      onRetry={() => {
-        refresh.mutate();
-      }}
+      onRetry={
+        review.status === 'archive'
+          ? undefined
+          : () => {
+              refresh.mutate();
+            }
+      }
     />
   );
 }
 
-/** Empty state of a review without a dossier, with a button that starts the lookup. */
+/** Empty state of a review without a dossier; unless it is archived, a button starts the lookup. */
 export function NoDossier({ review }: { readonly review: Review }): ReactNode {
   const refresh = useRefreshLookup(review.id);
   return (
@@ -47,16 +51,18 @@ export function NoDossier({ review }: { readonly review: Review }): ReactNode {
           {getErrorMessage(refresh.error)}
         </p>
       )}
-      <Button
-        variant="secondary"
-        disabled={refresh.isPending}
-        onClick={() => {
-          refresh.mutate();
-        }}
-      >
-        {refresh.isPending ? <Spinner label="Looking up" size="sm" /> : null}
-        Look up
-      </Button>
+      {review.status !== 'archive' && (
+        <Button
+          variant="secondary"
+          disabled={refresh.isPending}
+          onClick={() => {
+            refresh.mutate();
+          }}
+        >
+          {refresh.isPending ? <Spinner label="Looking up" size="sm" /> : null}
+          Look up
+        </Button>
+      )}
     </div>
   );
 }
