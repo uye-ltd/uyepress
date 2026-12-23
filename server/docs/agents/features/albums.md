@@ -8,7 +8,7 @@ Read alongside the layer guides when changing album track lists or Bandcamp stre
 | --- | --- |
 | `src/app/services/albums.py` | `AlbumService`, `Track`, the `AlbumCache`, `SpotifyAlbums`, and `BandcampAlbums` ports, their errors, and the URL rules |
 | `src/app/infra/albums.py` | `SpotifyClient`, `BandcampClient` (with its in-memory stream store), and `open_album_sources()` |
-| `src/app/infra/album_cache.py` | `SqlAlbumCache`: the `album_cache` table (revision 0005) |
+| `src/app/infra/album_cache.py` | `SqlAlbumCache`: the `album_cache` table (revision 0001) |
 | `src/app/api/v1/albums.py` | Routes |
 
 ## Rules

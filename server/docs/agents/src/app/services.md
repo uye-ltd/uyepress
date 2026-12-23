@@ -6,5 +6,5 @@
 - Pydantic (not Pydantic Settings) may validate input in services, as `services/body.py` does for post bodies.
 - A use case decides which operations form one transaction: it enters the `UnitOfWork` port (`services/unit_of_work.py`) and calls `commit()`; leaving without a commit discards the work. Do not commit inside individual repository methods.
 - Use cases that need several transactions or outlive a request (`ReviewService`) take a unit-of-work factory and their ports in the constructor; `open_container()` builds them once per lifespan.
-- Services import only the standard library and other service modules; keep them free of logging, which infrastructure does.
+- Services import only the standard library, other service modules, Pydantic for input validation, and structlog. Use structlog only to log background work and swallowed failures; other logging belongs to infrastructure.
 - Test use cases with in-memory fakes (`tests/fakes.py`), without FastAPI or a database.

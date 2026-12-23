@@ -29,7 +29,7 @@ comes from the UYEBAR VK community: the migration ledger and importer are descri
   have several texts.
 - Archive reviews store authorial text in `vk_posts`; the reader and admin use the
   linked posts for their text.
-- The three archive tables are Postgres-only. `app.tools.migrate_sqlite` copies only the
+- The four archive tables are Postgres-only. `app.tools.migrate_sqlite` copies only the
   tables that existed at SQLite `0006`.
 
 ## Dates

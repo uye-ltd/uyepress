@@ -26,7 +26,7 @@ All routes are under `/api/v1`; errors are RFC 9457 `application/problem+json`. 
 
 | Route | Purpose |
 | --- | --- |
-| `POST /reviews` `{artist, album}` | Create a draft (201) and queue its uyedig lookup. |
+| `POST /reviews` `{artist, album, year?, label?}` | Create a draft (201) and queue its uyedig lookup; `year` and `label` narrow the lookup. |
 | `GET /reviews?status=&q=` | List reviews, newest change first; `status` includes `archive`; `q` matches every word against artist and album. |
 | `GET`, `PATCH`, `DELETE /reviews/{id}` | Read, partially update (`body`, `tech`, `post_mode`, `cover_id`), or delete a review with its covers. |
 | `POST /reviews/{id}/lookup` | Queue the lookup again (202); 409 while one is queued or running. |
@@ -147,7 +147,7 @@ Packages are layered; a layer imports only layers below it: `openapi` | `tools` 
 
 | Package | Purpose |
 | --- | --- |
-| `tools` | One-off command-line tools; `migrate_sqlite` copies a legacy SQLite database into Postgres, and `import_vk_archive` imports the verified UYEBAR ledger. |
+| `tools` | One-off command-line tools; `migrate_sqlite` copies a legacy SQLite database into Postgres, `import_vk_archive` imports the verified UYEBAR ledger, and `enrich_vk_archive_batches` runs its reference lookups in resumable windows. |
 | `api` | `/live`, `/ready`, the versioned `/api/v1` router, RFC 9457 error handlers, and dependency wiring. |
 | `container` | `AppContainer`: resources owned by one application lifespan. |
 | `infra` | Postgres engine, unit of work, ORM models, Alembic migrations, repositories, the uyedig lookup, the Spotify and Bandcamp clients, cover files, and the background job runner. |

@@ -6,7 +6,7 @@ The service exposes `/live`, `/ready`, and the `/api/v1` routes; it does not ser
 
 | Layer | Location | Responsibility | Allowed inward imports |
 | --- | --- | --- | --- |
-| Services | `app/services/` | Use cases, their transport-independent types, errors, and ports (`Protocol` interfaces) | Services and Python standard library |
+| Services | `app/services/` | Use cases, their transport-independent types, errors, and ports (`Protocol` interfaces) | Services, Python standard library, Pydantic (input validation), and structlog (background work and swallowed failures) |
 | HTTP interface | `app/api/v1/`, `app/api/errors.py` and other routers | Pydantic wire schemas, status codes, error mapping, auth and thin HTTP handlers | Services and result types |
 | Infrastructure | `app/infra/` | Database and external clients, connection lifecycle, readiness, and concrete adapters for service ports | Service ports, types, and configuration |
 | Composition | `app/main.py`, `app/container.py`, and `app/api/dependencies/` | Build the FastAPI app and connect HTTP dependencies to concrete adapters | All layers as needed |
@@ -86,12 +86,13 @@ task = asyncio.create_task(worker(), context=contextvars.Context())
 
 | Table | Columns |
 | --- | --- |
-| `reviews` | `id`, `slug` (unique), `artist_query`, `album_query`, `status` (`draft`, `scheduled`, `published`, `missed`, `archive`), `post_mode` (`caption`, `text`), `body` (ProseMirror JSON), `tech` and `tech_auto` (edited and dossier-derived tech part, JSON), `cover_id` → `covers` (`SET NULL`), `lookup_status` (`pending`, `running`, `done`, `failed`), `lookup_error`, `created_at`, `updated_at` |
+| `reviews` | `id`, `slug` (unique), `artist_query`, `album_query`, `status` (`draft`, `scheduled`, `published`, `missed`, `archive`), `post_mode` (`caption`, `text`), `body` (ProseMirror JSON), `tech` and `tech_auto` (edited and dossier-derived tech part, JSON), `cover_id` → `covers` (`SET NULL`), `year_query`, `label_query` (optional lookup hints), `lookup_status` (`pending`, `running`, `done`, `failed`), `lookup_error`, `created_at`, `updated_at` |
 | `dossiers` | `review_id` (primary key) → `reviews` (`CASCADE`), `payload` (uyedig dossier JSON), `uyedig_version`, `tag_suggestions` (ranked hashtags, JSON), `generated_at` |
-| `covers` | `id`, `review_id` → `reviews` (`CASCADE`), `origin` (`upload`, `uyedig`), `source`, `public_url`, `path`, `thumbnail_path`, `width`, `height`, `position`, `created_at` |
+| `covers` | `id`, `review_id` → `reviews` (`CASCADE`), `origin` (`upload`, `uyedig`), `source`, `public_url`, `path`, `thumbnail_path`, `width`, `height`, `source_format`, `position`, `created_at` |
 | `channels` | `id`, `title`, `chat_id` (numeric or `@username`), `is_test`, `position`, `created_at` |
 | `album_cache` | `url` (canonical album URL, primary key), `tracks` (JSON), `fetched_at` |
 | `archive_cards` | `review_id` → `reviews` (`CASCADE`, primary key), `release_key` (unique), `published_at` (historical, nullable), `date_source` (`post`, `playlist`, `none`), `date_reason`, `source_playlists` (JSON), `primary_post_id`, `created_at`, `updated_at` |
+| `archive_release_parts` | `id`, `review_id` → `archive_cards` (`CASCADE`), `part_index` (1–8, unique per review), `artist`, `title`, `year`, `label`, `dossier` (uyedig dossier JSON, nullable), `uyedig_version`, `cover_id` → `covers` (`SET NULL`) |
 | `vk_posts` | `vk_id` (primary key), `post_url` (canonical from the VK id), `published_at`, `signature`, `body` (TipTap JSON), `created_at` |
 | `archive_card_posts` | `review_id` → `archive_cards`, `vk_id` → `vk_posts`, primary key on both; many posts per card and cards per post |
 | `publications` | `id`, `review_id` → `reviews` (`CASCADE`), `channel_id` → `channels` (`SET NULL`), `kind` (`channel`, `test`), `mode`, `message_id`, `silent`, `cover_id` (cover sent), `scheduled_at`, `claimed_at` (scheduler send started), `published_at`, `edited_at`, `error`, `created_at` |
