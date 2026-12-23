@@ -2,17 +2,26 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
 
-from app.api.dependencies.auth import client_address, get_admin_auth, require_same_origin
+from app.api.dependencies.auth import (
+    authenticate_admin,
+    client_address,
+    get_admin_auth,
+    require_same_origin,
+)
 from app.api.dependencies.config import get_config
+from app.api.dependencies.container import get_container
 from app.api.errors import problem_responses
 from app.api.v1.schemas import AuthState, LoginRequest
 from app.config import Settings
-from app.services.auth import AdminAuth
+from app.container import AppContainer
+from app.services.auth import AdminAuth, UnauthorizedError
+from app.services.identity import AccessDeniedError, Denial
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 Auth = Annotated[AdminAuth, Depends(get_admin_auth)]
 Config = Annotated[Settings, Depends(get_config)]
+Container = Annotated[AppContainer, Depends(get_container)]
 SameOrigin = Depends(require_same_origin)
 
 
@@ -37,7 +46,7 @@ async def login(
         httponly=True,
         samesite="strict",
     )
-    return AuthState(admin=True)
+    return AuthState(admin=True, keycloak=config.keycloak is not None)
 
 
 @router.post("/logout", name="logout", dependencies=[SameOrigin], responses=problem_responses(403))
@@ -50,10 +59,19 @@ async def logout(response: Response, config: Config) -> AuthState:
         httponly=True,
         samesite="strict",
     )
-    return AuthState(admin=False)
+    return AuthState(admin=False, keycloak=config.keycloak is not None)
 
 
 @router.get("/me", name="me")
-async def me(request: Request, auth: Auth, config: Config) -> AuthState:
-    """Report whether the request carries a valid admin session; never 401."""
-    return AuthState(admin=auth.check(request.cookies.get(config.auth.cookie_name)))
+async def me(request: Request, container: Container) -> AuthState:
+    """Report whether the request comes from the admin; never 401 or 403."""
+    admin = False
+    denied: Denial | None = None
+    try:
+        await authenticate_admin(request, container)
+        admin = True
+    except UnauthorizedError:
+        pass
+    except AccessDeniedError as exc:
+        denied = exc.problem_type
+    return AuthState(admin=admin, denied=denied, keycloak=container.identities is not None)

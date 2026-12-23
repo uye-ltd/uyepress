@@ -433,13 +433,18 @@ export type ArtworkKind = 'front' | 'back' | 'artist' | 'other';
 /**
  * AuthState
  *
- * Whether the request carries a valid admin session.
+ * Whether the request comes from the admin, and how the admin can sign in.
  */
 export type AuthState = {
   /**
    * Admin
    */
   admin: boolean;
+  denied?: Denial | null;
+  /**
+   * Keycloak
+   */
+  keycloak?: boolean;
 };
 
 /**
@@ -659,6 +664,8 @@ export type Credit = {
    */
   sources: Array<Provenance>;
 };
+
+export type Denial = 'role-required' | 'second-factor-required';
 
 /**
  * Discrepancy

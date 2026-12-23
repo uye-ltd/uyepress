@@ -8,22 +8,35 @@ Read alongside the layer guides when changing the public read API, link previews
 | --- | --- |
 | `src/app/services/slugs.py` | `slugify`, `slug_base`, `unique_slug`, `belongs_to` |
 | `src/app/services/auth.py` | `AdminAuth` (sign-in, session tokens), `LoginThrottle`, the `PasswordVerifier` port, and the auth errors |
+| `src/app/services/identity.py` | `authorize_admin`, the `IdentityVerifier` port, and the 403 errors of the Keycloak login |
 | `src/app/services/reader.py` | `ReaderService`, the `PublishedReviews` port, cards, filters, facets, cursors, and related groups |
 | `src/app/infra/passwords.py` | `Argon2PasswordVerifier`, `hash_password` |
+| `src/app/infra/keycloak.py` | `KeycloakVerifier`, `SigningKeys` |
 | `src/app/infra/reader.py` | `SqlPublishedReviews`: visible reviews (`published` and `archive`) |
-| `src/app/api/dependencies/auth.py` | `require_admin`, `require_same_origin`, `client_address` |
+| `src/app/api/dependencies/auth.py` | `authenticate_admin`, `require_admin`, `require_same_origin`, `client_address` |
 | `src/app/api/v1/auth.py`, `public.py`, `meta.py` | Routes and the `<head>` fragment |
 | `src/app/tools/hash_password.py` | `python -m app.tools.hash_password` |
 
 ## Admin sign-in
 
 - One admin. `UYEPRESS_AUTH__ADMIN_PASSWORD_HASH` holds an argon2id hash (`$argon2id$...`); without one, or with another kind of hash, sign-in is disabled, startup logs `admin_login_disabled`, every admin route answers 401, and the app still starts. `argon2` verification runs in a worker thread.
-- `POST /api/v1/auth/login {password}` sets the session cookie (`UYEPRESS_AUTH__COOKIE_NAME`, default `uyepress_session`): `HttpOnly`, `SameSite=Strict`, `Path=/`, `Max-Age` of `UYEPRESS_AUTH__SESSION_TTL_DAYS` (30), and `Secure` when `UYEPRESS_AUTH__COOKIE_SECURE` is true (default: only in production). `POST /auth/logout` deletes it. `GET /auth/me` answers `{admin}` and never 401.
+- `POST /api/v1/auth/login {password}` sets the session cookie (`UYEPRESS_AUTH__COOKIE_NAME`, default `uyepress_session`): `HttpOnly`, `SameSite=Strict`, `Path=/`, `Max-Age` of `UYEPRESS_AUTH__SESSION_TTL_DAYS` (30), and `Secure` when `UYEPRESS_AUTH__COOKIE_SECURE` is true (default: only in production). `POST /auth/logout` deletes it. `GET /auth/me` answers `{admin, denied, keycloak}` and never 401 or 403.
 - The cookie is a stateless token `v1.<issued unix time>.<HMAC-SHA256>`. The key is `HMAC(UYEPRESS_AUTH__SESSION_SECRET, password hash)`, so changing the password or the secret ends every session; logout only removes the cookie. Without a secret the key is random per process (sessions end on restart; several workers would not share it). A token from the future (beyond 5 minutes of skew) or older than the TTL is refused.
 - Throttling, in memory per process: after 5 failures of one client address (`request.client`, as uvicorn resolves proxy headers) each further failure doubles the wait from 2 s up to 15 min; the same applies to all clients together after 30 failures. Failures older than 30 minutes are forgotten; a correct password clears the client's count. A throttled attempt answers 429 with `Retry-After` and does not verify the password. The edge rate limit on `/api/v1/auth/login` comes first.
 - `require_admin` guards every route except `/live`, `/ready`, `/api/v1/auth/*`, and `/api/v1/public/*`: `app/api/v1/__init__.py` includes the admin routers under one router with that dependency. `tests/api/test_auth.py` calls every other OpenAPI operation without the cookie and expects 401 (problem type `admin-required`).
 - CSRF: `SameSite=Strict` plus `require_same_origin` on unsafe methods of admin routes, login, and logout. It refuses (403) `Sec-Fetch-Site: cross-site` or `same-site`, and an `Origin` whose host is not the request `Host`, the host of `UYEPRESS_PUBLIC_BASE_URL`, or a CORS origin. Requests without these headers (curl, tests) pass.
 - Local development and e2e: generate a hash with `uv run python -m app.tools.hash_password` (or `printf 'pw\n' | uv run python -m app.tools.hash_password` in scripts), put it in `server/.env` in single quotes, and restart. There is no bypass; tests sign their own tokens (`tests.conftest.admin_token`) for the `client` fixture.
+
+## Login through Keycloak
+
+Off until `UYEPRESS_KEYCLOAK__ISSUER` and `UYEPRESS_KEYCLOAK__INTERNAL_URL` are set; with only one of them the server does not start. [uye-gate](https://github.com/uye-ltd/uye-gate) signs people in, keeps their tokens, and adds `Authorization: Bearer <access token>` to `/api/` requests; the realm side is in the README of [infra-keycloak](https://github.com/uye-ltd/infra-keycloak), "uyepress" and "Levels".
+
+- The server verifies every token itself: RS256 only, `iss`, `aud` contains `uyepress-api`, `azp` is `uyepress`, `typ` is `Bearer`, not expired (30 s of skew). `roles` must contain `admin`, and `acr` must be the string `"2"`: a login with a passkey, or with a password and a second factor.
+- **A request with a bearer token is judged by the token alone**; the password cookie does not rescue it. Without a token the cookie decides, so both logins work side by side.
+- Answers: 401 `admin-required` without a valid token, 403 `role-required`, 403 `second-factor-required`, 503 `identity-unavailable` when the keys cannot be fetched and none are cached. `/auth/me` reports the two 403 reasons as `denied` and answers 503 like the admin routes; `keycloak` says whether this login is on.
+- Keys come from `<internal URL>/protocol/openid-connect/certs`, are cached for 10 minutes, and fetched again for an unknown key ID, at most every 10 seconds. Known keys keep working while Keycloak is down. Public routes, `/live`, and `/ready` never ask for them.
+- CSRF: the gate's cookie is `SameSite=Lax`. The gate refuses writes that do not name the site's own origin, `require_same_origin` checks them again, and with a token `require_admin` also refuses reads that another site started (`Sec-Fetch-Site`), as `SameSite=Strict` does for the password cookie.
+- The server stores nothing about the person: there is one admin, and reviews have no author field.
 
 ## Slugs
 
