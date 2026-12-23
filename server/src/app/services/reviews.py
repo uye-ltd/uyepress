@@ -1,5 +1,5 @@
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from enum import Enum
@@ -56,6 +56,40 @@ UNSET: Final[Unset] = Unset.UNSET
 
 @final
 @dataclass(frozen=True, slots=True)
+class PostLink:
+    """The link and date of a source VK post, without its text."""
+
+    vk_id: str
+    url: str
+    published_at: datetime | None
+
+
+def source_url(
+    posts: Sequence[PostLink],
+    playlists: Sequence[Mapping[str, object]],
+) -> str | None:
+    """Return the URL of the latest source post, else of the latest source playlist."""
+    if posts:
+        return max(
+            posts,
+            key=lambda post: (
+                post.published_at or datetime.min.replace(tzinfo=UTC),
+                post.vk_id,
+            ),
+        ).url
+    urls = [
+        (source.get("updated_at"), url)
+        for source in sorted(playlists, key=lambda source: str(source.get("id", "")))
+        if isinstance(url := source.get("url"), str) and url
+    ]
+    if urls:
+        _, url = max(urls, key=lambda item: str(item[0] or ""))
+        return url
+    return None
+
+
+@final
+@dataclass(frozen=True, slots=True)
 class ArchivePost:
     """A source VK post of an archive card, with its own date and text."""
 
@@ -101,24 +135,10 @@ class ArchiveMetadata:
     @property
     def vk_url(self) -> str | None:
         """Return the latest source post URL or the source playlist URL."""
-        if self.posts:
-            return max(
-                self.posts,
-                key=lambda post: (
-                    post.published_at or datetime.min.replace(tzinfo=UTC),
-                    post.vk_id,
-                ),
-            ).url
-        playlists = sorted(self.source_playlists, key=lambda source: str(source.get("id", "")))
-        urls = [
-            (source.get("updated_at"), url)
-            for source in playlists
-            if isinstance(url := source.get("url"), str) and url
-        ]
-        if urls:
-            _, url = max(urls, key=lambda item: str(item[0] or ""))
-            return url
-        return None
+        return source_url(
+            [PostLink(post.vk_id, post.url, post.published_at) for post in self.posts],
+            self.source_playlists,
+        )
 
 
 @final

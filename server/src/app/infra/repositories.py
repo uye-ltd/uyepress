@@ -2,7 +2,7 @@ import zlib
 from collections.abc import Mapping
 from datetime import datetime
 from types import TracebackType
-from typing import TYPE_CHECKING, Final, Literal, Self, cast, final
+from typing import TYPE_CHECKING, Final, Literal, NamedTuple, Self, cast, final
 
 from sqlalchemy import CursorResult, Select, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -65,16 +65,34 @@ def _extra_links(value: object) -> tuple[ExtraLink, ...]:
     return tuple(links)
 
 
-def tech_from_json(data: Mapping[str, object]) -> TechPart:
-    """Read a stored tech part, filling absent fields and link slots with defaults."""
+@final
+class TechRecord(NamedTuple):
+    """The record fields of a tech part, without its links."""
+
+    artist: str
+    title: str
+    year: int | None
+    label: str | None
+    tags: tuple[str, ...]
+
+
+def tech_record_from_json(data: Mapping[str, object]) -> TechRecord:
+    """Read the record fields of a stored tech part, filling absent ones with defaults."""
     year = data.get("year")
     tags = data.get("tags")
-    return TechPart(
+    return TechRecord(
         artist=_text(data.get("artist")) or "",
         title=_text(data.get("title")) or "",
         year=year if isinstance(year, int) else None,
         label=_text(data.get("label")),
         tags=tuple(tag for tag in tags if isinstance(tag, str)) if isinstance(tags, list) else (),
+    )
+
+
+def tech_from_json(data: Mapping[str, object]) -> TechPart:
+    """Read a stored tech part, filling absent fields and link slots with defaults."""
+    return TechPart(
+        *tech_record_from_json(data),
         links=_links(data.get("links")),
         extra_links=_extra_links(data.get("extra_links")),
     )
@@ -99,6 +117,11 @@ def tech_to_json(tech: TechPart) -> dict[str, object]:
     }
 
 
+def vk_post_url(vk_id: str, post_url: str) -> str:
+    """Return the stored URL of a VK post, else its canonical one."""
+    return post_url or f"https://vk.com/wall{vk_id}"
+
+
 def archive_from_row(
     row: models.ArchiveCard | None, *, include_parts: bool = False
 ) -> ArchiveMetadata | None:
@@ -108,7 +131,7 @@ def archive_from_row(
     posts = tuple(
         ArchivePost(
             vk_id=post.vk_id,
-            url=post.post_url or f"https://vk.com/wall{post.vk_id}",
+            url=vk_post_url(post.vk_id, post.post_url),
             published_at=post.published_at,
             signature=post.signature,
             body=post.body,

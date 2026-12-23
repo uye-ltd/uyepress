@@ -12,6 +12,7 @@ from app.services.body import parse_body
 from app.services.covers import Cover, CoverStore
 from app.services.errors import InvalidInputError, NotFoundError, ServiceError
 from app.services.lookup import StoredDossier
+from app.services.publications import Publication
 from app.services.render import Entity, render_body
 from app.services.reviews import ArchiveRelease, Review
 
@@ -130,6 +131,39 @@ class PublishedEntry:
 
 @final
 @dataclass(frozen=True, slots=True)
+class CardArchive:
+    """The archive date and VK link shown on a card."""
+
+    published_at: datetime | None
+    vk_url: str | None
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class CardSource:
+    """The stored values a list card is built from, without texts and dossier values."""
+
+    id: str
+    slug: str
+    status: PublicStatus
+    artist_query: str
+    album_query: str
+
+    # Tech part values as the author left them.
+    artist: str
+    title: str
+    year: int | None
+    label: str | None
+    tags: tuple[str, ...]
+
+    updated_at: datetime
+    cover: CoverRef | None
+    publication: Publication | None
+    archive: CardArchive | None
+
+
+@final
+@dataclass(frozen=True, slots=True)
 class ReaderQuery:
     """Filters, order, and page of the public list."""
 
@@ -185,8 +219,8 @@ class RelatedGroup:
 class PublishedReviews(Protocol):
     """Read published reviews only."""
 
-    async def all(self) -> list[PublishedEntry]:
-        """List every published review with its selected cover."""
+    async def card_sources(self) -> list[CardSource]:
+        """List the card values of every published review."""
         ...
 
     async def find(self, slug: str) -> PublishedEntry | None:
@@ -206,30 +240,51 @@ class PublishedReviews(Protocol):
         ...
 
 
-def card_of(entry: PublishedEntry) -> PublishedCard:
+def card_source(entry: PublishedEntry) -> CardSource:
+    """Take the card values of a fully loaded review."""
+    review, cover, archive = entry.review, entry.cover, entry.review.archive
+    return CardSource(
+        id=review.id,
+        slug=review.slug,
+        status="archive" if review.status == "archive" else "published",
+        artist_query=review.artist_query,
+        album_query=review.album_query,
+        artist=review.tech.artist,
+        title=review.tech.title,
+        year=review.tech.year,
+        label=review.tech.label,
+        tags=review.tech.tags,
+        updated_at=review.updated_at,
+        cover=CoverRef(cover.id, cover.width, cover.height, cover.has_thumbnail) if cover else None,
+        publication=review.publication,
+        archive=CardArchive(archive.published_at, archive.vk_url) if archive is not None else None,
+    )
+
+
+def card_of(source: CardSource) -> PublishedCard:
     """Build the list card of a visible review."""
-    review, cover, publication = entry.review, entry.cover, entry.review.publication
-    archive = review.archive if review.status == "archive" else None
+    publication = source.publication
+    archive = source.archive if source.status == "archive" else None
     if archive is not None:
         published_at = archive.published_at
         channel_title = message_url = None
     else:
         published_at = (
             publication.published_at if publication is not None else None
-        ) or review.updated_at
+        ) or source.updated_at
         channel_title = publication.channel_title if publication is not None else None
         message_url = publication.message_url if publication is not None else None
     return PublishedCard(
-        id=review.id,
-        slug=review.slug,
-        artist=review.tech.artist.strip() or review.artist_query,
-        title=review.tech.title.strip() or review.album_query,
-        year=review.tech.year,
-        label=(review.tech.label or "").strip() or None,
-        tags=review.tech.tags,
-        cover=CoverRef(cover.id, cover.width, cover.height, cover.has_thumbnail) if cover else None,
+        id=source.id,
+        slug=source.slug,
+        artist=source.artist.strip() or source.artist_query,
+        title=source.title.strip() or source.album_query,
+        year=source.year,
+        label=(source.label or "").strip() or None,
+        tags=source.tags,
+        cover=source.cover,
         published_at=published_at,
-        status="archive" if review.status == "archive" else "published",
+        status=source.status,
         vk_url=archive.vk_url if archive is not None else None,
         channel_title=channel_title,
         message_url=message_url,
@@ -431,7 +486,7 @@ class ReaderService:
 
     async def list_reviews(self, query: ReaderQuery) -> ReaderPage:
         """List published reviews with filters, facets, and a cursor."""
-        return build_page([card_of(entry) for entry in await self._reviews.all()], query)
+        return build_page([card_of(source) for source in await self._reviews.card_sources()], query)
 
     async def get(self, slug: str) -> PublishedReview:
         """Return a visible review by slug, with every archive source text."""
@@ -454,7 +509,7 @@ class ReaderService:
         else:
             text, entities = render_body(parse_body(entry.review.body))
         return PublishedReview(
-            card=card_of(entry),
+            card=card_of(card_source(entry)),
             text=text,
             entities=entities,
             links=public_links(entry.review),
@@ -479,8 +534,7 @@ class ReaderService:
 
     async def related(self, slug: str) -> tuple[RelatedGroup, ...]:
         """Return the related groups of a published review."""
-        entries = await self._reviews.all()
-        cards = [card_of(entry) for entry in entries]
+        cards = [card_of(source) for source in await self._reviews.card_sources()]
         card = next((item for item in cards if item.slug == slug), None)
         if card is None:
             raise PublishedReviewNotFoundError(slug)
