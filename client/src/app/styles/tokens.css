@@ -97,6 +97,9 @@
 
   --thumb-size: 2.5rem;
   --cover-size: 10rem;
+
+  /* Height of a review card with its tab, assumed for rows not yet drawn. */
+  --review-row-size: 5.875rem;
   --vinyl-size: 9.5rem;
   --vinyl-tuck: -5.75rem;
 

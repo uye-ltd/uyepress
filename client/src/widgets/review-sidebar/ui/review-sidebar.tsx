@@ -96,7 +96,7 @@ export function ReviewSidebar({
         // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- arrow keys move focus between the links inside
         <ul className={styles.list} aria-label="Review list" onKeyDown={moveFocusInList}>
           {visible.map((review) => (
-            <li key={review.id}>
+            <li key={review.id} className={styles.row}>
               <ReviewListItem
                 record={review}
                 tab={STATUS_LABELS[review.status]}

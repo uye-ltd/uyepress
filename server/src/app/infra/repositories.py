@@ -301,13 +301,22 @@ class SqlReviewRepository:
 
     async def summaries(self, status: ReviewStatus | None = None) -> list[ReviewSummary]:
         """List reviews, most recently updated first."""
-        statement = select(models.Review).order_by(
+        statement = select(
+            models.Review.id,
+            models.Review.artist_query,
+            models.Review.album_query,
+            models.Review.status,
+            models.Review.lookup_status,
+            models.Review.updated_at,
+            models.Review.cover_id,
+            models.Review.tech,
+        ).order_by(
             models.Review.updated_at.desc(),
             models.Review.id,
         )
         if status is not None:
             statement = statement.where(models.Review.status == status)
-        rows = (await self._session.scalars(statement)).all()
+        rows = (await self._session.execute(statement)).all()
         return [
             ReviewSummary(
                 id=row.id,

@@ -1,7 +1,7 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ReviewNotFoundError } from '@/entities/review';
+import { ReviewNotFoundError, reviewQueries } from '@/entities/review';
 import type { Review, ReviewPatch } from '@/entities/review';
 import { createDraftSaver } from '@/features/autosave-review/model/draft-saver';
 import {
@@ -23,7 +23,7 @@ function setup() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   const saver = createDraftSaver({ repository, queryClient, delayMs: 100 });
   const stop = saver.start();
-  return { update, saver, stop };
+  return { repository, queryClient, update, saver, stop };
 }
 
 /** Makes the next update wait for `succeed` or `fail`. */
@@ -58,6 +58,24 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+describe('saving and the review list', () => {
+  it('updates the row without requesting the list', async () => {
+    const { repository, queryClient, saver } = setup();
+    const list = vi.spyOn(repository, 'list');
+    const options = reviewQueries.list(repository);
+    const unsubscribe = new QueryObserver(queryClient, options).subscribe(() => undefined);
+    await settle();
+    list.mockClear();
+
+    saver.change('r1', artist('Edited'));
+    await vi.advanceTimersByTimeAsync(100);
+
+    expect(queryClient.getQueryData(options.queryKey)).toMatchObject([{ artist: 'Edited' }]);
+    expect(list).not.toHaveBeenCalled();
+    unsubscribe();
+  });
 });
 
 describe('retrying a failed save', () => {
