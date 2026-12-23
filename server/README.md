@@ -22,7 +22,7 @@ The tool opens the file read-only, requires the last SQLite revision (`0006`), c
 
 ## API
 
-All routes are under `/api/v1`; errors are RFC 9457 `application/problem+json`. Every route below needs the admin: the session cookie, or an access token from [Keycloak](#login-through-keycloak) (401 without either, 403 for a cross-site write, a missing role, or a login without a second factor); sign-in and the anonymous public reads follow the table. Responses without their own cache policy send `Cache-Control: no-store`.
+All routes are under `/api/v1`; errors are RFC 9457 `application/problem+json`. Every route below needs the admin: an access token from [Keycloak](#login-through-keycloak) (401 without it, 403 for a cross-site request, a missing role, or a login without a second factor); the session state and the anonymous public reads follow the table. Responses without their own cache policy send `Cache-Control: no-store`.
 
 | Route | Purpose |
 | --- | --- |
@@ -47,12 +47,11 @@ All routes are under `/api/v1`; errors are RFC 9457 `application/problem+json`. 
 | `GET`, `POST /channels`; `PATCH`, `DELETE /channels/{id}` | Manage target channels (`title`, `chat_id`, `is_test`, `position`). |
 | `POST /channels/{id}/check` | Ask Telegram whether the bot can post there: `{ok, title, username, chat_type, problems}`. |
 
-Sign-in and public reads ([public reader guide](docs/agents/features/reader.md)):
+Session state and public reads ([public reader guide](docs/agents/features/reader.md)):
 
 | Route | Purpose |
 | --- | --- |
-| `POST /auth/login` `{password}` | Check the admin password and set the `HttpOnly`, `SameSite=Strict` session cookie; 401 for a wrong password or disabled sign-in, 429 with `Retry-After` after repeated failures. |
-| `POST /auth/logout`, `GET /auth/me` | Remove the cookie; report `{admin, denied, keycloak}` (never 401 or 403). |
+| `GET /auth/me` | Report `{admin, denied, keycloak}` (never 401 or 403). |
 | `GET /public/reviews?q=&tags=&decade=&year=&sort=&cursor=&limit=` | Published reviews with tag, decade, and year facets and a cursor. |
 | `GET /public/reviews/{slug}` | A published or archive review with its rendered text, source posts, links, and albums; an old ID answers 308 to the slug path. |
 | `GET /public/reviews/{slug}/related`, `/dossier` | Same artist, label, and hashtags; the dossier without errors, metrics, discrepancies, and external IDs. |
@@ -79,7 +78,9 @@ Under every published review, the reader groups related reviews. `UYEPRESS_READE
 
 ### Login through Keycloak
 
-Set `UYEPRESS_KEYCLOAK__ISSUER` (the public URL of the realm) and `UYEPRESS_KEYCLOAK__INTERNAL_URL` (its URL on the container network, for the signing keys) to accept logins through Keycloak and [uye-gate](https://github.com/uye-ltd/uye-gate) beside the password. Neither is a secret, and neither is needed for local development. A login needs a second factor and the role `admin` of the client `uyepress`; the [public reader guide](docs/agents/features/reader.md#login-through-keycloak) lists the checks and answers.
+Set `UYEPRESS_KEYCLOAK__ISSUER` (the public URL of the realm) and `UYEPRESS_KEYCLOAK__INTERNAL_URL` (its URL on the container network, for the signing keys). People sign in through Keycloak and [uye-gate](https://github.com/uye-ltd/uye-gate), which sends their access token to the server. Neither value is a secret. A login needs a second factor and the role `admin` of the client `uyepress`; the [public reader guide](docs/agents/features/reader.md#login-through-keycloak) lists the checks and answers.
+
+Locally, set `UYEPRESS_LOCAL_ADMIN=true` in `server/.env` instead: every request is then the admin's. The server does not start with it in production or beside the Keycloak settings.
 
 ## Credentials
 
@@ -90,15 +91,6 @@ Only the database DSN is required; every other credential is optional. Set them 
 1. Locally, run `docker compose up -d postgres` in the repository root and copy both DSN lines from `.env.example`; their passwords are local development values.
 2. In production, the infra-postgres tenant `uyepress` provides the passwords of `uyepress_app` and `uyepress_owner`.
 3. Set `UYEPRESS_DATABASE__URL=postgresql+asyncpg://uyepress_app:<password>@<host>:5432/uyepress` (runtime) and `UYEPRESS_DATABASE__MIGRATION_URL=postgresql+psycopg://uyepress_owner:<password>@<host>:5432/uyepress` (migrations at startup). URL-encode special characters in passwords. The driver part may be omitted; the server picks asyncpg and psycopg itself.
-
-### Admin password (`UYEPRESS_AUTH__ADMIN_PASSWORD_HASH`, `UYEPRESS_AUTH__SESSION_SECRET`)
-
-Without a hash the server starts, but admin sign-in is disabled and every admin route answers 401.
-
-1. Run `uv run python -m app.tools.hash_password` in `server/` and type the password twice (no echo); it prints an argon2id hash. In scripts, pipe the password: `printf '%s\n' "$PASSWORD" | uv run python -m app.tools.hash_password`.
-2. Set `UYEPRESS_AUTH__ADMIN_PASSWORD_HASH='<hash>'` in `server/.env`. Keep the single quotes: the hash contains `$`, which Docker Compose and shells would otherwise expand.
-3. Generate the cookie key with `openssl rand -hex 32` and set `UYEPRESS_AUTH__SESSION_SECRET`. Without it, a random key is used per process and sessions end on restart.
-4. Restart the server and sign in. Changing the hash or the secret signs every session out. Cookies are `Secure` in production; set `UYEPRESS_AUTH__COOKIE_SECURE=true` for HTTPS elsewhere.
 
 ### Telegram bot token (`UYEPRESS_TELEGRAM__BOT_TOKEN`)
 

@@ -16,7 +16,6 @@ from app.services.albums import (
     TrackNotPlayableError,
 )
 from tests.api.test_reviews import assert_problem
-from tests.conftest import admin_token
 from tests.fakes import (
     FakeBandcampAlbums,
     FakeClock,
@@ -25,6 +24,7 @@ from tests.fakes import (
     FakeTelegramGateway,
     MemoryAlbumCache,
 )
+from tests.realm import FakeRealm, bearer
 
 ID: Final[str] = "4aawyAB9vmqN3uQ7FjRGTy"
 SPOTIFY: Final[str] = f"https://open.spotify.com/album/{ID}"
@@ -168,7 +168,7 @@ def test_works_without_spotify_credentials(client: TestClient) -> None:
     assert client.get("/api/v1/albums/spotify-client").json() == {"client_id": None}
 
 
-def test_gives_the_client_id_without_the_secret(settings: Settings) -> None:
+def test_gives_the_client_id_without_the_secret(settings: Settings, realm: FakeRealm) -> None:
     configured = settings.model_copy(
         update={
             "spotify": SpotifySettings(
@@ -181,12 +181,13 @@ def test_gives_the_client_id_without_the_secret(settings: Settings) -> None:
         configured,
         reference_lookup=FakeLookup(),
         telegram_gateway=FakeTelegramGateway(),
+        identity_verifier=realm.verifier(),
     )
 
     with TestClient(
         app,
         base_url="http://localhost",
-        cookies={settings.auth.cookie_name: admin_token()},
+        headers=bearer(realm.token()),
     ) as client:
         response = client.get("/api/v1/albums/spotify-client")
 

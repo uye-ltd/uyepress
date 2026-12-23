@@ -112,8 +112,8 @@ Publishing: `useRenderedPost` debounces the current draft (with its `review_id`,
 | Slice                                                     | Role                                                                                                                                                                                                                             |
 | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `entities/published-review`                               | Published reviews from `/api/v1/public`: list pages with facets (infinite query), a review by slug (an old ID answers through the server's 308), related groups, album tracks and streams; `PublishedReviewItem`, filter helpers |
-| `entities/session`                                        | `GET /auth/me`, sign-in, sign-out; `useSession()`, `useIsAdmin()`                                                                                                                                                                |
-| `features/sign-in`, `sign-out`                            | Link to the sign-in through Keycloak, password form; the `Sign out` button                                                                                                                                                       |
+| `entities/session`                                        | `GET /auth/me`, sign-out; `useSession()`, `useIsAdmin()`                                                                                                                                                                         |
+| `features/sign-in`, `sign-out`                            | Link to the sign-in through Keycloak; the `Sign out` button                                                                                                                                                                      |
 | `widgets/reader-sidebar`, `review-reader`, `reader-panel` | The list with search, order, tags, decades and years; the review with `More like this` and the neighbours; `Listen · Reference`                                                                                                  |
 | `pages/reader`, `about`, `login`                          | Route screens                                                                                                                                                                                                                    |
 
@@ -121,16 +121,15 @@ Routes: a pathless `site` layout (`app/layouts/site-layout.tsx`, the public top 
 
 Admin access: the `/admin` route's `beforeLoad` reads `auth/me` and redirects to `/admin/login?next=<page>`; the sign-in page opens `next` (only `/admin…` paths) afterwards and skips itself for a signed-in admin. While the admin is mounted, any query or mutation that fails with 401, or with 403 because the account lost its access, marks the session signed out and opens the sign-in page (`use-sign-in-on-unauthorized.ts`). `Admin` in the site's top bar and `Edit` on a review show only for the admin; the admin bar has `View site`, or `Open public page` on a published review, and `Sign out`.
 
-Sign-in through Keycloak: a gateway in front of the API owns `/auth/login` and `/auth/logout` on the page origin and adds the access token to `/api` requests, so the client never sees a token.
+Sign-in: a gateway in front of the API owns `/auth/login` and `/auth/logout` on the page origin and adds the access token to `/api` requests, so the client never sees a token.
 
-- The sign-in page offers it when `auth/me` says `keycloak: true`, or when `auth/me` cannot be read. The password form stays beside it. The switch is therefore the server's `UYEPRESS_KEYCLOAK__*` settings; the client has none, and local development without them has only the password.
 - It starts only from the link on the sign-in page, never by itself, so no failure can loop. A failed sign-in returns to `/?login_error=denied|expired|failed|unavailable`, which opens the sign-in page with an explanation.
-- `/auth/*` reaches the client only when no gateway answers there. It leads back to the sign-in page as `unavailable`, where the password still works.
-- `auth/me` names the reason in `denied` when the account is signed in but not let in. The page explains it and offers only `Sign out`, because the server ignores the password session while the gateway sends a token.
-- `Sign out` ends the password session and, with `keycloak: true`, the gateway's.
+- `/auth/*` reaches the client only when no gateway answers there. It leads back to the sign-in page as `unavailable`.
+- `auth/me` names the reason in `denied` when the account is signed in but not let in. The page explains it and offers only `Sign out`.
+- `keycloak: false` means a server without a login. With `UYEPRESS_LOCAL_ADMIN=true` it treats everybody as the admin, for local development; `Sign out` is hidden then.
 - When `auth/me` fails, the public site works as for any visitor and logs a warning. `/admin` shows an error with a retry.
 
-Mocks: `createHandlers(db, baseUrl, publishing, auth)` answers 401 on admin routes without the mock session, like `require_admin`; tests start signed in, and the browser mocks keep the session in `sessionStorage` (password `admin`, `MOCK_ADMIN_PASSWORD`); the mock worker also answers `/auth/login` like the gateway: every sign-in succeeds. `SAMPLE_REVIEWS` seeds two drafts and published reviews; public routes read published ones from the same storage, and an old ID answers the review itself.
+Mocks: `createHandlers(db, baseUrl, publishing, auth)` answers 401 on admin routes without the mock session, like `require_admin`; tests start signed in, and the browser mocks keep the session in `sessionStorage`; the mock worker answers `/auth/login` like the gateway, and every sign-in succeeds. `SAMPLE_REVIEWS` seeds two drafts and published reviews; public routes read published ones from the same storage, and an old ID answers the review itself.
 
 ## Album player
 

@@ -82,7 +82,7 @@ export function createHandlers(
         ? undefined
         : failureResponse({ status: 401, type: 'admin-required', detail: 'Sign in as the admin' });
     }),
-    ...authHandlers(auth, baseUrl, json),
+    ...authHandlers(auth, baseUrl),
     ...publicHandlers(createReader(db), baseUrl),
     ...albumHandlers(baseUrl),
     ...publishingHandlers(publishing, baseUrl, json),
@@ -192,25 +192,16 @@ export function createHandlers(
   ];
 }
 
-function authHandlers(auth: AuthDb, baseUrl: string, json: (request: Request) => Promise<unknown>) {
-  const base = `${baseUrl}/api/v1/auth`;
-  const state = () => HttpResponse.json({ admin: auth.admin(), keycloak: true });
+function authHandlers(auth: AuthDb, baseUrl: string) {
   return [
-    http.get(`${base}/me`, state),
-    http.post(`${base}/login`, async ({ request }) => {
-      const body = apiSchemas.zLoginRequest.safeParse(await json(request));
-      if (!body.success) {
-        return invalidBody();
-      }
-      return auth.signIn(body.data.password)
-        ? state()
-        : failureResponse({ status: 401, type: 'invalid-password', detail: 'Wrong password' });
-    }),
-    http.post(`${base}/logout`, () => {
+    http.get(`${baseUrl}/api/v1/auth/me`, () =>
+      HttpResponse.json({ admin: auth.admin(), keycloak: true }),
+    ),
+    // The gateway in front of the API.
+    http.post(`${baseUrl}/auth/logout`, () => {
       auth.signOut();
-      return state();
+      return new HttpResponse(null, { status: 204 });
     }),
-    http.post(`${baseUrl}/auth/logout`, () => new HttpResponse(null, { status: 204 })),
   ];
 }
 

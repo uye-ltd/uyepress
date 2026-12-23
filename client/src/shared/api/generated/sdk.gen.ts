@@ -21,12 +21,6 @@ import type {
   AlbumsTracksData,
   AlbumsTracksErrors,
   AlbumsTracksResponses,
-  AuthLoginData,
-  AuthLoginErrors,
-  AuthLoginResponses,
-  AuthLogoutData,
-  AuthLogoutErrors,
-  AuthLogoutResponses,
   AuthMeData,
   AuthMeErrors,
   AuthMeResponses,
@@ -150,9 +144,6 @@ import {
   zAlbumsStreamResponse,
   zAlbumsTracksQuery,
   zAlbumsTracksResponse,
-  zAuthLoginBody,
-  zAuthLoginResponse,
-  zAuthLogoutResponse,
   zAuthMeResponse,
   zChannelsCheckPath,
   zChannelsCheckResponse,
@@ -316,54 +307,6 @@ export const albumsStream = <ThrowOnError extends boolean = false>(
         .parseAsync(data),
     responseValidator: async (data) => await zAlbumsStreamResponse.parseAsync(data),
     url: '/api/v1/albums/tracks/{track_id}/stream',
-    ...options,
-  });
-
-/**
- * Login
- *
- * Sign in with the admin password; sets the httpOnly session cookie.
- */
-export const authLogin = <ThrowOnError extends boolean = false>(
-  options: Options<AuthLoginData, ThrowOnError>,
-): RequestResult<AuthLoginResponses, AuthLoginErrors, ThrowOnError> =>
-  (options.client ?? client).post<AuthLoginResponses, AuthLoginErrors, ThrowOnError>({
-    requestValidator: async (data) =>
-      await z
-        .object({
-          body: zAuthLoginBody,
-          path: z.never().optional(),
-          query: z.never().optional(),
-        })
-        .parseAsync(data),
-    responseValidator: async (data) => await zAuthLoginResponse.parseAsync(data),
-    url: '/api/v1/auth/login',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  });
-
-/**
- * Logout
- *
- * Sign out: the session cookie is removed.
- */
-export const authLogout = <ThrowOnError extends boolean = false>(
-  options?: Options<AuthLogoutData, ThrowOnError>,
-): RequestResult<AuthLogoutResponses, AuthLogoutErrors, ThrowOnError> =>
-  (options?.client ?? client).post<AuthLogoutResponses, AuthLogoutErrors, ThrowOnError>({
-    requestValidator: async (data) =>
-      await z
-        .object({
-          body: z.never().optional(),
-          path: z.never().optional(),
-          query: z.never().optional(),
-        })
-        .parseAsync(data),
-    responseValidator: async (data) => await zAuthLogoutResponse.parseAsync(data),
-    url: '/api/v1/auth/logout',
     ...options,
   });
 

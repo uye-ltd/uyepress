@@ -277,15 +277,6 @@ export const zLinkSlot = z.object({
  */
 export const zLinkTarget = z.enum(['track', 'album', 'artist', 'label', 'other']);
 
-/**
- * LoginRequest
- *
- * The admin password.
- */
-export const zLoginRequest = z.object({
-  password: z.string().min(1).max(1024),
-});
-
 export const zLookupStatus = z.enum(['pending', 'running', 'done', 'failed']);
 
 /**
@@ -1516,18 +1507,6 @@ export const zAlbumsStreamQuery = z.object({
  * Successful Response
  */
 export const zAlbumsStreamResponse = zTrackStream;
-
-export const zAuthLoginBody = zLoginRequest;
-
-/**
- * Successful Response
- */
-export const zAuthLoginResponse = zAuthState;
-
-/**
- * Successful Response
- */
-export const zAuthLogoutResponse = zAuthState;
 
 /**
  * Successful Response

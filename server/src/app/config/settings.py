@@ -1,9 +1,9 @@
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Final, Literal
+from typing import Final, Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, Field, SecretStr, field_validator
+from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 from pydantic.fields import FieldInfo
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -155,42 +155,8 @@ class ReaderSettings(BaseModel):
     )
 
 
-class AuthSettings(BaseModel):
-    """Admin sign-in: one password and a signed session cookie."""
-
-    session_secret: SecretStr | None = Field(
-        default=None,
-        description=(
-            "Key that signs session cookies, at least 32 random bytes (hex);"
-            " a random key per process when unset, so sessions end on restart"
-        ),
-    )
-    admin_password_hash: SecretStr | None = Field(
-        default=None,
-        description=(
-            "argon2id hash of the admin password from `python -m app.tools.hash_password`;"
-            " admin sign-in is disabled and every admin route answers 401 when unset"
-        ),
-    )
-    cookie_name: str = Field(
-        default="uyepress_session",
-        pattern=r"^[A-Za-z0-9_-]{1,64}$",
-        description="Name of the session cookie",
-    )
-    session_ttl_days: int = Field(
-        default=30,
-        ge=1,
-        le=365,
-        description="Days a session lasts after sign-in",
-    )
-    cookie_secure: bool | None = Field(
-        default=None,
-        description="Send the cookie over HTTPS only; on in production by default",
-    )
-
-
 class KeycloakSettings(BaseModel):
-    """Keycloak realm whose access tokens open the admin area, beside the password."""
+    """Keycloak realm whose access tokens open the admin area."""
 
     issuer: str = Field(
         pattern=REALM_URL_PATTERN,
@@ -304,10 +270,16 @@ class Settings(BaseSettings):
         description="Background reference lookups",
     )
     reader: ReaderSettings = Field(default_factory=ReaderSettings, description="Public reader")
-    auth: AuthSettings = Field(default_factory=AuthSettings, description="Admin sign-in")
     keycloak: KeycloakSettings | None = Field(
         default=None,
-        description="Admin login through Keycloak; off when unset",
+        description="Admin login through Keycloak; every admin route answers 401 when unset",
+    )
+    local_admin: bool = Field(
+        default=False,
+        description=(
+            "Local development without Keycloak: every request is the admin's;"
+            " refused in production and beside the Keycloak settings"
+        ),
     )
 
     @field_validator("public_base_url", mode="before")
@@ -321,6 +293,13 @@ class Settings(BaseSettings):
     def expand_data_dir(cls, value: Path) -> Path:
         """Expand `~` in the data directory."""
         return value.expanduser()
+
+    @model_validator(mode="after")
+    def keep_local_admin_local(self) -> Self:
+        """Refuse to open the admin area of a real server to everybody."""
+        if self.local_admin and (self.environment == "production" or self.keycloak is not None):
+            raise ValueError("local_admin is only for local development without Keycloak")
+        return self
 
     @property
     def covers_dir(self) -> Path:
@@ -338,13 +317,6 @@ class Settings(BaseSettings):
         if self.log_format is not None:
             return self.log_format
         return "console" if self.environment == "development" else "json"
-
-    @property
-    def resolved_cookie_secure(self) -> bool:
-        """Select the explicit cookie setting or the environment default."""
-        if self.auth.cookie_secure is not None:
-            return self.auth.cookie_secure
-        return self.environment == "production"
 
     @property
     def site_link_base_url(self) -> str | None:

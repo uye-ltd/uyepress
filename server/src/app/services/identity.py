@@ -2,7 +2,6 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from typing import ClassVar, Final, Literal, Protocol, final
 
-from app.services.auth import AdminRequiredError
 from app.services.errors import ServiceError, UnavailableError
 
 type Denial = Literal["role-required", "second-factor-required"]
@@ -22,6 +21,16 @@ class Identity:
 
     # Level of the login; None when the token does not name one.
     level: str | None = None
+
+
+@final
+class AdminRequiredError(ServiceError):
+    """The request does not come from a signed-in person."""
+
+    problem_type: ClassVar[str | None] = "admin-required"
+
+    def __init__(self) -> None:
+        super().__init__("Sign in as the admin")
 
 
 class AccessDeniedError(ServiceError):

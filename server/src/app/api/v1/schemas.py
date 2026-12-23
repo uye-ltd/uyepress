@@ -501,12 +501,6 @@ class SpotifyClient(Schema):
     client_id: str | None = Field(description="Null when Spotify is not configured")
 
 
-class LoginRequest(BaseModel):
-    """The admin password."""
-
-    password: str = Field(min_length=1, max_length=1024)
-
-
 class AuthState(Schema):
     """Whether the request comes from the admin, and how the admin can sign in."""
 

@@ -1,15 +1,9 @@
-/** The admin password of the mocks. */
-export const MOCK_ADMIN_PASSWORD = 'admin';
-
 const STORAGE_KEY = 'uyepress-mock-admin';
 
 /** The mock admin session. */
 export interface AuthDb {
   admin(): boolean;
-  /** Starts the session when the password is right. */
-  signIn(password: string): boolean;
-  /** Starts the session like a sign-in through Keycloak. */
-  signInWithAccount(): void;
+  signIn(): void;
   signOut(): void;
 }
 
@@ -23,28 +17,15 @@ export interface AuthDbOptions {
 /** Creates the mock session; tests start signed in, the browser mocks keep it in `storage`. */
 export function createAuthDb({ admin = true, storage }: AuthDbOptions = {}): AuthDb {
   let signedIn = admin;
-  const set = (value: boolean): void => {
-    signedIn = value;
-    if (value) {
-      storage?.setItem(STORAGE_KEY, 'true');
-    } else {
-      storage?.removeItem(STORAGE_KEY);
-    }
-  };
   return {
     admin: () => (storage === undefined ? signedIn : storage.getItem(STORAGE_KEY) === 'true'),
-    signIn: (password) => {
-      const right = password === MOCK_ADMIN_PASSWORD;
-      if (right) {
-        set(true);
-      }
-      return right;
-    },
-    signInWithAccount: () => {
-      set(true);
+    signIn: () => {
+      signedIn = true;
+      storage?.setItem(STORAGE_KEY, 'true');
     },
     signOut: () => {
-      set(false);
+      signedIn = false;
+      storage?.removeItem(STORAGE_KEY);
     },
   };
 }
