@@ -67,7 +67,9 @@ def failure_delay(count: int, free: int) -> timedelta:
     """Wait after `count` failures: none within the free ones, then doubling up to MAX_DELAY."""
     if count < free:
         return timedelta(0)
-    return min(timedelta(seconds=2 ** (count - free + 1)), MAX_DELAY)
+    # Past this exponent the delay is capped anyway, and `timedelta` would overflow.
+    exponent = min(count - free + 1, int(MAX_DELAY.total_seconds()).bit_length())
+    return min(timedelta(seconds=2**exponent), MAX_DELAY)
 
 
 @final

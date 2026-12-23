@@ -4,6 +4,8 @@ from typing import Final
 import pytest
 
 from app.services.auth import (
+    CLIENT_FREE_FAILURES,
+    GLOBAL_FREE_FAILURES,
     MAX_DELAY,
     MAX_TRACKED_CLIENTS,
     AdminAuth,
@@ -132,3 +134,9 @@ def test_tracked_clients_are_bounded() -> None:
 )
 def test_failure_delay(count: int, delay: timedelta) -> None:
     assert failure_delay(count, 5) == delay
+
+
+@pytest.mark.parametrize("free", [CLIENT_FREE_FAILURES, GLOBAL_FREE_FAILURES])
+def test_failure_delay_stays_capped_for_large_counts(free: int) -> None:
+    for count in (free + 46, 10**9):
+        assert failure_delay(count, free) == MAX_DELAY
