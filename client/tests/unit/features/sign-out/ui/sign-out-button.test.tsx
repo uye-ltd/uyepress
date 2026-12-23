@@ -19,7 +19,7 @@ describe('SignOutButton', () => {
     await waitFor(() => {
       expect(onSignedOut).toHaveBeenCalledOnce();
     });
-    expect(queryClient.getQueryData(sessionKeys.me())).toEqual({ admin: false });
+    expect(queryClient.getQueryData(sessionKeys.me())).toMatchObject({ admin: false });
   });
 
   it('shows a failure as a toast', async () => {

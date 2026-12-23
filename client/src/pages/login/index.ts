@@ -1,2 +1,2 @@
-export { loginSearchSchema, nextAdminPath } from './model/search';
+export { loginErrorSchema, loginSearchSchema, nextAdminPath } from './model/search';
 export { LoginPage } from './ui/login-page';

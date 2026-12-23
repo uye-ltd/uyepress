@@ -2,20 +2,28 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useEffect } from 'react';
 
-import { sessionKeys } from '@/entities/session';
+import { getDenial, sessionKeys } from '@/entities/session';
+import type { Session } from '@/entities/session';
 import { isApiError } from '@/shared/api';
 
-/** Opens the sign-in page, then this page again, once any admin request answers 401. */
+/**
+ * Opens the sign-in page, then this page again, once any admin request answers 401, or 403 for an
+ * account that lost its access.
+ */
 export function useSignInOnUnauthorized(): void {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const router = useRouter();
   useEffect(() => {
     const signIn = (error: unknown): void => {
-      if (!isApiError(error, 401)) {
+      const denied = getDenial(error);
+      if (!isApiError(error, 401) && denied === null) {
         return;
       }
-      queryClient.setQueryData(sessionKeys.me(), { admin: false });
+      queryClient.setQueryData<Session>(
+        sessionKeys.me(),
+        (session) => session && { ...session, admin: false, denied },
+      );
       void navigate({
         to: '/admin/login',
         search: { next: router.state.location.href },

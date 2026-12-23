@@ -11,5 +11,12 @@ export const sessionKeys = {
 /** Query options for the session read through `repository`. */
 export const sessionQueries = {
   me: (repository: SessionRepository) =>
-    queryOptions({ queryKey: sessionKeys.me(), queryFn: () => repository.me() }),
+    queryOptions({
+      queryKey: sessionKeys.me(),
+      queryFn: () => repository.me(),
+      // The sign-in page needs to know how to sign in, however long the admin has been open.
+      gcTime: Infinity,
+      // The public site works without an answer, so a failure is only worth a warning.
+      meta: { optional: true },
+    }),
 };

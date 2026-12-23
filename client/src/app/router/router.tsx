@@ -12,7 +12,7 @@ import { publishedReviewQueries } from '@/entities/published-review';
 import { reviewQueries } from '@/entities/review';
 import { sessionQueries } from '@/entities/session';
 import { HomePage } from '@/pages/home';
-import { loginSearchSchema, nextAdminPath } from '@/pages/login';
+import { loginErrorSchema, loginSearchSchema, nextAdminPath } from '@/pages/login';
 import { NotFoundPage } from '@/pages/not-found';
 import { ReaderPage, readerSearchSchema } from '@/pages/reader';
 import { APP_NAME } from '@/shared/config';
@@ -58,6 +58,18 @@ const readerRoute = createRoute({
 const homeRoute = createRoute({
   getParentRoute: () => readerRoute,
   path: '/',
+  validateSearch: loginErrorSchema,
+  // The gateway returns here when a sign-in failed.
+  beforeLoad: ({ search }) => {
+    if (search.login_error !== undefined) {
+      redirect({
+        to: '/admin/login',
+        search: { login_error: search.login_error },
+        replace: true,
+        throw: true,
+      });
+    }
+  },
 });
 
 const reviewRoute = createRoute({
@@ -88,12 +100,27 @@ const loginRoute = createRoute({
   beforeLoad: async ({ context, search }) => {
     const session = await context.queryClient
       .query(sessionQueries.me(context.sessionRepository))
-      .catch(() => ({ admin: false }));
-    if (session.admin) {
+      .catch(() => null);
+    if (session?.admin === true) {
       redirect({ href: nextAdminPath(search.next), replace: true, throw: true });
     }
   },
   component: lazyRouteComponent(() => import('@/pages/login'), 'LoginPage'),
+});
+
+// Where the gateway signs in; the browser gets here only when no gateway answers the address.
+const gatewayRoute = createRoute({
+  getParentRoute: () => siteRoute,
+  path: '/auth/$',
+  validateSearch: loginSearchSchema,
+  beforeLoad: ({ search }) => {
+    redirect({
+      to: '/admin/login',
+      search: { next: search.next, login_error: 'unavailable' },
+      replace: true,
+      throw: true,
+    });
+  },
 });
 
 const notFoundRoute = createRoute({
@@ -158,6 +185,7 @@ const routeTree = rootRoute.addChildren([
     readerRoute.addChildren([homeRoute, reviewRoute]),
     aboutRoute,
     loginRoute,
+    gatewayRoute,
     notFoundRoute,
   ]),
   adminRoute.addChildren([adminHomeRoute, adminReviewRoute, adminSettingsRoute]),

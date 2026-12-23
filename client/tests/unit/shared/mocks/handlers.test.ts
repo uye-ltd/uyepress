@@ -224,7 +224,7 @@ describe('mock handlers: session and public routes', () => {
     await fetch('/api/v1/auth/login', json({ password: MOCK_ADMIN_PASSWORD }));
     expect((await fetch('/api/v1/reviews')).status).toBe(200);
     await fetch('/api/v1/auth/logout', { method: 'POST' });
-    await expect((await fetch('/api/v1/auth/me')).json()).resolves.toEqual({ admin: false });
+    await expect((await fetch('/api/v1/auth/me')).json()).resolves.toMatchObject({ admin: false });
   });
 
   it('keeps the session in storage across handler sets', () => {

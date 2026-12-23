@@ -2,11 +2,13 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createDependencies, createQueryClient } from '@/app/composition/dependencies';
+import { sessionQueries } from '@/entities/session';
 import { ApiError, NetworkError } from '@/shared/api';
 import { readAppConfig } from '@/shared/config';
 import { createNoopLogger } from '@/shared/lib/logger';
 import type { Logger } from '@/shared/lib/logger';
 import { server } from '@tests/support';
+import { createFakeSessionRepository } from '@tests/support/session';
 
 describe('createDependencies', () => {
   it('points the API client at the configured origin', async () => {
@@ -40,6 +42,25 @@ describe('createQueryClient', () => {
 
     expect(logger.error).toHaveBeenCalledWith('Query failed', { error, queryKey: ['x'] });
     expect(logger.error).toHaveBeenCalledWith('Mutation failed', { error, mutationKey: ['m'] });
+  });
+});
+
+describe('createQueryClient and optional queries', () => {
+  it('only warns, because the page works without them', async () => {
+    const logger: Logger = { ...createNoopLogger(), warn: vi.fn(), error: vi.fn() };
+    const session = createFakeSessionRepository();
+    const error = new ApiError(404, undefined, undefined);
+    vi.spyOn(session, 'me').mockRejectedValue(error);
+
+    await createQueryClient(logger)
+      .query(sessionQueries.me(session))
+      .catch(() => undefined);
+
+    expect(logger.warn).toHaveBeenCalledWith('Query failed', {
+      error,
+      queryKey: ['session', 'me'],
+    });
+    expect(logger.error).not.toHaveBeenCalled();
   });
 });
 

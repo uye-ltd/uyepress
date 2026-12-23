@@ -6,6 +6,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { takeSpotifyRedirect } from '@/entities/playback';
+import { restoreDrafts } from '@/features/autosave-review';
 import { applyStoredTheme } from '@/features/toggle-theme';
 import { readAppConfig } from '@/shared/config';
 import { createLogger } from '@/shared/lib/logger';
@@ -18,6 +19,7 @@ import { reloadOnStaleChunk } from './reload-on-stale-chunk';
 async function bootstrap(container: HTMLElement): Promise<void> {
   // Before the router reads the address, so that the code is used once and never shown.
   const spotifyRedirect = takeSpotifyRedirect();
+  restoreDrafts();
   const config = readAppConfig();
   const logger = createLogger({ level: config.logLevel, format: config.logFormat });
 

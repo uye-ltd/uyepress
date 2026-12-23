@@ -3,9 +3,12 @@ import type { ErrorComponentProps } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 
-import { getErrorMessage } from '@/shared/api';
+import { getErrorMessage, isApiError } from '@/shared/api';
 import { useLogger } from '@/shared/lib/logger';
 import { ErrorState } from '@/shared/ui';
+
+/** Statuses of a gateway or server that does not answer for a while. */
+const UNAVAILABLE = new Set([502, 503, 504]);
 
 /** Shown when a route fails to render; logs the error and offers a retry. */
 export function RouteError({ error, reset }: ErrorComponentProps): ReactNode {
@@ -16,10 +19,13 @@ export function RouteError({ error, reset }: ErrorComponentProps): ReactNode {
     logger.error('Route failed', { error });
   }, [logger, error]);
 
+  const unavailable = isApiError(error) && UNAVAILABLE.has(error.status);
   return (
     <ErrorState
-      title="Something went wrong"
-      message={getErrorMessage(error)}
+      title={unavailable ? 'Unavailable for a moment' : 'Something went wrong'}
+      message={
+        unavailable ? 'You have not been signed out. Try again shortly.' : getErrorMessage(error)
+      }
       onRetry={() => {
         reset();
         void router.invalidate();
