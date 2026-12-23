@@ -24,6 +24,7 @@ from app.services.errors import (
     ServiceError,
     UnavailableError,
 )
+from app.services.identity import AccessDeniedError
 from app.services.publishing import PublishBlockedError
 from app.services.telegram import TelegramError, TelegramRateLimitError
 
@@ -76,6 +77,7 @@ ERROR_STATUS: Final[Mapping[type[ServiceError], int]] = {
     TelegramError: 502,
     TelegramRateLimitError: 429,
     UnauthorizedError: 401,
+    AccessDeniedError: 403,
     LoginThrottledError: 429,
 }
 

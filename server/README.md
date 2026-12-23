@@ -22,7 +22,7 @@ The tool opens the file read-only, requires the last SQLite revision (`0006`), c
 
 ## API
 
-All routes are under `/api/v1`; errors are RFC 9457 `application/problem+json`. Every route below needs the admin session cookie (401 without it, 403 for a cross-site write); sign-in and the anonymous public reads follow the table. Responses without their own cache policy send `Cache-Control: no-store`.
+All routes are under `/api/v1`; errors are RFC 9457 `application/problem+json`. Every route below needs the admin: the session cookie, or an access token from [Keycloak](#login-through-keycloak) (401 without either, 403 for a cross-site write, a missing role, or a login without a second factor); sign-in and the anonymous public reads follow the table. Responses without their own cache policy send `Cache-Control: no-store`.
 
 | Route | Purpose |
 | --- | --- |
@@ -52,7 +52,7 @@ Sign-in and public reads ([public reader guide](docs/agents/features/reader.md))
 | Route | Purpose |
 | --- | --- |
 | `POST /auth/login` `{password}` | Check the admin password and set the `HttpOnly`, `SameSite=Strict` session cookie; 401 for a wrong password or disabled sign-in, 429 with `Retry-After` after repeated failures. |
-| `POST /auth/logout`, `GET /auth/me` | Remove the cookie; report `{admin}` (never 401). |
+| `POST /auth/logout`, `GET /auth/me` | Remove the cookie; report `{admin, denied, keycloak}` (never 401 or 403). |
 | `GET /public/reviews?q=&tags=&decade=&year=&sort=&cursor=&limit=` | Published reviews with tag, decade, and year facets and a cursor. |
 | `GET /public/reviews/{slug}` | A published or archive review with its rendered text, source posts, links, and albums; an old ID answers 308 to the slug path. |
 | `GET /public/reviews/{slug}/related`, `/dossier` | Same artist, label, and hashtags; the dossier without errors, metrics, discrepancies, and external IDs. |
@@ -76,6 +76,10 @@ Optional `UYEPRESS_*` environment variables and an untracked `.env` configure th
 After a reference lookup, the cover viewer offers up to `UYEPRESS_COVERS__MAX_CANDIDATES` covers (default 6). Downloads favor different sources. The server uses `UYEPRESS_COVERS__MIN_SIZE` (default 1000 px) when requesting and ranking covers, and preserves the author’s selection.
 
 Under every published review, the reader groups related reviews. `UYEPRESS_READER__SHARED_TAGS_MIN` (default 3) is how many hashtags two reviews must share for the shared-tags group.
+
+### Login through Keycloak
+
+Set `UYEPRESS_KEYCLOAK__ISSUER` (the public URL of the realm) and `UYEPRESS_KEYCLOAK__INTERNAL_URL` (its URL on the container network, for the signing keys) to accept logins through Keycloak and [uye-gate](https://github.com/uye-ltd/uye-gate) beside the password. Neither is a secret, and neither is needed for local development. A login needs a second factor and the role `admin` of the client `uyepress`; the [public reader guide](docs/agents/features/reader.md#login-through-keycloak) lists the checks and answers.
 
 ## Credentials
 

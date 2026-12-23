@@ -15,6 +15,8 @@ from tests.fakes import FakeLookup, FakeTelegramGateway
 
 PUBLIC_PREFIXES: Final[tuple[str, ...]] = ("/api/v1/public/", "/api/v1/auth/")
 OPERATIONAL: Final[frozenset[str]] = frozenset({"/live", "/ready"})
+SIGNED_OUT: Final[dict[str, object]] = {"admin": False, "denied": None, "keycloak": False}
+SIGNED_IN: Final[dict[str, object]] = {**SIGNED_OUT, "admin": True}
 
 
 def anonymous(client: TestClient) -> TestClient:
@@ -59,30 +61,30 @@ def test_admin_responses_are_not_stored(client: TestClient) -> None:
 
 def test_login_sets_a_strict_http_only_cookie(client: TestClient, settings: Settings) -> None:
     anonymous(client)
-    assert client.get("/api/v1/auth/me").json() == {"admin": False}
+    assert client.get("/api/v1/auth/me").json() == SIGNED_OUT
 
     response = client.post("/api/v1/auth/login", json={"password": ADMIN_PASSWORD})
 
     assert response.status_code == 200
-    assert response.json() == {"admin": True}
+    assert response.json() == SIGNED_IN
     cookie = response.headers["set-cookie"]
     assert cookie.startswith(f"{settings.auth.cookie_name}=v1.")
     for attribute in ("HttpOnly", "Max-Age=2592000", "Path=/", "SameSite=strict"):
         assert attribute in cookie
     assert "Secure" not in cookie
-    assert client.get("/api/v1/auth/me").json() == {"admin": True}
+    assert client.get("/api/v1/auth/me").json() == SIGNED_IN
     assert client.get("/api/v1/reviews").status_code == 200
 
 
 def test_logout_removes_the_cookie(client: TestClient) -> None:
     anonymous(client).post("/api/v1/auth/login", json={"password": ADMIN_PASSWORD})
-    assert client.get("/api/v1/auth/me").json() == {"admin": True}
+    assert client.get("/api/v1/auth/me").json() == SIGNED_IN
 
     response = client.post("/api/v1/auth/logout")
 
-    assert response.json() == {"admin": False}
+    assert response.json() == SIGNED_OUT
     assert 'uyepress_session=""' in response.headers["set-cookie"]
-    assert client.get("/api/v1/auth/me").json() == {"admin": False}
+    assert client.get("/api/v1/auth/me").json() == SIGNED_OUT
 
 
 def test_wrong_password_is_refused_and_throttled(client: TestClient) -> None:
@@ -168,7 +170,7 @@ def test_without_a_valid_hash_sign_in_is_disabled(
         assert client.get("/live").status_code == 200
         assert_problem(login, 401)
         assert_problem(client.get("/api/v1/reviews"), 401)
-        assert client.get("/api/v1/auth/me").json() == {"admin": False}
+        assert client.get("/api/v1/auth/me").json() == SIGNED_OUT
 
 
 def test_without_a_secret_sessions_use_a_process_key(settings: Settings) -> None:
@@ -181,6 +183,6 @@ def test_without_a_secret_sessions_use_a_process_key(settings: Settings) -> None
         response = client.post("/api/v1/auth/login", json={"password": ADMIN_PASSWORD})
 
         assert "Secure" in response.headers["set-cookie"]
-        assert client.get("/api/v1/auth/me").json() == {"admin": True}
+        assert client.get("/api/v1/auth/me").json() == SIGNED_IN
         client.cookies.set(configured.auth.cookie_name, admin_token())
-        assert client.get("/api/v1/auth/me").json() == {"admin": False}
+        assert client.get("/api/v1/auth/me").json() == SIGNED_OUT

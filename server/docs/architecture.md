@@ -1,6 +1,6 @@
 # Architecture and layer boundaries
 
-The service exposes `/live`, `/ready`, and the `/api/v1` routes; it does not serve the client. Persistence is Postgres (`app/infra/db.py`, models in `app/infra/models.py`, Alembic revisions in `app/infra/migrations/`). The `/api/v1` routes manage reviews, their uyedig dossiers, tech parts, and covers ([reviews feature guide](agents/features/reviews.md)), and render, schedule, and publish posts to Telegram channels ([publishing feature guide](agents/features/publishing.md)). `/api/v1/albums` lists album tracks for the player (complete lists are stored in `album_cache`) ([album player guide](agents/features/albums.md)). Every `/api/v1` route needs the admin session cookie except `/api/v1/auth/*` and the anonymous, cacheable `/api/v1/public/*` reads of published and archive reviews ([public reader guide](agents/features/reader.md)).
+The service exposes `/live`, `/ready`, and the `/api/v1` routes; it does not serve the client. Persistence is Postgres (`app/infra/db.py`, models in `app/infra/models.py`, Alembic revisions in `app/infra/migrations/`). The `/api/v1` routes manage reviews, their uyedig dossiers, tech parts, and covers ([reviews feature guide](agents/features/reviews.md)), and render, schedule, and publish posts to Telegram channels ([publishing feature guide](agents/features/publishing.md)). `/api/v1/albums` lists album tracks for the player (complete lists are stored in `album_cache`) ([album player guide](agents/features/albums.md)). Every `/api/v1` route needs the admin (a Keycloak access token or the session cookie) except `/api/v1/auth/*` and the anonymous, cacheable `/api/v1/public/*` reads of published and archive reviews ([public reader guide](agents/features/reader.md)).
 
 ## Layers
 
@@ -25,7 +25,7 @@ Business dependencies follow **HTTP → services ← infrastructure**. Services 
 
 Import-linter checks these boundaries with `uv run poe lint-imports`; contracts are in `pyproject.toml`. Each package with several modules has an exhaustive `layers` contract, so a new module must be added to it; packages installed only transitively cannot be imported directly.
 
-`app.config.Settings` holds defaults in code and reads `UYEPRESS_*` values from `.env` and the process environment. `create_app()` loads a fresh settings instance unless one is supplied explicitly. During lifespan, `open_container()` (`app/container.py`) opens the `Database`, the uyedig client (unless `create_app(reference_lookup=...)` supplies a replacement, as tests do), the `JobRunner`, and the Telegram bot when a token is set (or `create_app(telegram_gateway=...)`), builds the `ReviewService`, `ChannelService`, `PublishingService`, `ReaderService`, and `AdminAuth`, recovers interrupted lookups and scheduled sends, starts the `Scheduler`, and yields an `AppContainer` as lifespan state, which Starlette copies into each `request.state`. HTTP providers resolve that container from the current `Request`, so two application instances have separate resources. Lifespan closes resources on shutdown, including after a failed startup. FastAPI `dependency_overrides` remain available to tests and are never changed by startup code.
+`app.config.Settings` holds defaults in code and reads `UYEPRESS_*` values from `.env` and the process environment. `create_app()` loads a fresh settings instance unless one is supplied explicitly. During lifespan, `open_container()` (`app/container.py`) opens the `Database`, the uyedig client (unless `create_app(reference_lookup=...)` supplies a replacement, as tests do), the `JobRunner`, and the Telegram bot when a token is set (or `create_app(telegram_gateway=...)`), opens the `KeycloakVerifier` when the realm is configured (or `create_app(identity_verifier=...)`), builds the `ReviewService`, `ChannelService`, `PublishingService`, `ReaderService`, and `AdminAuth`, recovers interrupted lookups and scheduled sends, starts the `Scheduler`, and yields an `AppContainer` as lifespan state, which Starlette copies into each `request.state`. HTTP providers resolve that container from the current `Request`, so two application instances have separate resources. Lifespan closes resources on shutdown, including after a failed startup. FastAPI `dependency_overrides` remain available to tests and are never changed by startup code.
 
 ## A request through the layers
 
@@ -43,6 +43,7 @@ Use cases raise service errors; `app/api/errors.py` renders them as RFC 9457 `ap
 | `ServiceError` | `Exception` | Base for expected use-case failures; has no handler of its own |
 | `NotFoundError` | `ServiceError` | 404 |
 | `UnauthorizedError` (`AdminRequiredError`, `InvalidCredentialsError`) | `ServiceError` | 401 |
+| `AccessDeniedError` (`RoleRequiredError`, `SecondFactorRequiredError`) | `ServiceError` | 403 |
 | `LoginThrottledError` | `ServiceError` | 429, with `Retry-After` |
 | `InvalidCursorError` | `InvalidInputError` | 422 |
 | `ConflictError` | `ServiceError` | 409 |
@@ -51,7 +52,7 @@ Use cases raise service errors; `app/api/errors.py` renders them as RFC 9457 `ap
 | `PublishBlockedError` | `InvalidInputError` | 422, with the render problems in `errors` |
 | `ChannelAccessError` | `ConflictError` | 409 |
 | `UnavailableError` | `ServiceError` | 503 |
-| `TelegramNotConfiguredError` | `UnavailableError` | 503 |
+| `TelegramNotConfiguredError`, `IdentityUnavailableError` | `UnavailableError` | 503 |
 | `UnsupportedAlbumUrlError` | `InvalidInputError` | 422 |
 | `SpotifyNotConfiguredError` | `UnavailableError` | 503 |
 | `AlbumNotFoundError`, `TrackNotPlayableError` | `NotFoundError` | 404 |

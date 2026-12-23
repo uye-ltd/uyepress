@@ -9,6 +9,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_DATA_DIR: Final[Path] = Path("~/Library/Application Support/Uyepress")
 LOOPBACK_HOSTS: Final[frozenset[str]] = frozenset({"localhost", "127.0.0.1", "::1"})
+REALM_URL_PATTERN: Final[str] = r"^https?://[^\s/?#]+(/[^\s/?#]+)*$"
 
 
 class DatabaseSettings(BaseModel):
@@ -188,6 +189,34 @@ class AuthSettings(BaseModel):
     )
 
 
+class KeycloakSettings(BaseModel):
+    """Keycloak realm whose access tokens open the admin area, beside the password."""
+
+    issuer: str = Field(
+        pattern=REALM_URL_PATTERN,
+        description="Public URL of the realm, equal to the `iss` claim",
+    )
+    internal_url: str = Field(
+        pattern=REALM_URL_PATTERN,
+        description="URL of the realm on the container network, for the signing keys",
+    )
+    audience: str = Field(
+        default="uyepress-api",
+        min_length=1,
+        description="Required member of the `aud` claim",
+    )
+    client_id: str = Field(
+        default="uyepress",
+        min_length=1,
+        description="Client that must have obtained the token (`azp`)",
+    )
+    timeout: float = Field(
+        default=3.0,
+        gt=0,
+        description="Seconds to fetch the signing keys",
+    )
+
+
 class Settings(BaseSettings):
     """Load application settings from the environment."""
 
@@ -276,6 +305,10 @@ class Settings(BaseSettings):
     )
     reader: ReaderSettings = Field(default_factory=ReaderSettings, description="Public reader")
     auth: AuthSettings = Field(default_factory=AuthSettings, description="Admin sign-in")
+    keycloak: KeycloakSettings | None = Field(
+        default=None,
+        description="Admin login through Keycloak; off when unset",
+    )
 
     @field_validator("public_base_url", mode="before")
     @classmethod

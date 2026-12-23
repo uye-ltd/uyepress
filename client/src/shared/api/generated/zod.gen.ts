@@ -46,15 +46,6 @@ export const zArtistType = z.enum(['person', 'group', 'orchestra', 'choir', 'cha
 export const zArtworkKind = z.enum(['front', 'back', 'artist', 'other']);
 
 /**
- * AuthState
- *
- * Whether the request carries a valid admin session.
- */
-export const zAuthState = z.object({
-  admin: z.boolean(),
-});
-
-/**
  * Body_covers-upload
  */
 export const zBodyCoversUpload = z.object({
@@ -156,6 +147,19 @@ export const zCreateReview = z.object({
   artist: z.string().min(1).max(300),
   label: z.string().max(300).nullish(),
   year: z.int().gte(1000).lte(9999).nullish(),
+});
+
+export const zDenial = z.enum(['role-required', 'second-factor-required']);
+
+/**
+ * AuthState
+ *
+ * Whether the request comes from the admin, and how the admin can sign in.
+ */
+export const zAuthState = z.object({
+  admin: z.boolean(),
+  denied: zDenial.nullish(),
+  keycloak: z.boolean().optional().default(false),
 });
 
 /**

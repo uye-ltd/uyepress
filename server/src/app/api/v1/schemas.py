@@ -26,6 +26,7 @@ from app.services import (
 from app.services.albums import AlbumSource
 from app.services.body import parse_body
 from app.services.covers import CoverOrigin
+from app.services.identity import Denial
 from app.services.publications import PublicationKind
 from app.services.reader import RelatedKind
 from app.services.render import EntityType, PostMode, ProblemCode, render_body
@@ -507,9 +508,15 @@ class LoginRequest(BaseModel):
 
 
 class AuthState(Schema):
-    """Whether the request carries a valid admin session."""
+    """Whether the request comes from the admin, and how the admin can sign in."""
 
     admin: bool
+
+    # Why a person who is signed in through Keycloak is not the admin.
+    denied: Denial | None = None
+
+    # Whether the server accepts the login through Keycloak.
+    keycloak: bool = False
 
 
 class PublicCover(Schema):

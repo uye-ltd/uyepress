@@ -17,6 +17,7 @@ from app.config import Settings, load_settings
 from app.container import AppContainer, open_container
 from app.core.logging import configure_logging
 from app.core.middleware import RequestMiddleware
+from app.services.identity import IdentityVerifier
 from app.services.lookup import ReferenceLookup
 from app.services.telegram import TelegramGateway
 
@@ -39,6 +40,7 @@ def create_app(
     *,
     reference_lookup: ReferenceLookup | None = None,
     telegram_gateway: TelegramGateway | None = None,
+    identity_verifier: IdentityVerifier | None = None,
 ) -> FastAPI:
     """Build an application with isolated settings and lifecycle; tests may replace adapters."""
     config = settings if settings is not None else load_settings()
@@ -52,6 +54,7 @@ def create_app(
                 config,
                 reference_lookup=reference_lookup,
                 telegram_gateway=telegram_gateway,
+                identity_verifier=identity_verifier,
             ) as container:
                 structlog.get_logger().info("application_started", environment=config.environment)
                 yield {"container": container}

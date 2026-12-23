@@ -149,6 +149,7 @@ export type {
   CreateChannel,
   CreateReview,
   Credit,
+  Denial,
   Discrepancy,
   Dossier,
   Entity,

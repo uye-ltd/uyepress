@@ -802,10 +802,25 @@
         "type": "string"
       },
       "AuthState": {
-        "description": "Whether the request carries a valid admin session.",
+        "description": "Whether the request comes from the admin, and how the admin can sign in.",
         "properties": {
           "admin": {
             "title": "Admin",
+            "type": "boolean"
+          },
+          "denied": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Denial"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "keycloak": {
+            "default": false,
+            "title": "Keycloak",
             "type": "boolean"
           }
         },
@@ -1179,6 +1194,13 @@
         ],
         "title": "Credit",
         "type": "object"
+      },
+      "Denial": {
+        "enum": [
+          "role-required",
+          "second-factor-required"
+        ],
+        "type": "string"
       },
       "Discrepancy": {
         "additionalProperties": false,
@@ -5111,7 +5133,7 @@
     },
     "/api/v1/auth/me": {
       "get": {
-        "description": "Report whether the request carries a valid admin session; never 401.",
+        "description": "Report whether the request comes from the admin; never 401 or 403.",
         "operationId": "auth-me",
         "responses": {
           "200": {

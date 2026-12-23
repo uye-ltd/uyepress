@@ -370,7 +370,7 @@ export const authLogout = <ThrowOnError extends boolean = false>(
 /**
  * Me
  *
- * Report whether the request carries a valid admin session; never 401.
+ * Report whether the request comes from the admin; never 401 or 403.
  */
 export const authMe = <ThrowOnError extends boolean = false>(
   options?: Options<AuthMeData, ThrowOnError>,

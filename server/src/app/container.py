@@ -15,6 +15,7 @@ from app.infra.cover_downloader import open_cover_downloader
 from app.infra.covers import FileCoverStore
 from app.infra.db import Database
 from app.infra.jobs import JobRunner
+from app.infra.keycloak import open_keycloak
 from app.infra.passwords import Argon2PasswordVerifier, is_argon2id_hash
 from app.infra.reader import SqlPublishedReviews
 from app.infra.repositories import SqlReviewUnitOfWork
@@ -26,6 +27,7 @@ from app.services.auth import AdminAuth, signing_key
 from app.services.channels import ChannelService
 from app.services.clock import Clock
 from app.services.cover_collection import CoverCollector, CoverPolicy
+from app.services.identity import IdentityVerifier
 from app.services.lookup import ReferenceLookup
 from app.services.publishing import PublishingService
 from app.services.reader import ReaderService
@@ -48,6 +50,9 @@ class AppContainer:
     scheduler: Scheduler
     reader: ReaderService
     auth: AdminAuth
+
+    # None while the login through Keycloak is off.
+    identities: IdentityVerifier | None
 
 
 def build_auth(settings: Settings, clock: Clock) -> AdminAuth:
@@ -83,6 +88,7 @@ async def open_container(
     *,
     reference_lookup: ReferenceLookup | None = None,
     telegram_gateway: TelegramGateway | None = None,
+    identity_verifier: IdentityVerifier | None = None,
 ) -> AsyncIterator[AppContainer]:
     """Open the database, uyedig, job runner, bot, and scheduler; close them in reverse order."""
     async with AsyncExitStack() as stack:
@@ -157,6 +163,10 @@ async def open_container(
             shared_tags_min=settings.reader.shared_tags_min,
         )
 
+        identities = identity_verifier
+        if identities is None and settings.keycloak is not None:
+            identities = await stack.enter_async_context(open_keycloak(settings.keycloak))
+
         yield AppContainer(
             settings=settings,
             database=database,
@@ -168,4 +178,5 @@ async def open_container(
             scheduler=scheduler,
             reader=reader,
             auth=build_auth(settings, clock),
+            identities=identities,
         )
