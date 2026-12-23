@@ -1,9 +1,6 @@
 name: Server CI
 
 on:
-  push:
-    branches: [main]
-    paths: ['server/**', '.github/workflows/server-ci.yml']
   pull_request:
     paths: ['server/**', '.github/workflows/server-ci.yml']
   workflow_call:
@@ -12,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-server-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
