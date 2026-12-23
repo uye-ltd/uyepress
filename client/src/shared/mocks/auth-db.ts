@@ -8,6 +8,8 @@ export interface AuthDb {
   admin(): boolean;
   /** Starts the session when the password is right. */
   signIn(password: string): boolean;
+  /** Starts the session like a sign-in through Keycloak. */
+  signInWithAccount(): void;
   signOut(): void;
 }
 
@@ -37,6 +39,9 @@ export function createAuthDb({ admin = true, storage }: AuthDbOptions = {}): Aut
         set(true);
       }
       return right;
+    },
+    signInWithAccount: () => {
+      set(true);
     },
     signOut: () => {
       set(false);

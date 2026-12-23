@@ -194,21 +194,23 @@ export function createHandlers(
 
 function authHandlers(auth: AuthDb, baseUrl: string, json: (request: Request) => Promise<unknown>) {
   const base = `${baseUrl}/api/v1/auth`;
+  const state = () => HttpResponse.json({ admin: auth.admin(), keycloak: true });
   return [
-    http.get(`${base}/me`, () => HttpResponse.json({ admin: auth.admin() })),
+    http.get(`${base}/me`, state),
     http.post(`${base}/login`, async ({ request }) => {
       const body = apiSchemas.zLoginRequest.safeParse(await json(request));
       if (!body.success) {
         return invalidBody();
       }
       return auth.signIn(body.data.password)
-        ? HttpResponse.json({ admin: true })
+        ? state()
         : failureResponse({ status: 401, type: 'invalid-password', detail: 'Wrong password' });
     }),
     http.post(`${base}/logout`, () => {
       auth.signOut();
-      return HttpResponse.json({ admin: false });
+      return state();
     }),
+    http.post(`${baseUrl}/auth/logout`, () => new HttpResponse(null, { status: 204 })),
   ];
 }
 

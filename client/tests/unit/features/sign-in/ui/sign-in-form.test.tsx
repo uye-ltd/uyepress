@@ -25,7 +25,7 @@ describe('SignInForm', () => {
     await vi.waitFor(() => {
       expect(onSignedIn).toHaveBeenCalledOnce();
     });
-    expect(queryClient.getQueryData(sessionKeys.me())).toEqual({ admin: true });
+    expect(queryClient.getQueryData(sessionKeys.me())).toMatchObject({ admin: true });
   });
 
   it('shows other failures as they are', async () => {

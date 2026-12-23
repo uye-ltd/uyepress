@@ -6,10 +6,12 @@ import { useReviewRepository } from '@/entities/review';
 
 import { createDraftSaver } from '../model/draft-saver';
 import { hasUnsavedDrafts } from '../model/draft-store';
+import { forgetKeptDrafts } from '../model/kept-drafts';
 import { DraftSaverProvider } from '../model/saver-context';
 
 /**
- * Provides the background saver of review drafts. Pending changes are sent when the page is
+ * Provides the background saver of review drafts. It first saves the edits that wait since an
+ * ended session. Pending changes are sent when the page is
  * hidden or closed (as `keepalive` requests) and when the provider unmounts. Closing the page with
  * unsaved changes asks for confirmation.
  */
@@ -29,6 +31,9 @@ export function ReviewDraftProvider({
 
   useEffect(() => {
     const stop = saver.start();
+    // Edits that an ended session left unsaved.
+    forgetKeptDrafts();
+    void saver.flushAll();
     const flushOnExit = (): void => {
       void saver.flushAll({ keepalive: true });
     };

@@ -45,7 +45,8 @@ export function createQueryClient(logger: Logger): QueryClient {
   return new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
-        logger.error('Query failed', { error, queryKey: query.queryKey });
+        const level = query.meta?.['optional'] === true ? 'warn' : 'error';
+        logger[level]('Query failed', { error, queryKey: query.queryKey });
       },
     }),
     mutationCache: new MutationCache({

@@ -145,6 +145,16 @@ describe('App: public site', () => {
     });
   });
 
+  it('works as for any visitor when the session cannot be read', async () => {
+    const session = createFakeSessionRepository();
+    vi.spyOn(session, 'me').mockRejectedValue(new ApiError(502, undefined, undefined));
+    startApp('/', { session });
+
+    expect(await screen.findByRole('heading', { level: 1, name: /GB.*Herzsprung/ })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('shows the About page', async () => {
     startApp('/about', { admin: false });
 
@@ -202,6 +212,57 @@ describe('App: admin', () => {
 
     expect(await screen.findByRole('heading', { name: 'Admin sign-in' })).toBeVisible();
     expect(history.location.search).toContain('next=%2Fadmin');
+  });
+
+  it.each(['role-required', 'second-factor-required'] as const)(
+    'explains an account that lost its access with %s',
+    async (denied) => {
+      const session = createFakeSessionRepository(true, { keycloak: true });
+      const reviews = createFakeReviewRepository([first]);
+      const type = `urn:uyepress:problem:${denied}`;
+      vi.spyOn(reviews, 'list').mockImplementation(() => {
+        vi.spyOn(session, 'me').mockResolvedValue({ admin: false, denied, keycloak: true });
+        throw new ApiError(403, { type, title: 'Forbidden', status: 403 }, undefined);
+      });
+      const history = startApp('/admin', { reviews, session });
+
+      expect(await screen.findByRole('heading', { name: 'Admin sign-in' })).toBeVisible();
+      expect(history.location.pathname).toBe('/admin/login');
+      expect(screen.getByRole('alert')).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible();
+      expect(screen.queryByRole('link', { name: /your account/ })).not.toBeInTheDocument();
+    },
+  );
+
+  it('explains a failed sign-in that the gateway returned to the start page', async () => {
+    const history = startApp('/?login_error=expired', {
+      session: createFakeSessionRepository(false, { keycloak: true }),
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The sign-in took too long');
+    expect(history.location.pathname).toBe('/admin/login');
+    expect(screen.getByRole('link', { name: 'Sign in with your account' })).toBeVisible();
+  });
+
+  it('ignores an unknown reason for a failed sign-in', async () => {
+    const history = startApp('/?login_error=other', { admin: false });
+
+    expect(await screen.findByRole('heading', { level: 1, name: /GB.*Herzsprung/ })).toBeVisible();
+    expect(history.location.pathname).toBe('/');
+  });
+
+  it('returns to the sign-in page where no gateway answers', async () => {
+    const history = startApp('/auth/login?next=%2Fadmin%2Fsettings', {
+      session: createFakeSessionRepository(false, { keycloak: true }),
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sign-in is unavailable');
+    expect(history.location.pathname).toBe('/admin/login');
+    expect(screen.getByRole('link', { name: 'Sign in with your account' })).toHaveAttribute(
+      'href',
+      '/auth/login?next=%2Fadmin%2Fsettings',
+    );
+    expect(screen.getByLabelText('Password')).toBeVisible();
   });
 
   it('renders the workspace with the review sidebar and signs out', async () => {
