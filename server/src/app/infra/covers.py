@@ -12,7 +12,7 @@ from app.services.covers import InvalidImageError, StoredImage
 MAX_FILE_BYTES: Final[int] = 10 * 1024 * 1024
 MAX_ASPECT: Final[float] = 20.0
 
-MAX_UPLOAD_BYTES: Final[int] = 50 * 1024 * 1024
+MAX_UPLOAD_BYTES: Final[int] = 25 * 1024 * 1024
 MAX_LONG_SIDE: Final[int] = 2560
 THUMBNAIL_SIZE: Final[int] = 320
 QUALITIES: Final[tuple[int, ...]] = (90, 85, 80, 70, 60)
@@ -44,7 +44,7 @@ def encode_jpeg(image: Image.Image, qualities: tuple[int, ...], limit: int) -> b
 def open_image(data: bytes) -> Image.Image:
     """Open and fully decode an image, or raise `InvalidImageError`."""
     if len(data) > MAX_UPLOAD_BYTES:
-        raise InvalidImageError("The image is larger than 50 MB")
+        raise InvalidImageError("The image is larger than 25 MiB")
     try:
         with Image.open(io.BytesIO(data)) as probe:
             probe.verify()

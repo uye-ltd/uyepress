@@ -87,7 +87,7 @@ async def test_too_large_upload_is_rejected(
 ) -> None:
     monkeypatch.setattr("app.infra.covers.MAX_UPLOAD_BYTES", 10)
 
-    with pytest.raises(InvalidImageError, match="50 MB"):
+    with pytest.raises(InvalidImageError, match="25 MiB"):
         await store.save("r1", "c1", image_bytes((10, 10)))
 
 
