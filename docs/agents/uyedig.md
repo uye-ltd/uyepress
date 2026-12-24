@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-uyedig = { git = "https://github.com/uye-ltd/uyedig", rev = "v0.11.0" }
+uyedig = { git = "https://github.com/uye-ltd/uyedig", rev = "v0.12.0" }
 ```
 
 Bump the tag only to a released uyedig version with the same `uv add` command in `server/`, and commit `pyproject.toml` with `uv.lock`.
@@ -73,6 +73,9 @@ for equivalent numbered album titles.
 From v0.11.0, album matching treats a trailing EP, Single, or Mixtape as optional and
 prefers the same wording when both exist. Discogs search also finds releases without a
 master.
+
+From v0.12.0, TRAWL may use its fallback proxy (tier 4) for Beatport, Forced Exposure,
+AllMusic, Album of the Year, Boomkat and Norman Records once the direct route has failed.
 
 ## Tests
 
