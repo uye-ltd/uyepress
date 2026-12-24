@@ -75,7 +75,7 @@ def test_lookup_config_uses_settings(tmp_path: Path) -> None:
     assert config.cache.path == tmp_path / "uyedig-cache.sqlite"
     assert config.http.browser_backend == "trawl"
     assert str(config.http.trawl_url) == "http://trawl.test:8191/scrape"
-    assert config.http.timeout == 5
+    assert (config.http.timeout, config.http.remote_timeout) == (15, 5)
     assert config.sources.genius.token == SecretStr("genius")
     assert config.sources.soundcloud.client_id == SecretStr("soundcloud")
     assert (config.adapter_timeout, config.concurrency) == (5, 3)
