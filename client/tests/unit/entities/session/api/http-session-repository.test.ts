@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createHttpSessionRepository } from '@/entities/session/api/http-session-repository';
 import { sessionQueries } from '@/entities/session/model/queries';
@@ -14,29 +14,19 @@ import {
 
 beforeEach(() => {
   const db = createReviewsDb();
-  server.use(...createHandlers(db, '', createPublishingDb(db), createAuthDb({ admin: false })));
+  server.use(...createHandlers(db, '', createPublishingDb(db), createAuthDb()));
 });
 
 const createRepository = () => createHttpSessionRepository(createApiClient({ baseUrl: '' }));
 
 describeSessionRepositoryContract('HTTP repository with mock handlers', createRepository);
-describeSessionRepositoryContract('In-memory fake', () => createFakeSessionRepository());
+describeSessionRepositoryContract('In-memory fake', () => createFakeSessionRepository(true));
 
 describe('createHttpSessionRepository', () => {
   it('reads the session through its query', async () => {
     await expect(
       createTestQueryClient().query(sessionQueries.me(createRepository())),
-    ).resolves.toEqual({ admin: false, denied: null, keycloak: true });
-  });
-
-  it('passes through errors other than a wrong password', async () => {
-    server.use(
-      http.post('/api/v1/auth/login', () =>
-        HttpResponse.json({ title: 'Too Many Requests', status: 429 }, { status: 429 }),
-      ),
-    );
-
-    await expect(createRepository().signIn('x')).rejects.toMatchObject({ status: 429 });
+    ).resolves.toEqual({ admin: true, denied: null, keycloak: true });
   });
 
   it('tells why an account is refused', async () => {
@@ -52,51 +42,11 @@ describe('createHttpSessionRepository', () => {
       keycloak: true,
     });
   });
-
-  it('reads a server that knows only the password', async () => {
-    server.use(http.get('/api/v1/auth/me', () => HttpResponse.json({ admin: true })));
-
-    await expect(createRepository().me()).resolves.toEqual({
-      admin: true,
-      denied: null,
-      keycloak: false,
-    });
-  });
 });
 
 describe('signing out', () => {
-  function gateway(status: number, { keycloak = true } = {}) {
-    const answer = vi.fn(() => new HttpResponse(null, { status }));
-    server.use(
-      http.post('/api/v1/auth/logout', () => HttpResponse.json({ admin: false, keycloak })),
-      http.post('/auth/logout', answer),
-    );
-    return answer;
-  }
-
-  it('ends the session of the gateway too', async () => {
-    const answer = gateway(204);
-
-    await expect(createRepository().signOut()).resolves.toMatchObject({ admin: false });
-    expect(answer).toHaveBeenCalledOnce();
-  });
-
-  it('leaves the gateway alone when the server does not use it', async () => {
-    const answer = gateway(204, { keycloak: false });
-
-    await createRepository().signOut();
-
-    expect(answer).not.toHaveBeenCalled();
-  });
-
-  it.each([404, 405])('works where no gateway answers: %i', async (status) => {
-    gateway(status);
-
-    await expect(createRepository().signOut()).resolves.toMatchObject({ admin: false });
-  });
-
   it('fails when the gateway cannot end its session', async () => {
-    gateway(503);
+    server.use(http.post('/auth/logout', () => new HttpResponse(null, { status: 503 })));
 
     await expect(createRepository().signOut()).rejects.toMatchObject({ status: 503 });
   });

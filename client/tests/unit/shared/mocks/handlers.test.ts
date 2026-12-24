@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createAuthDb, createPublishingDb, MOCK_ADMIN_PASSWORD } from '@/shared/mocks';
+import { createAuthDb, createPublishingDb } from '@/shared/mocks';
 import { createHandlers } from '@/shared/mocks/handlers';
 import { createReviewsDb } from '@/shared/mocks/reviews-db';
 import { server } from '@tests/support';
@@ -207,23 +207,22 @@ describe('mock handlers', () => {
 describe('mock handlers: session and public routes', () => {
   function signedOut() {
     const db = createReviewsDb({ seed: PUBLISHED_SEED });
-    server.use(...createHandlers(db, '', createPublishingDb(db), createAuthDb({ admin: false })));
-    return db;
+    const auth = createAuthDb({ admin: false });
+    server.use(...createHandlers(db, '', createPublishingDb(db), auth));
+    return { db, auth };
   }
 
   it('refuses admin routes without a session and allows them after signing in', async () => {
-    signedOut();
+    const { auth } = signedOut();
 
     const refused = await fetch('/api/v1/reviews');
     expect(refused.status).toBe(401);
     await expect(refused.json()).resolves.toMatchObject({
       type: 'urn:uyepress:problem:admin-required',
     });
-    expect((await fetch('/api/v1/auth/login', json({ password: 'x' }))).status).toBe(401);
-    expect((await fetch('/api/v1/auth/login', json({}))).status).toBe(422);
-    await fetch('/api/v1/auth/login', json({ password: MOCK_ADMIN_PASSWORD }));
+    auth.signIn();
     expect((await fetch('/api/v1/reviews')).status).toBe(200);
-    await fetch('/api/v1/auth/logout', { method: 'POST' });
+    await fetch('/auth/logout', { method: 'POST' });
     await expect((await fetch('/api/v1/auth/me')).json()).resolves.toMatchObject({ admin: false });
   });
 
@@ -236,13 +235,13 @@ describe('mock handlers: session and public routes', () => {
         removeItem: (key: string) => storage.delete(key),
       },
     };
-    createAuthDb(options).signIn(MOCK_ADMIN_PASSWORD);
+    createAuthDb(options).signIn();
 
     expect(createAuthDb(options).admin()).toBe(true);
   });
 
   it('serves published reviews, filters, and their parts anonymously', async () => {
-    const db = signedOut();
+    const { db } = signedOut();
     const [herzsprung] = db.all().filter((review) => review.slug === 'gb-herzsprung');
 
     const page = (await (await fetch('/api/v1/public/reviews?sort=year&limit=1')).json()) as {

@@ -6,12 +6,12 @@ from typing import Annotated, Final
 import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr, ValidationError
 
 from app.api.dependencies.config import get_config
 from app.api.dependencies.container import get_container
 from app.config import Settings, load_settings
-from app.config.settings import SpotifySettings, env_fields
+from app.config.settings import KeycloakSettings, SpotifySettings, env_fields
 from app.container import AppContainer
 from app.main import create_app
 
@@ -194,7 +194,15 @@ def test_site_link_skips_loopback_hosts(url: str, expected: str | None) -> None:
     assert Settings(public_base_url=url).site_link_base_url == expected
 
 
-def test_cookie_is_secure_in_production_by_default() -> None:
-    assert Settings(environment="production").resolved_cookie_secure
-    assert not Settings(environment="development").resolved_cookie_secure
-    assert Settings(auth={"cookie_secure": True}).resolved_cookie_secure  # type: ignore[arg-type]
+def test_local_admin_is_only_for_local_development() -> None:
+    keycloak = KeycloakSettings(
+        issuer="https://auth.example.test/realms/uye",
+        internal_url="http://keycloak:8080/realms/uye",
+    )
+
+    assert not Settings().local_admin
+    assert Settings(local_admin=True).local_admin
+    with pytest.raises(ValidationError, match="local_admin is only for local development"):
+        Settings(local_admin=True, environment="production")
+    with pytest.raises(ValidationError, match="local_admin is only for local development"):
+        Settings(local_admin=True, keycloak=keycloak)

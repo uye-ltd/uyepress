@@ -6,23 +6,12 @@ from fastapi.security.utils import get_authorization_scheme_param
 
 from app.api.dependencies.container import get_container
 from app.container import AppContainer
-from app.services.auth import AdminAuth, AdminRequiredError
-from app.services.identity import authorize_admin
+from app.services.identity import AdminRequiredError, authorize_admin
 
 SAFE_METHODS: Final[frozenset[str]] = frozenset({"GET", "HEAD", "OPTIONS"})
 
 # `Sec-Fetch-Site` values of requests started by another site.
 CROSS_SITE: Final[frozenset[str]] = frozenset({"cross-site", "same-site"})
-
-
-def get_admin_auth(container: Annotated[AppContainer, Depends(get_container)]) -> AdminAuth:
-    """Return the admin sign-in of the current application."""
-    return container.auth
-
-
-def client_address(request: Request) -> str:
-    """Address of the client, as the trusted proxy headers resolved it."""
-    return request.client.host if request.client is not None else "unknown"
 
 
 def allowed_hosts(request: Request, container: AppContainer) -> set[str]:
@@ -63,12 +52,13 @@ def bearer_token(request: Request) -> str | None:
 
 
 async def authenticate_admin(request: Request, container: AppContainer) -> None:
-    """Refuse everybody but the admin; a token decides alone, whatever cookie comes with it."""
+    """Refuse everybody but the admin."""
+    if container.settings.local_admin:
+        return
     token = bearer_token(request)
-    if token is not None and container.identities is not None:
-        await authorize_admin(token, container.identities)
-    elif not container.auth.check(request.cookies.get(container.settings.auth.cookie_name)):
+    if token is None or container.identities is None:
         raise AdminRequiredError
+    await authorize_admin(token, container.identities)
 
 
 async def require_admin(
@@ -77,7 +67,6 @@ async def require_admin(
     _: Annotated[None, Depends(require_same_origin)],
 ) -> None:
     """Guard the admin routes."""
-    if container.identities is not None and bearer_token(request) is not None:
-        # Browsers send the gate's `SameSite=Lax` cookie, unlike ours, when another site links here.
-        refuse_cross_site(request)
+    # Browsers send the gate's `SameSite=Lax` cookie when another site links here.
+    refuse_cross_site(request)
     await authenticate_admin(request, container)

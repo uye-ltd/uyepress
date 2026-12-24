@@ -1,6 +1,7 @@
 import { Link, Outlet, useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
+import { useSession } from '@/entities/session';
 import { SignOutButton } from '@/features/sign-out';
 
 import { PublicPageLink } from './public-page-link';
@@ -14,6 +15,7 @@ import links from './nav-link.module.css';
 /** The admin: its top bar over the review workspace; a lost session leads to the sign-in page. */
 export function AdminLayout(): ReactNode {
   const navigate = useNavigate();
+  const session = useSession();
   useSignInOnUnauthorized();
   return (
     <>
@@ -22,11 +24,13 @@ export function AdminLayout(): ReactNode {
         actions={
           <>
             <PublicPageLink />
-            <SignOutButton
-              onSignedOut={() => {
-                void navigate({ to: '/' });
-              }}
-            />
+            {session.data?.keycloak === true && (
+              <SignOutButton
+                onSignedOut={() => {
+                  void navigate({ to: '/' });
+                }}
+              />
+            )}
           </>
         }
       >

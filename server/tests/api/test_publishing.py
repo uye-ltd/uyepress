@@ -9,8 +9,8 @@ from app.main import create_app
 from app.services.telegram import TelegramRateLimitError
 from tests.api.archive import seed_archive
 from tests.api.test_reviews import assert_problem, create, png, settle
-from tests.conftest import admin_token
 from tests.fakes import FakeLookup, FakeTelegramGateway
+from tests.realm import FakeRealm, bearer
 
 BODY: Final[dict[str, object]] = {
     "type": "doc",
@@ -241,11 +241,11 @@ def test_channels_crud_and_check(client: TestClient, telegram: FakeTelegramGatew
 
 
 @pytest.fixture
-def unconfigured(settings: Settings, lookup: FakeLookup) -> TestClient:
+def unconfigured(settings: Settings, lookup: FakeLookup, realm: FakeRealm) -> TestClient:
     return TestClient(
-        create_app(settings, reference_lookup=lookup),
+        create_app(settings, reference_lookup=lookup, identity_verifier=realm.verifier()),
         base_url="http://localhost",
-        cookies={settings.auth.cookie_name: admin_token()},
+        headers=bearer(realm.token()),
     )
 
 

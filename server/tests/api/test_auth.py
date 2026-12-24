@@ -1,27 +1,24 @@
 import re
+import time
 from typing import Final
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from pydantic import SecretStr
+from pydantic import ValidationError
 
 from app.config import Settings
-from app.config.settings import AuthSettings
 from app.main import create_app
 from tests.api.test_reviews import assert_problem
-from tests.conftest import ADMIN_HASH, ADMIN_PASSWORD, admin_token
 from tests.fakes import FakeLookup, FakeTelegramGateway
+from tests.realm import ISSUER, FakeRealm, bearer
 
 PUBLIC_PREFIXES: Final[tuple[str, ...]] = ("/api/v1/public/", "/api/v1/auth/")
 OPERATIONAL: Final[frozenset[str]] = frozenset({"/live", "/ready"})
-SIGNED_OUT: Final[dict[str, object]] = {"admin": False, "denied": None, "keycloak": False}
-SIGNED_IN: Final[dict[str, object]] = {**SIGNED_OUT, "admin": True}
-
-
-def anonymous(client: TestClient) -> TestClient:
-    client.cookies.clear()
-    return client
+ME: Final[str] = "/api/v1/auth/me"
+REVIEWS: Final[str] = "/api/v1/reviews"
+CHANNEL: Final[dict[str, str]] = {"title": "Uye", "chat_id": "@uyepress"}
+SIGNED_OUT: Final[dict[str, object]] = {"admin": False, "denied": None, "keycloak": True}
 
 
 def admin_routes(app: FastAPI) -> list[tuple[str, str]]:
@@ -34,85 +31,89 @@ def admin_routes(app: FastAPI) -> list[tuple[str, str]]:
     return routes
 
 
-def test_every_admin_route_needs_the_session(app: FastAPI, client: TestClient) -> None:
+@pytest.fixture
+def api(client: TestClient) -> TestClient:
+    """A visitor who is not signed in."""
+    del client.headers["Authorization"]
+    return client
+
+
+def test_admin_token_opens_the_admin_area(api: TestClient, realm: FakeRealm) -> None:
+    headers = bearer(realm.token())
+
+    assert api.get(ME, headers=headers).json() == {**SIGNED_OUT, "admin": True}
+    assert api.get(REVIEWS, headers=headers).status_code == 200
+    created = api.post("/api/v1/channels", json=CHANNEL, headers=headers)
+    assert created.status_code == 201
+
+
+def test_every_admin_route_needs_a_login(app: FastAPI, api: TestClient, realm: FakeRealm) -> None:
     routes = admin_routes(app)
-    anonymous(client)
-
-    statuses = {(method, path): client.request(method, path).status_code for method, path in routes}
-
     assert len(routes) >= 20
-    assert set(statuses.values()) == {401}, statuses
+    for headers in ({}, bearer(realm.token(aud="lexikon-api"))):
+        for method, path in routes:
+            assert api.request(method, path, headers=headers).status_code == 401, (method, path)
 
-
-def test_admin_problem_and_no_store(client: TestClient) -> None:
-    response = anonymous(client).get("/api/v1/reviews")
-
+    response = api.get(REVIEWS)
     assert_problem(response, 401)
     assert response.json()["type"] == "urn:uyepress:problem:admin-required"
     assert response.headers["cache-control"] == "no-store"
+    assert api.get(ME).json() == SIGNED_OUT
 
 
 def test_admin_responses_are_not_stored(client: TestClient) -> None:
-    response = client.get("/api/v1/reviews")
+    response = client.get(REVIEWS)
 
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
 
 
-def test_login_sets_a_strict_http_only_cookie(client: TestClient, settings: Settings) -> None:
-    anonymous(client)
-    assert client.get("/api/v1/auth/me").json() == SIGNED_OUT
+@pytest.mark.parametrize("roles", [None, [], ["access"], "admin"])
+def test_login_without_the_role_is_refused(
+    app: FastAPI,
+    api: TestClient,
+    realm: FakeRealm,
+    roles: object,
+) -> None:
+    headers = bearer(realm.token(roles=roles))
 
-    response = client.post("/api/v1/auth/login", json={"password": ADMIN_PASSWORD})
-
-    assert response.status_code == 200
-    assert response.json() == SIGNED_IN
-    cookie = response.headers["set-cookie"]
-    assert cookie.startswith(f"{settings.auth.cookie_name}=v1.")
-    for attribute in ("HttpOnly", "Max-Age=2592000", "Path=/", "SameSite=strict"):
-        assert attribute in cookie
-    assert "Secure" not in cookie
-    assert client.get("/api/v1/auth/me").json() == SIGNED_IN
-    assert client.get("/api/v1/reviews").status_code == 200
-
-
-def test_logout_removes_the_cookie(client: TestClient) -> None:
-    anonymous(client).post("/api/v1/auth/login", json={"password": ADMIN_PASSWORD})
-    assert client.get("/api/v1/auth/me").json() == SIGNED_IN
-
-    response = client.post("/api/v1/auth/logout")
-
-    assert response.json() == SIGNED_OUT
-    assert 'uyepress_session=""' in response.headers["set-cookie"]
-    assert client.get("/api/v1/auth/me").json() == SIGNED_OUT
+    for method, path in admin_routes(app):
+        response = api.request(method, path, headers=headers)
+        assert_problem(response, 403)
+        assert response.json()["type"] == "urn:uyepress:problem:role-required"
+    assert api.get(ME, headers=headers).json() == {**SIGNED_OUT, "denied": "role-required"}
 
 
-def test_wrong_password_is_refused_and_throttled(client: TestClient) -> None:
-    anonymous(client)
-    for _ in range(5):
-        response = client.post("/api/v1/auth/login", json={"password": "wrong"})
-        assert_problem(response, 401)
-        assert response.json()["type"] == "urn:uyepress:problem:invalid-credentials"
+@pytest.mark.parametrize("level", [None, "0", "1", 2, "2 ", ["2"]])
+def test_login_without_a_second_factor_is_refused(
+    app: FastAPI,
+    api: TestClient,
+    realm: FakeRealm,
+    level: object,
+) -> None:
+    headers = bearer(realm.token(acr=level))
 
-    blocked = client.post("/api/v1/auth/login", json={"password": "wrong"})
-    correct = client.post("/api/v1/auth/login", json={"password": ADMIN_PASSWORD})
+    for method, path in admin_routes(app):
+        response = api.request(method, path, headers=headers)
+        assert_problem(response, 403)
+        assert response.json()["type"] == "urn:uyepress:problem:second-factor-required"
+    assert api.get(ME, headers=headers).json() == {
+        **SIGNED_OUT,
+        "denied": "second-factor-required",
+    }
 
-    assert_problem(blocked, 429)
-    assert blocked.headers["retry-after"] == "2"
-    assert_problem(correct, 429)
 
-
-@pytest.mark.parametrize(
-    "headers",
-    [{"Origin": "https://evil.example"}, {"Sec-Fetch-Site": "cross-site"}, {"Origin": "null"}],
-)
-def test_cross_site_writes_are_refused(client: TestClient, headers: dict[str, str]) -> None:
-    assert_problem(client.post("/api/v1/channels", json={"title": "X"}, headers=headers), 403)
-    assert_problem(
-        client.post("/api/v1/auth/login", json={"password": ADMIN_PASSWORD}, headers=headers),
-        403,
-    )
-    assert client.get("/api/v1/reviews", headers=headers).status_code == 200
+def test_other_tokens_are_refused(api: TestClient, realm: FakeRealm) -> None:
+    expired = int(time.time()) - 60
+    for headers, status in (
+        (bearer(realm.token(exp=expired)), 401),
+        (bearer(realm.token(azp="lexikon")), 401),
+        (bearer("garbage"), 401),
+        ({"Authorization": "Bearer"}, 401),
+        ({"Authorization": "Basic YTpi"}, 401),
+    ):
+        assert api.get(REVIEWS, headers=headers).status_code == status
+        assert api.get(ME, headers=headers).json() == SIGNED_OUT
 
 
 @pytest.mark.parametrize(
@@ -124,65 +125,117 @@ def test_cross_site_writes_are_refused(client: TestClient, headers: dict[str, st
     ],
 )
 def test_same_origin_writes_pass(client: TestClient, headers: dict[str, str]) -> None:
-    response = client.post(
-        "/api/v1/channels",
-        json={"title": "Uye", "chat_id": "@uyepress"},
-        headers=headers,
-    )
+    response = client.post("/api/v1/channels", json=CHANNEL, headers=headers)
 
     assert response.status_code == 201
 
 
-def test_expired_or_foreign_tokens_are_refused(client: TestClient, settings: Settings) -> None:
-    name = settings.auth.cookie_name
-    for token in (admin_token(secret="other"), "v1.1.abc", "v2.1.x", "garbage"):
-        client.cookies.set(name, token)
-        assert_problem(client.get("/api/v1/reviews"), 401)
-
-
-def secure_settings(settings: Settings, **auth: object) -> Settings:
-    values: dict[str, object] = {
-        "session_secret": SecretStr("s"),
-        "admin_password_hash": SecretStr(ADMIN_HASH),
-    }
-    values.update(auth)
-    return settings.model_copy(update={"auth": AuthSettings.model_validate(values)})
-
-
-@pytest.mark.parametrize("password_hash", [None, "$2b$12$notargon", ""])
-def test_without_a_valid_hash_sign_in_is_disabled(
-    settings: Settings,
-    password_hash: str | None,
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"Origin": "https://evil.example"},
+        {"Origin": "null"},
+        {"Sec-Fetch-Site": "cross-site"},
+        {"Sec-Fetch-Site": "same-site"},
+    ],
+)
+def test_cross_site_writes_with_a_token_are_refused(
+    api: TestClient,
+    realm: FakeRealm,
+    headers: dict[str, str],
 ) -> None:
-    configured = secure_settings(
-        settings,
-        admin_password_hash=SecretStr(password_hash) if password_hash is not None else None,
-        session_secret=None,
-    )
-    app = create_app(
-        configured, reference_lookup=FakeLookup(), telegram_gateway=FakeTelegramGateway()
-    )
+    signed_in = {**bearer(realm.token()), **headers}
+
+    assert_problem(api.post("/api/v1/channels", json=CHANNEL, headers=signed_in), 403)
+
+
+def test_links_from_other_sites_do_not_use_the_login(api: TestClient, realm: FakeRealm) -> None:
+    headers = bearer(realm.token())
+
+    for site, status in (("cross-site", 403), ("same-origin", 200), ("none", 200)):
+        response = api.get(REVIEWS, headers={**headers, "Sec-Fetch-Site": site})
+        assert response.status_code == status
+
+
+def test_keycloak_outage_leaves_the_rest_alone(api: TestClient, realm: FakeRealm) -> None:
+    realm.down = True
+
+    for path in (REVIEWS, ME):
+        response = api.get(path, headers=bearer(realm.token()))
+        assert_problem(response, 503)
+        assert response.json()["type"] == "urn:uyepress:problem:identity-unavailable"
+
+    asked = len(realm.requests)
+    assert api.get(REVIEWS).status_code == 401
+    assert api.get("/live").status_code == 200
+    assert api.get("/ready").status_code == 200
+    for headers in ({}, bearer(realm.token())):
+        assert api.get("/api/v1/public/reviews", headers=headers).status_code == 200
+    assert len(realm.requests) == asked
+
+
+@pytest.fixture
+def environment(monkeypatch: pytest.MonkeyPatch, settings: Settings) -> pytest.MonkeyPatch:
+    """The environment of a server without a login."""
+    assert settings.database.url is not None
+    monkeypatch.setenv("UYEPRESS_ENVIRONMENT", "test")
+    monkeypatch.setenv("UYEPRESS_DATABASE__URL", settings.database.url.get_secret_value())
+    return monkeypatch
+
+
+def ask() -> tuple[object, int]:
+    """Start a server from the environment and return its session state and an admin answer."""
+    app = create_app(reference_lookup=FakeLookup(), telegram_gateway=FakeTelegramGateway())
+    with TestClient(app, base_url="http://localhost") as client:
+        state = client.get(ME).json()
+        return state, client.get(REVIEWS).status_code
+
+
+def test_without_a_login_the_admin_area_is_closed(environment: pytest.MonkeyPatch) -> None:
+    environment.setenv("UYEPRESS_AUTH__SESSION_SECRET", "left over from the password login")
+
+    assert ask() == ({**SIGNED_OUT, "keycloak": False}, 401)
+
+
+def test_environment_turns_the_login_on(environment: pytest.MonkeyPatch) -> None:
+    # The names that infra-ansible writes.
+    environment.setenv("UYEPRESS_KEYCLOAK__ISSUER", ISSUER)
+    environment.setenv("UYEPRESS_KEYCLOAK__INTERNAL_URL", "http://keycloak:8080/realms/uye")
+
+    assert ask() == (SIGNED_OUT, 401)
+
+
+def test_local_admin_needs_no_login(environment: pytest.MonkeyPatch) -> None:
+    environment.setenv("UYEPRESS_LOCAL_ADMIN", "true")
+
+    assert ask() == ({**SIGNED_OUT, "keycloak": False, "admin": True}, 200)
+
+
+def test_local_admin_is_closed_to_other_sites(settings: Settings) -> None:
+    local = settings.model_copy(update={"keycloak": None, "local_admin": True})
+    app = create_app(local, reference_lookup=FakeLookup(), telegram_gateway=FakeTelegramGateway())
 
     with TestClient(app, base_url="http://localhost") as client:
-        client.cookies.set(configured.auth.cookie_name, admin_token())
-        login = client.post("/api/v1/auth/login", json={"password": ADMIN_PASSWORD})
-
-        assert client.get("/live").status_code == 200
-        assert_problem(login, 401)
-        assert_problem(client.get("/api/v1/reviews"), 401)
-        assert client.get("/api/v1/auth/me").json() == SIGNED_OUT
+        for headers in ({"Sec-Fetch-Site": "cross-site"}, {"Origin": "https://evil.example"}):
+            response = client.post("/api/v1/channels", json=CHANNEL, headers=headers)
+            assert_problem(response, 403)
+        response = client.get(REVIEWS, headers={"Sec-Fetch-Site": "cross-site"})
+        assert_problem(response, 403)
 
 
-def test_without_a_secret_sessions_use_a_process_key(settings: Settings) -> None:
-    configured = secure_settings(settings, session_secret=None, cookie_secure=True)
-    app = create_app(
-        configured, reference_lookup=FakeLookup(), telegram_gateway=FakeTelegramGateway()
-    )
+@pytest.mark.parametrize(
+    ("name", "missing"),
+    [
+        ("UYEPRESS_KEYCLOAK__ISSUER", "keycloak.internal_url"),
+        ("UYEPRESS_KEYCLOAK__INTERNAL_URL", "keycloak.issuer"),
+    ],
+)
+def test_half_of_the_settings_stops_the_start(
+    environment: pytest.MonkeyPatch,
+    name: str,
+    missing: str,
+) -> None:
+    environment.setenv(name, ISSUER)
 
-    with TestClient(app, base_url="https://localhost") as client:
-        response = client.post("/api/v1/auth/login", json={"password": ADMIN_PASSWORD})
-
-        assert "Secure" in response.headers["set-cookie"]
-        assert client.get("/api/v1/auth/me").json() == SIGNED_IN
-        client.cookies.set(configured.auth.cookie_name, admin_token())
-        assert client.get("/api/v1/auth/me").json() == SIGNED_OUT
+    with pytest.raises(ValidationError, match=f"{missing}\n +Field required"):
+        create_app()

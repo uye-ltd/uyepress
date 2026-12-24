@@ -24,6 +24,11 @@ def signing_key(name: str) -> RSAPrivateKey:
     return generate_private_key(public_exponent=65537, key_size=2048)
 
 
+def bearer(token: str) -> dict[str, str]:
+    """Header that uye-gate adds to the requests of a signed-in person."""
+    return {"Authorization": f"Bearer {token}"}
+
+
 @dataclass
 class FakeRealm:
     """A Keycloak realm that signs access tokens and serves its keys."""

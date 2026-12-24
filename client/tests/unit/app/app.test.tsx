@@ -11,7 +11,6 @@ import type { SessionRepository } from '@/entities/session';
 import { ApiError, createApiClient } from '@/shared/api';
 import { APP_NAME } from '@/shared/config';
 import { createNoopLogger } from '@/shared/lib/logger';
-import { MOCK_ADMIN_PASSWORD } from '@/shared/mocks';
 import { createTestQueryClient } from '@tests/support';
 import { createFakeAlbumRepository } from '@tests/support/album';
 import { createFakeChannelRepository } from '@tests/support/channel';
@@ -176,21 +175,21 @@ describe('App: public site', () => {
 });
 
 describe('App: admin', () => {
-  it('asks to sign in, then opens the page asked for', async () => {
-    const history = startApp('/admin/settings', { admin: false });
+  it('asks to sign in and remembers the page asked for', async () => {
+    startApp('/admin/settings', { admin: false });
 
     expect(await screen.findByRole('heading', { name: 'Admin sign-in' })).toBeVisible();
-    expect(history.location.search).toContain('next=%2Fadmin%2Fsettings');
-    await userEvent.type(screen.getByLabelText('Password'), 'wrong');
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Wrong password');
+    expect(screen.getByRole('link', { name: 'Sign in with your account' })).toHaveAttribute(
+      'href',
+      '/auth/login?next=%2Fadmin%2Fsettings',
+    );
+  });
 
-    await userEvent.clear(screen.getByLabelText('Password'));
-    await userEvent.type(screen.getByLabelText('Password'), MOCK_ADMIN_PASSWORD);
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  it('has nothing to sign out from on a local server without a login', async () => {
+    startApp('/admin', { session: createFakeSessionRepository(true, { keycloak: false }) });
 
-    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeVisible();
-    expect(history.location.pathname).toBe('/admin/settings');
+    expect(await screen.findByRole('link', { name: 'Settings' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
   });
 
   it('skips the sign-in page for a signed-in admin', async () => {
@@ -217,7 +216,7 @@ describe('App: admin', () => {
   it.each(['role-required', 'second-factor-required'] as const)(
     'explains an account that lost its access with %s',
     async (denied) => {
-      const session = createFakeSessionRepository(true, { keycloak: true });
+      const session = createFakeSessionRepository(true);
       const reviews = createFakeReviewRepository([first]);
       const type = `urn:uyepress:problem:${denied}`;
       vi.spyOn(reviews, 'list').mockImplementation(() => {
@@ -235,9 +234,7 @@ describe('App: admin', () => {
   );
 
   it('explains a failed sign-in that the gateway returned to the start page', async () => {
-    const history = startApp('/?login_error=expired', {
-      session: createFakeSessionRepository(false, { keycloak: true }),
-    });
+    const history = startApp('/?login_error=expired', { admin: false });
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The sign-in took too long');
     expect(history.location.pathname).toBe('/admin/login');
@@ -252,9 +249,7 @@ describe('App: admin', () => {
   });
 
   it('returns to the sign-in page where no gateway answers', async () => {
-    const history = startApp('/auth/login?next=%2Fadmin%2Fsettings', {
-      session: createFakeSessionRepository(false, { keycloak: true }),
-    });
+    const history = startApp('/auth/login?next=%2Fadmin%2Fsettings', { admin: false });
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Sign-in is unavailable');
     expect(history.location.pathname).toBe('/admin/login');
@@ -262,7 +257,6 @@ describe('App: admin', () => {
       'href',
       '/auth/login?next=%2Fadmin%2Fsettings',
     );
-    expect(screen.getByLabelText('Password')).toBeVisible();
   });
 
   it('renders the workspace with the review sidebar and signs out', async () => {

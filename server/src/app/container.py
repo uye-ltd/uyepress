@@ -1,4 +1,3 @@
-import secrets
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
@@ -16,16 +15,13 @@ from app.infra.covers import FileCoverStore
 from app.infra.db import Database
 from app.infra.jobs import JobRunner
 from app.infra.keycloak import open_keycloak
-from app.infra.passwords import Argon2PasswordVerifier, is_argon2id_hash
 from app.infra.reader import SqlPublishedReviews
 from app.infra.repositories import SqlReviewUnitOfWork
 from app.infra.scheduler import Scheduler
 from app.infra.telegram import open_telegram
 from app.infra.uyedig import open_uyedig_lookup
 from app.services.albums import AlbumService
-from app.services.auth import AdminAuth, signing_key
 from app.services.channels import ChannelService
-from app.services.clock import Clock
 from app.services.cover_collection import CoverCollector, CoverPolicy
 from app.services.identity import IdentityVerifier
 from app.services.lookup import ReferenceLookup
@@ -49,37 +45,9 @@ class AppContainer:
     publishing: PublishingService
     scheduler: Scheduler
     reader: ReaderService
-    auth: AdminAuth
 
     # None while the login through Keycloak is off.
     identities: IdentityVerifier | None
-
-
-def build_auth(settings: Settings, clock: Clock) -> AdminAuth:
-    """Build admin sign-in; without a valid argon2id hash it is disabled, and the app starts."""
-    logger = structlog.get_logger()
-    secret = settings.auth.session_secret
-    password_hash = settings.auth.admin_password_hash
-    hash_value = password_hash.get_secret_value().strip() if password_hash is not None else ""
-    verifier = None
-    if not hash_value:
-        logger.warning("admin_login_disabled", reason="UYEPRESS_AUTH__ADMIN_PASSWORD_HASH is unset")
-    elif not is_argon2id_hash(hash_value):
-        logger.warning("admin_login_disabled", reason="the admin password hash is not argon2id")
-    else:
-        verifier = Argon2PasswordVerifier(hash_value)
-    if secret is None or not secret.get_secret_value():
-        if verifier is not None:
-            logger.warning("session_secret_missing", effect="sessions end when the process stops")
-        key = secrets.token_bytes(32)
-    else:
-        key = secret.get_secret_value().encode()
-    return AdminAuth(
-        verifier=verifier,
-        signing_key=signing_key(key, hash_value),
-        ttl=timedelta(days=settings.auth.session_ttl_days),
-        clock=clock,
-    )
 
 
 @asynccontextmanager
@@ -91,6 +59,7 @@ async def open_container(
     identity_verifier: IdentityVerifier | None = None,
 ) -> AsyncIterator[AppContainer]:
     """Open the database, uyedig, job runner, bot, and scheduler; close them in reverse order."""
+    logger = structlog.get_logger()
     async with AsyncExitStack() as stack:
         database = Database(settings.database)
         stack.push_async_callback(database.close)
@@ -166,6 +135,10 @@ async def open_container(
         identities = identity_verifier
         if identities is None and settings.keycloak is not None:
             identities = await stack.enter_async_context(open_keycloak(settings.keycloak))
+        if settings.local_admin:
+            logger.warning("local_admin", effect="every request is the admin's")
+        elif identities is None:
+            logger.warning("admin_login_disabled", reason="UYEPRESS_KEYCLOAK__* is unset")
 
         yield AppContainer(
             settings=settings,
@@ -177,6 +150,5 @@ async def open_container(
             publishing=publishing,
             scheduler=scheduler,
             reader=reader,
-            auth=build_auth(settings, clock),
             identities=identities,
         )

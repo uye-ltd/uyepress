@@ -15,9 +15,9 @@ import {
 export async function startMockWorker(baseUrl: string): Promise<void> {
   const db = createReviewsDb({ lookupDelayMs: 2000, seed: SAMPLE_REVIEWS });
   const auth = createAuthDb({ storage: sessionStorage });
-  // Stands in for the gateway: a sign-in through Keycloak succeeds and opens the page asked for.
+  // Stands in for the gateway: every sign-in succeeds and opens the page asked for.
   if (location.pathname === '/auth/login') {
-    auth.signInWithAccount();
+    auth.signIn();
     const next = new URLSearchParams(location.search).get('next') ?? '/';
     history.replaceState(null, '', new URL(next, location.origin));
   }

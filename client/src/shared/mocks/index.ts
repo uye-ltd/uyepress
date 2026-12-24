@@ -8,5 +8,5 @@ export {
 } from './reviews-db';
 export { createPublishingDb, type PublishingDb, type PublishingDbOptions } from './publishing-db';
 export { renderPostMock } from './render-post';
-export { type AuthDb, type AuthDbOptions, createAuthDb, MOCK_ADMIN_PASSWORD } from './auth-db';
+export { type AuthDb, type AuthDbOptions, createAuthDb } from './auth-db';
 export { SAMPLE_REVIEWS } from './sample-reviews';
