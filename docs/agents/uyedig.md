@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-uyedig = { git = "https://github.com/uye-ltd/uyedig", rev = "v0.12.0" }
+uyedig = { git = "https://github.com/uye-ltd/uyedig", rev = "v0.13.0" }
 ```
 
 Bump the tag only to a released uyedig version with the same `uv add` command in `server/`, and commit `pyproject.toml` with `uv.lock`.
@@ -76,6 +76,11 @@ master.
 
 From v0.12.0, TRAWL may use its fallback proxy (tier 4) for Beatport, Forced Exposure,
 AllMusic, Album of the Year, Boomkat and Norman Records once the direct route has failed.
+
+Sources whose site hangs or refuses the network of the server go through a proxy at once:
+`UYEPRESS_UYEDIG__PROXY_URL` is the proxy and `UYEPRESS_UYEDIG__PROXY_SOURCES` a JSON array of
+source names. TRAWL uses the same proxy for them (from v0.13.0), so the address must work from
+TRAWL too. An unknown source name stops the server at startup.
 
 ## Tests
 

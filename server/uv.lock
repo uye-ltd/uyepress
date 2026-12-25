@@ -2162,8 +2162,8 @@ wheels = [
 
 [[package]]
 name = "uyedig"
-version = "0.12.0"
-source = { git = "https://github.com/uye-ltd/uyedig?rev=b7f1388aad5476e2e3cec31be817c20b16e40e59#b7f1388aad5476e2e3cec31be817c20b16e40e59" }
+version = "0.13.0"
+source = { git = "https://github.com/uye-ltd/uyedig?rev=v0.13.0#c7e2d3c2188a9d58f1d06eddcbaff10a0b69b7b8" }
 dependencies = [
     { name = "httpx", extra = ["http2"] },
     { name = "pydantic" },
@@ -2234,7 +2234,7 @@ requires-dist = [
     { name = "starlette", specifier = ">=1.7.0" },
     { name = "structlog", specifier = ">=26.1.0" },
     { name = "uvicorn", specifier = ">=0.54.0" },
-    { name = "uyedig", extras = ["stealth"], git = "https://github.com/uye-ltd/uyedig?rev=b7f1388aad5476e2e3cec31be817c20b16e40e59" },
+    { name = "uyedig", extras = ["stealth"], git = "https://github.com/uye-ltd/uyedig?rev=v0.13.0" },
 ]
 
 [package.metadata.requires-dev]

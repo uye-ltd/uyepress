@@ -85,6 +85,14 @@ class UyedigSettings(BaseModel):
         ge=1,
         description="Uyedig sources queried at the same time",
     )
+    proxy_url: SecretStr | None = Field(
+        default=None,
+        description="http(s):// proxy of the sources in proxy_sources; TRAWL uses it for them too",
+    )
+    proxy_sources: list[str] = Field(
+        default_factory=list,
+        description="Uyedig sources that always go through proxy_url, as a JSON array",
+    )
 
 
 class SpotifySettings(BaseModel):
