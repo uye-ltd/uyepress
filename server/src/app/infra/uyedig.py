@@ -76,35 +76,36 @@ class AlbumLookupRequest(TypedDict):
 def lookup_config(settings: Settings) -> LookupConfig:
     """Configure uyedig from the application settings."""
     credentials = settings.uyedig
-    sources = PerSourceSettings.model_validate(
-        {
-            "lastfm": {"api_key": credentials.lastfm_api_key},
-            "discogs": {"token": credentials.discogs_token},
-            "genius": {"token": credentials.genius_token},
-            "soundcloud": {"client_id": credentials.soundcloud_client_id},
-            "spotify": {
-                "client_id": settings.spotify.client_id,
-                "client_secret": settings.spotify.client_secret,
-            },
-            "youtube": {"api_key": credentials.youtube_api_key},
+    options: dict[str, dict[str, object]] = {
+        "lastfm": {"api_key": credentials.lastfm_api_key},
+        "discogs": {"token": credentials.discogs_token},
+        "genius": {"token": credentials.genius_token},
+        "soundcloud": {"client_id": credentials.soundcloud_client_id},
+        "spotify": {
+            "client_id": settings.spotify.client_id,
+            "client_secret": settings.spotify.client_secret,
         },
-    )
+        "youtube": {"api_key": credentials.youtube_api_key},
+    }
+    if credentials.proxy_url is not None:
+        for name in credentials.proxy_sources:
+            options.setdefault(name, {})["proxy"] = credentials.proxy_url
     return LookupConfig(
-        # The per-request timeout also caps TRAWL's scrape deadline (two seconds
-        # below it), so it must follow the adapter timeout instead of uyedig's
-        # 15-second default, or a longer adapter timeout never reaches TRAWL.
+        # The remote timeout caps TRAWL's scrape deadline (two seconds below it), so it
+        # must follow the adapter timeout. Direct requests keep uyedig's own, shorter
+        # limit: a site that never answers must leave time for TRAWL.
         http=HttpSettings.model_validate(
             {
                 "browser_backend": credentials.browser_backend,
                 "trawl_url": credentials.trawl_url,
-                "timeout": credentials.adapter_timeout,
+                "remote_timeout": credentials.adapter_timeout,
             }
         ),
         cache=CacheSettings(path=settings.uyedig_cache_path),
         adapter_timeout=credentials.adapter_timeout,
         concurrency=credentials.concurrency,
         default_sources=ALBUM_LOOKUP_SOURCES,
-        sources=sources,
+        sources=PerSourceSettings.model_validate(options),
     )
 
 

@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 
 import httpx
 import pytest
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 from uyedig import (
     AdapterCheckpoint,
     AlbumQuery,
@@ -75,13 +75,37 @@ def test_lookup_config_uses_settings(tmp_path: Path) -> None:
     assert config.cache.path == tmp_path / "uyedig-cache.sqlite"
     assert config.http.browser_backend == "trawl"
     assert str(config.http.trawl_url) == "http://trawl.test:8191/scrape"
-    assert config.http.timeout == 5
+    assert (config.http.timeout, config.http.remote_timeout) == (15, 5)
     assert config.sources.genius.token == SecretStr("genius")
     assert config.sources.soundcloud.client_id == SecretStr("soundcloud")
     assert (config.adapter_timeout, config.concurrency) == (5, 3)
     assert config.sources.lastfm.api_key == SecretStr("lastfm")
     assert config.sources.spotify.client_id == SecretStr("id")
     assert config.sources.discogs.token is None
+
+
+def test_lookup_config_sends_only_the_named_sources_through_the_proxy(tmp_path: Path) -> None:
+    proxy = SecretStr("http://proxy.test:3128")
+    settings = Settings(
+        data_dir=tmp_path,
+        uyedig=UyedigSettings(
+            discogs_token=SecretStr("discogs"), proxy_url=proxy, proxy_sources=["kexp", "discogs"]
+        ),
+    )
+
+    config = lookup_config(settings)
+
+    assert config.client_settings("kexp").proxy == proxy
+    assert config.client_settings("discogs").proxy == proxy
+    assert config.sources.discogs.token == SecretStr("discogs")
+    assert config.client_settings("allmusic").proxy is None
+
+
+def test_lookup_config_rejects_an_unknown_proxy_source(tmp_path: Path) -> None:
+    uyedig = UyedigSettings(proxy_url=SecretStr("http://proxy.test:3128"), proxy_sources=["kexpp"])
+
+    with pytest.raises(ValidationError, match="kexpp"):
+        lookup_config(Settings(data_dir=tmp_path, uyedig=uyedig))
 
 
 def test_lookup_config_pins_the_shared_album_sources(tmp_path: Path) -> None:
